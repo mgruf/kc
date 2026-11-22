@@ -113,3 +113,7 @@
 .v-uppgifter .tpboard .tprow .meta { width: auto; margin: 0; align-self: flex-end; gap: 6px; }
 .v-uppgifter .tpboard .tprow .tdate { min-width: 0; }
 .v-uppgifter .tpboard .tprow .tsn .tl { display: none; }
+/* kompakta rader (som TasksPro) */
+.tp.compact .item { padding-top: 4px; padding-bottom: 4px; min-height: 0; }
+.tp.compact .item .sub { display: none; }
+.tp.compact .item .title { font-size: 14px; -webkit-line-clamp: 1; }

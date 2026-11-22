@@ -193,3 +193,18 @@ a.ps-i:hover { border-color: var(--line-2); }
 .ps-bar i { display: block; height: 100%; background: var(--ink); }
 .btn.icon { padding-left: 10px; padding-right: 10px; }
 @media (max-width: 760px) { .ps-i { flex: 0 0 auto; } .ps-i b { max-width: 200px; } .pstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; } .pstrip::-webkit-scrollbar { display: none; } }
+/* händelsedialogen: deltagare, svar, Meet, serie */
+.emore { display: grid; gap: 10px; margin: 4px 0; }
+.emore:empty { display: none; }
+.emeet { justify-self: start; }
+.ersvp { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.ersvp .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.eppl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.eppl .sub { width: 100%; font-size: 12px; color: var(--ink-3); }
+.eat { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; padding: 3px 9px 3px 6px; border: 1px solid var(--line); border-radius: 999px; }
+.eat i { font-style: normal; font-size: 11px; width: 14px; text-align: center; color: var(--ink-3); }
+.eat.r-accepted i { color: var(--ink); } .eat.r-declined { opacity: .55; text-decoration: line-through; }
+.einv { display: flex; gap: 6px; } .einv input { flex: 1; min-width: 0; }
+.escope { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink-2); padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 10px; }
+.escope label { display: inline-flex; gap: 5px; align-items: center; }
+.escope small { width: 100%; color: var(--ink-3); }

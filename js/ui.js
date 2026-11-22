@@ -55,7 +55,7 @@ const DIALOGS = `
   <form id="taskForm">
     <input id="tTitle" class="big-input" placeholder="Uppgift" autocomplete="off" required>
     <div class="row"><input type="date" id="tDue" aria-label="Datum"><select id="tList" aria-label="Lista"></select></div>
-    <div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div>
+    <div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div>
     <input id="tContact" placeholder="Kontakt – namn &lt;adress&gt;" list="contactList" autocomplete="off">
     <datalist id="contactList"></datalist>
     <div class="tagpick" id="tTags"></div>
@@ -77,6 +77,8 @@ const DIALOGS = `
     <select id="eCal" aria-label="Kalender"></select>
     <input id="eLoc" placeholder="Plats" autocomplete="off">
     <textarea id="eDesc" rows="4" placeholder="Beskrivning"></textarea>
+    <div class="escope" id="eScope" hidden><span>Återkommande:</span><label><input type="radio" name="eScope" value="one" checked> Bara den här</label><label><input type="radio" name="eScope" value="all"> Hela serien</label><small id="eScopeHint"></small></div>
+    <div class="emore" id="eMore"></div>
     <p class="hint" id="eHint"></p>
     <div class="links" id="eLinks"></div>
     <div class="actions"><button type="button" class="ghost danger" id="eDelete">Ta bort</button><span class="spacer"></span><button type="button" class="ghost" id="eCancel">Avbryt</button><button type="submit" id="eSave">Spara</button></div>
@@ -168,6 +170,7 @@ function bindTask() {
     const b = e.target.closest('[data-due]'); if (!b) return;
     const v = b.dataset.due, d = new Date();
     if (v === '') $('#tDue').value = '';
+    else if (v === 'sat') { const n = (6 - d.getDay() + 7) % 7 || 7; $('#tDue').value = ymd(addDays(d, d.getDay() === 6 ? 0 : n)); }
     else if (v === 'mon') { const n = (8 - d.getDay()) % 7 || 7; $('#tDue').value = ymd(addDays(d, n)); }
     else $('#tDue').value = ymd(addDays(d, Number(v)));
   });
@@ -251,7 +254,7 @@ export function openEvent(id, start, preset = {}) {
   EVENT = e || { id: null, title: preset.title || (preset.tag ? ' ' + preset.tag : ''), allDay: !!preset.allDay, location: '', description: '', writable: true, mode: S.mode,
     start: preset.allDay ? (preset.date || todayStr()) : new Date(`${preset.date || todayStr()}T${preset.time || '09:00'}`).toISOString(),
     end: preset.allDay ? ymd(addDays(parseYmd(preset.date || todayStr()), 1)) : new Date(`${preset.date || todayStr()}T${preset.endTime || addMin(preset.time || '09:00', 60)}`).toISOString() };
-  const editable = isNew ? !!cals.length : (e.writable && !e.recurring && !String(e.id).startsWith('tmp'));
+  const editable = isNew ? !!cals.length : (e.writable && !String(e.id).startsWith('tmp'));
   $('#eTitle').value = EVENT.title;
   $('#eAllDay').checked = !!EVENT.allDay;
   if (EVENT.allDay) {
@@ -275,7 +278,10 @@ export function openEvent(id, start, preset = {}) {
   $('#eLoc').hidden = !editable && !EVENT.location; $('#eDesc').hidden = !editable && !EVENT.description;
   $('#eAllDay').closest('label').hidden = !editable;
   $('#eCancel').textContent = editable ? 'Avbryt' : 'Stäng';
-  $('#eHint').textContent = isNew ? '' : editable ? e.cal : e.recurring ? `${e.cal} · Återkommande – ändras i Google Kalender.` : `${e.cal} · Läses bara härifrån.`;
+  $('#eHint').textContent = isNew ? '' : editable ? e.cal : `${e.cal} · Läses bara härifrån.`;
+  $('#eScope').hidden = !(editable && !isNew && e.recurring); $('#eScope').querySelector('[value=one]').checked = true; $('#eScopeHint').textContent = '';
+  $('#eMore').innerHTML = ''; MORE = null;
+  if (!isNew && e.calId && !String(e.id).startsWith('tmp')) loadMore(e);
   $('#eLinks').innerHTML = isNew ? '' : [
     `<a href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}" data-closedlg>Mötessida</a>`,
     e.calId && `<a href="${esc(gcalLink(e))}" target="_blank" rel="noopener">Öppna i Google Kalender</a>`,
@@ -284,6 +290,54 @@ export function openEvent(id, start, preset = {}) {
   $('#evDlg').showModal();
   if (isNew) setTimeout(() => { const i = $('#eTitle'); i.focus(); i.setSelectionRange(0, 0); }, 30);
 }
+// ---------- deltagare, svar, Meet (Kalender 2) ----------
+let MORE = null;
+const RESP = { accepted: ['✓', 'Ja'], tentative: ['?', 'Kanske'], declined: ['✕', 'Nej'], needsAction: ['·', 'Inte svarat'] };
+async function moreFor(e) {
+  if (MORE && MORE._for === e) return MORE;
+  const r = await api('eventMore', { calendarId: e.calId, id: e.id, start: e.start }, false, e._src);
+  MORE = { ...r, _for: e }; return MORE;
+}
+async function loadMore(e) {
+  const box = $('#eMore');
+  box.innerHTML = '<span class="hint">Hämtar deltagare…</span>';
+  try {
+    const m = await moreFor(e);
+    if (EVENT !== e) return;
+    if (!m.found) { box.innerHTML = ''; return; }
+    const ppl = (m.attendees || []).filter(a => !a.self || !m.organizer?.self);
+    const others = (m.attendees || []).filter(a => !a.self);
+    box.innerHTML = [
+      m.meet ? `<a class="btn small emeet" href="${esc(m.meet)}" target="_blank" rel="noopener">Anslut till Meet</a>` : (e.writable ? `<button type="button" class="btn small" data-addmeet>Lägg till Google Meet</button>` : ''),
+      m.myStatus && !m.organizer?.self ? `<div class="ersvp"><span>Svara:</span>${['accepted', 'tentative', 'declined'].map(st => `<button type="button" class="chip ${m.myStatus === st ? 'on' : ''}" data-rsvp="${st}">${RESP[st][1]}</button>`).join('')}</div>` : '',
+      others.length ? `<div class="eppl">${m.organizer && !m.organizer.self ? `<div class="sub">Arrangör: ${esc(m.organizer.name || m.organizer.email)}</div>` : ''}${others.slice(0, 12).map(a => `<span class="eat r-${esc(a.response)}" title="${esc(a.email)} · ${esc(RESP[a.response]?.[1] || '')}"><i>${RESP[a.response]?.[0] || '·'}</i>${esc(a.name || a.email.split('@')[0])}</span>`).join('')}${others.length > 12 ? `<span class="sub">+${others.length - 12} till</span>` : ''}</div>` : '',
+      e.writable && m.canInvite ? `<div class="einv"><input id="eInvite" placeholder="Bjud in – e-post, flera med komma" autocomplete="off"><button type="button" class="btn small" data-invite>Bjud in</button></div>` : '',
+    ].filter(Boolean).join('');
+  } catch (err) { box.innerHTML = /okänd action/.test(err.message) ? '' : `<span class="hint">Deltagare kunde inte hämtas (${esc(err.message)}).</span>`; }
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('#eMore [data-rsvp], #eMore [data-addmeet], #eMore [data-invite]'); if (!b) return;
+  const e = EVENT, m = MORE; if (!e || !m) return;
+  try {
+    if (b.dataset.rsvp) {
+      const all = !!e.recurring && confirm('Svara för hela serien? (Avbryt = bara den här gången)');
+      b.disabled = true;
+      await api('rsvp', { calendarId: e.calId, eventId: m.eventId, recurringEventId: m.recurringEventId, status: b.dataset.rsvp, all }, true, e._src);
+      toast('Svar skickat: ' + RESP[b.dataset.rsvp][1]); MORE = null; loadMore(e);
+    } else if (b.hasAttribute('data-addmeet')) {
+      b.disabled = true; b.textContent = 'Skapar…';
+      const r = await api('addMeet', { calendarId: e.calId, eventId: m.eventId }, true, e._src);
+      toast(r.meet ? 'Meet-länk tillagd' : 'Klart'); MORE = null; loadMore(e);
+    } else if (b.hasAttribute('data-invite')) {
+      const emails = $('#eInvite').value.split(/[,;\s]+/).filter(x => /@/.test(x)); if (!emails.length) return toast('Skriv en e-postadress');
+      const notify = confirm(`Bjuda in ${emails.join(', ')}?\n\nOK = Google skickar inbjudan nu. Avbryt = lägg till utan att skicka.`);
+      b.disabled = true;
+      const r = await api('invite', { calendarId: e.calId, eventId: m.eventId, emails, notify }, true, e._src);
+      toast(r.added ? `${r.added} inbjuden${notify ? ' – inbjudan skickad' : ''}` : 'Fanns redan'); MORE = null; loadMore(e);
+    }
+  } catch (err) { b.disabled = false; toast('Gick inte – ' + err.message); }
+});
+
 const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return `${String(Math.min(23, Math.floor(x / 60))).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 function setAllDay() {
   const a = $('#eAllDay').checked;
@@ -292,18 +346,23 @@ function setAllDay() {
 
 /** Flyttar en händelse (drag i kalendern). */
 export async function moveEvent(e, date, time, minutes) {
-  if (!e.writable || e.recurring) return toast(e.recurring ? 'Återkommande – flytta i Google Kalender' : 'Kalendern går inte att ändra härifrån');
+  if (!e.writable) return toast('Kalendern går inte att ändra härifrån');
   const before = { ...e };
   const dur = minutes || (new Date(e.end) - new Date(e.start)) / 60000;
   const s = new Date(`${date}T${time}`), en = new Date(s.getTime() + dur * 60000);
   Object.assign(e, { start: s.toISOString(), end: en.toISOString(), allDay: false, pending: true });
   emit('render');
-  try { await api('updateEvent', { calendarId: e.calId, id: e.id, date, time, endTime: hhmm(en.toISOString()), endDate: ymd(en) }, true, e._src); e.pending = false; emit('render'); }
+  try {
+    if (e.recurring) { const m = await moreFor({ ...before, _src: e._src }).catch(() => null); if (!m?.found) throw new Error('hittar inte instansen');
+      await api('updateScoped', { calendarId: e.calId, eventId: m.eventId, scope: 'one', date, time, endTime: hhmm(en.toISOString()), endDate: ymd(en) }, true, e._src); MORE = null; toast('Flyttade bara den här'); }
+    else await api('updateEvent', { calendarId: e.calId, id: e.id, date, time, endTime: hhmm(en.toISOString()), endDate: ymd(en) }, true, e._src);
+    e.pending = false; emit('render'); }
   catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte flytta – ' + err.message); }
 }
 
 function bindEvent() {
   $('#eAllDay').addEventListener('change', setAllDay);
+  $('#eScope').addEventListener('change', () => { $('#eScopeHint').textContent = $('#eScope').querySelector('input:checked')?.value === 'all' ? 'Hela serien: titel, plats och beskrivning ändras. Tider ändras i Google Kalender.' : ''; });
   $('#eStart').addEventListener('change', () => {
     const e = EVENT; if (!e || e.allDay) return;
     const dur = new Date(e.end) - new Date(e.start);
@@ -329,15 +388,26 @@ function bindEvent() {
     if (allDay) { e.start = date; e.end = ymd(addDays(parseYmd(p.endDate || date), 1)); }
     else { e.start = new Date(`${date}T${p.time}`).toISOString(); e.end = new Date(`${p.endDate || date}T${p.endTime}`).toISOString(); }
     emit('render');
-    try { await api('updateEvent', { calendarId: e.calId, id: e.id, ...p }, true, e._src); toast('Sparat'); refresh(); }
+    try {
+      if (e.recurring) {
+        const scope = $('#eScope').querySelector('input:checked')?.value || 'one';
+        const mm = MORE?.eventId ? MORE : await moreFor({ ...before }); if (!mm?.eventId) throw new Error('hittar inte instansen');
+        await api('updateScoped', { calendarId: e.calId, eventId: mm.eventId, recurringEventId: mm.recurringEventId, scope, ...p }, true, e._src);
+        toast(scope === 'all' ? 'Sparat för hela serien (tider ändras i Google Kalender)' : 'Sparat för den här');
+      } else { await api('updateEvent', { calendarId: e.calId, id: e.id, ...p }, true, e._src); toast('Sparat'); }
+      refresh(); }
     catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte spara – ' + err.message); }
   });
   $('#eDelete').addEventListener('click', async () => {
-    const e = EVENT; if (!confirm(`Ta bort "${e.title}"?`)) return;
+    const e = EVENT; const all = e.recurring && $('#eScope').querySelector('input:checked')?.value === 'all';
+    if (!confirm(all ? `Ta bort HELA serien "${e.title}"?` : `Ta bort "${e.title}"${e.recurring ? ' (bara den här gången)' : ''}?`)) return;
     $('#evDlg').close();
     const keep = S.data.events, keepX = S.extraEvents;
     S.data.events = keep.filter(x => x !== e); S.extraEvents = keepX.filter(x => x !== e); emit('render');
-    try { await api('deleteEvent', { calendarId: e.calId, id: e.id }, true, e._src); toast('Borttagen'); }
+    try {
+      if (e.recurring) { const scope = $('#eScope').querySelector('input:checked')?.value || 'one'; const mm = MORE?.eventId ? MORE : await moreFor(e);
+        await api('deleteScoped', { calendarId: e.calId, eventId: mm.eventId, recurringEventId: mm.recurringEventId, scope }, true, e._src); toast(scope === 'all' ? 'Hela serien borttagen' : 'Borttagen (bara den här)'); refresh(); }
+      else { await api('deleteEvent', { calendarId: e.calId, id: e.id }, true, e._src); toast('Borttagen'); } }
     catch (err) { S.data.events = keep; S.extraEvents = keepX; emit('render'); toast('Kunde inte ta bort – ' + err.message); }
   });
 }

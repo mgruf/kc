@@ -118,10 +118,11 @@ export function render(el, args) {
   const totalOpen = allOpen().length;
   const sub = v.kind === 'klart' ? `${items.length} avklarade senaste 14 dagarna` : `${items.length} öppna av ${totalOpen}`;
   const acts = `${v.kind !== 'klart' ? seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout) : ''}
+    <button class="btn icon ${pref('t2_compact', false) ? 'on' : ''}" data-tcompact title="Kompakta rader">≡</button>
     <button class="btn ${showDone() ? 'on' : ''}" data-tdone title="Visa/dölj avklarade (h)">${showDone() ? 'Dölj klara' : 'Visa klara'}</button>
     <button class="btn solid" data-tquick title="Snabbtillägg (a)">+ Ny</button>`;
   const body = !S.data ? empty('Ingen data än.') : layout === 'tavla' ? board(v, items) : listBody(v, items);
-  el.innerHTML = `<div class="tp">
+  el.innerHTML = `<div class="tp ${pref('t2_compact', false) ? 'compact' : ''}">
     <aside class="tpside">${sideHtml(v)}</aside>
     <div class="tpmain">
       <div class="tpmob">${mobSelect(v)}</div>
@@ -296,6 +297,7 @@ function board(v, items) {
 function bind(el, v) {
   el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view', b.dataset.seg); emit('render'); });
   el.querySelector('[data-tdone]').onclick = () => { setPref('t2_done', !showDone()); emit('render'); };
+  el.querySelector('[data-tcompact]').onclick = () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); };
   el.querySelector('[data-tquick]').onclick = () => openQuick();
   el.querySelector('[data-t2group]')?.addEventListener('change', e => { setPref('t2_group', e.target.value); emit('render'); });
   el.querySelector('[data-t2sort]')?.addEventListener('change', e => { setPref('t2_sort', e.target.value); emit('render'); });
@@ -558,7 +560,7 @@ async function openQuick(preset = {}) {
   let d = $('#tpQuickDlg');
   if (!d) {
     document.body.insertAdjacentHTML('beforeend', `<dialog id="tpQuickDlg" class="sheet tpquick"><form id="tpQuickForm">
-      <input id="tqText" class="big-input" placeholder="Ring Kim imorgon #PROJ varje vecka" autocomplete="off" required>
+      <input id="tqText" class="big-input" placeholder="Ring Kim imorgon #PROJ varje vecka" autocomplete="off">
       <div class="tqprev" id="tqPrev"></div>
       <div class="row"><select id="tqList" aria-label="Lista"></select></div>
       <p class="hint">Datum (idag, imorgon, fre, 12/12, nästa vecka), #etiketter och upprepning (varje vecka) känns igen. ⏎ sparar.</p>
@@ -567,23 +569,35 @@ async function openQuick(preset = {}) {
     d = $('#tpQuickDlg');
     $('#tqCancel').onclick = () => d.close();
     $('#tqText').oninput = drawPrev;
+    $('#tqPrev').addEventListener('click', ev => { if (ev.target.closest('[data-tqmulti-clear]')) { MULTI = null; drawPrev(); $('#tqText').focus(); } });
+    // Klistra in flera rader = flera uppgifter (som i TasksPro)
+    $('#tqText').addEventListener('paste', ev => {
+      const txt = (ev.clipboardData || window.clipboardData)?.getData('text') || '';
+      const lines = txt.split(/\r?\n/).map(x => x.replace(/^\s*([-*•]|\[\s?\]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      ev.preventDefault(); MULTI = lines; drawPrev();
+    });
     $('#tpQuickForm').onsubmit = submitQuick;
   }
   $('#tqList').innerHTML = (S.data?.taskLists || []).map(l => `<option value="${esc(l.id)}" data-src="${esc(l._src)}">${esc(l.title)}</option>`).join('');
   const inbox = (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
   $('#tqList').value = preset.listId || (CUR?.kind === 'lista' ? CUR.val : inbox?.id) || $('#tqList').value;
+  MULTI = null;
   $('#tqText').value = CUR?.kind === 'tagg' ? ' #' + CUR.val : '';
   drawPrev();
   d.showModal(); setTimeout(() => { const i = $('#tqText'); i.focus(); i.setSelectionRange(0, 0); }, 30);
 }
-function quickParse() {
-  const r = QP($('#tqText').value, { kind: 'task', now: new Date() }) || {};
+let MULTI = null;
+function quickParse(text) {
+  const raw = text != null ? text : $('#tqText').value;
+  const r = QP(raw, { kind: 'task', now: new Date() }) || {};
   if (!r.date && CUR?.kind === 'idag') r.date = today();
   r.title = String(r.title || '').replace(TAG_RE, ' ').replace(/\s+/g, ' ').trim();
-  r.tags = [...new Set([...(r.tags || []), ...($('#tqText').value.match(TAG_RE) || []).filter(t => !isDateTag(t))].map(t => t.toUpperCase()))];
+  r.tags = [...new Set([...(r.tags || []), ...(raw.match(TAG_RE) || []).filter(t => !isDateTag(t))].map(t => t.toUpperCase()))];
   return r;
 }
 function drawPrev() {
+  if (MULTI) { $('#tqPrev').innerHTML = `<span class="pv t">${MULTI.length} uppgifter från urklipp</span>${MULTI.slice(0, 6).map(l => `<span class="pv">${esc(l.slice(0, 50))}</span>`).join('')}${MULTI.length > 6 ? `<span class="pv">+${MULTI.length - 6}</span>` : ''}<button type="button" class="linkbtn" data-tqmulti-clear>Ångra</button>`; return; }
   const r = quickParse();
   $('#tqPrev').innerHTML = [
     r.title && `<span class="pv t">${esc(r.title)}</span>`,
@@ -594,6 +608,18 @@ function drawPrev() {
 }
 async function submitQuick(e) {
   e.preventDefault();
+  if (MULTI) {
+    const lines = MULTI, extra = $('#tqText').value.trim(); MULTI = null;
+    const opt = $('#tqList').selectedOptions[0], listId = $('#tqList').value, src = opt?.dataset.src || 'jobb';
+    $('#tpQuickDlg').close();
+    let n = 0;
+    for (const l of lines) {
+      const r = quickParse(l + (extra ? ' ' + extra : ''));
+      const title = [r.title || l, ...(r.tags || [])].join(' ').trim();
+      try { await api('addTask', { title, notes: '', due: r.date || '', listId }, true, src); n++; } catch (err) { toast('Stannade efter ' + n + ' – ' + err.message); break; }
+    }
+    toast(`${n} uppgifter tillagda`); refresh(); return;
+  }
   const r = quickParse();
   const tags = (r.tags || []).map(t => t.startsWith('#') ? t.toUpperCase() : '#' + t.toUpperCase());
   const title = [String(r.title || $('#tqText').value.trim()).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim(), ...tags].join(' ').trim();
