@@ -460,13 +460,18 @@ async function castImport(p, pr) {
     const { castFromPdf } = await import('../import.js');
     const roles = pr.roles || [], byCode = Object.fromEntries(roles.map(r => [up(r.code), r]));
     const found = {};
-    for (const c of (pr.callsheets || []).slice(0, 15)) {
-      const id = (/\/d\/([\w-]{20,})/.exec(c.url) || [])[1]; if (!id) continue;
-      try {
-        const f = await api('projectFile', { tag: p.tag, id }, false, p.cfg?._src || 'jobb');
-        (await castFromPdf(f.data)).forEach(x => { const k = up(x.code); if (!found[k]) found[k] = x; });
-      } catch (e) { st.error = 'Vissa filer gick inte att läsa (' + e.message + ').'; }
-      st.read++; emit('render');
+    // Fyra åt gången; slutar när alla roller som saknar namn är hittade (högst 15 callsheets)
+    const list = (pr.callsheets || []).slice(0, 15), want = new Set(roles.filter(r => !r.actor).map(r => up(r.code)));
+    for (let i = 0; i < list.length; i += 4) {
+      await Promise.all(list.slice(i, i + 4).map(async c => {
+        const id = (/\/d\/([\w-]{20,})/.exec(c.url) || [])[1]; if (!id) return;
+        try {
+          const f = await api('projectFile', { tag: p.tag, id }, false, p.cfg?._src || 'jobb');
+          (await castFromPdf(f.data)).forEach(x => { const k = up(x.code); if (!found[k]) found[k] = x; });
+        } catch (e) { st.error = 'Vissa filer gick inte att läsa (' + e.message + ').'; }
+        st.read++; emit('render');
+      }));
+      if ([...want].every(k => found[k])) break;
     }
     const have = r => teamFor(p.tag).some(x => /skådespel/i.test(x['Typ'] || '') && up(String(x['Roll'] || '').trim()) === up(String(r.name || '').trim()));
     st.rows = Object.values(found).map(x => ({ ...x, role: byCode[up(x.code)] })).filter(x => x.role && !x.role.actor && !have(x.role)).map(x => ({ code: x.code, roleName: x.role.name || x.role.code, actor: x.actor }));
