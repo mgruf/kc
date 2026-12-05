@@ -223,3 +223,7 @@ dialog input:focus, dialog textarea:focus, dialog select:focus { border-color: v
 .ptabs a:hover { background: var(--sel); }
 .ptabs a.on { background: var(--ink); color: var(--bg); border: 0; }
 .ptabs a.on span { color: inherit; opacity: .6; }
+.brand { gap: 8px; } .brand .sync { margin-left: auto; }
+#setupBtn { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); }
+#setupBtn:hover { background: var(--sel); color: var(--ink); }
+.cl-note button { color: var(--claude); font-weight: 550; }

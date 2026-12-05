@@ -101,6 +101,7 @@ document.addEventListener('click', async ev => {
   if (b.id === 'otherToggle') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
   if (b.id === 'searchBtn') return openPalette();
+  if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
   if (b.id === 'moreBtn') return openMore();
   if (b.matches('[data-newproject]')) return mall.openNewProject();
   if (b.matches('[data-newcoll]')) return go('samling/_ny');
@@ -159,6 +160,7 @@ setContextProvider(() => {
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
 });
 initDialogs(); initClaude(); initInline();
+document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);

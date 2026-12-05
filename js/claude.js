@@ -55,7 +55,7 @@ function draw() {
     return `<div class="cl-a">${md(body)}${acts.length ? `<div class="cl-acts">${acts.map((a, ai) => actHtml(a, mi, ai)).join('')}${acts.filter(a => a.type !== 'draft' && !a.done).length > 1 ? `<button class="cl-all" data-all="${mi}">Lägg till alla</button>` : ''}</div>` : ''}</div>`;
   }).join('');
   const note = S.mode === 'privat' ? 'I privatläget svarar Claude inte här – frågan öppnas i Claude-appen, så att privat text inte går via jobbkontot.'
-    : !S.data?.claude ? 'Lägg in en API-nyckel under Koppla källor så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen.' : '';
+    : !S.data?.claude ? 'Lägg in en API-nyckel så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen. <button data-opensetup>Koppla Claude</button>' : '';
   el.innerHTML = `<header><span class="cl-mark">${icon('spark', 18)}</span><b>Claude</b><span class="sp"></span>
       ${T.msgs.length ? `<button data-new title="Börja om">${icon('refresh', 16)}</button>` : ''}<button data-close title="Stäng (C)">${icon('x', 16)}</button></header>
     <div class="cl-ctx">${T.pinned ? `<span class="cl-pin">${esc(c.label)}<button data-unpin aria-label="Släpp">×</button></span>` : `<span>Ser: ${esc(c.label || 'KC')}</span>`}</div>
