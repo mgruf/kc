@@ -207,3 +207,4 @@ a.prod-kv:hover b { text-decoration: underline; }
 .rek-bar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
 .rek-bar .seg button { padding: 6px 12px; font-size: 13px; background: none; color: var(--ink-2); }
 .rek-bar .seg button.on { background: var(--ink); color: var(--bg); }
+.prod-castimp { margin: 4px 0 14px; } .prod-castimp .card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); } .prod-castimp .actions { display:flex; gap:8px; margin-top:10px; }

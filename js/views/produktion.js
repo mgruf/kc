@@ -307,10 +307,16 @@ function roller(p, pr) {
   const days = pr.days || [];
   const roles = pr.roles || [];
   if (!roles.length) return '<p class="empty">Inga roller i scenarket eller manuset.</p>';
+  const missing = roles.filter(r => !r.actor && !teamFor(p.tag).some(x => /skådespel/i.test(x['Typ'] || '') && up(String(x['Roll'] || '').trim()) === up(String(r.name || '').trim())));
+  const CI = CASTIMP[p.tag];
+  const tools = (pr.callsheets || []).length && missing.length ? `<div class="prod-castimp">${CI?.rows ? `<div class="card"><p><b>${CI.rows.length} skådespelare hittade i ${CI.read} callsheets.</b> Sparas i projektets team (Typ Skådespelare) – scenarket ändras inte.</p>
+      <div class="mn-tablewrap"><table class="prod-table"><tbody>${CI.rows.map((x, i) => `<tr><td><input type="checkbox" data-castsel="${i}" ${x.sel === false ? '' : 'checked'}></td><td><span class="code">${esc(x.code)}</span></td><td>${esc(cap(x.roleName))}</td><td><b>${esc(x.actor)}</b></td></tr>`).join('')}</tbody></table></div>
+      <div class="actions"><button class="ghost" data-castclose>Stäng</button><span class="spacer"></span><button class="btn solid" data-castsave>Spara ${CI.rows.filter(x => x.sel !== false).length} i teamet</button></div></div>`
+    : `<button class="btn" data-castimp ${CI?.loading ? 'disabled' : ''}>${CI?.loading ? `Läser callsheets… ${CI.read || 0}` : `Hämta skådespelare ur callsheets (${missing.length} roller saknar namn)`}</button>${CI?.error ? `<span class="hint"> ${esc(CI.error)}</span>` : ''}`}</div>` : '';
   const work = {};
   (pr.strips || []).forEach(s => (s.cast || []).forEach(c => (work[up(c)] ||= new Set()).add(s.date)));
   const t = todayStr();
-  return `<div class="prod-tablewrap"><table class="prod-table prod-roles"><thead><tr><th>Kod</th><th>Roll</th><th>Skådespelare</th><th class="r">Dagar</th><th class="c-date">Period</th><th class="c-dots">Inspelningsdagar</th></tr></thead><tbody>
+  return tools + `<div class="prod-tablewrap"><table class="prod-table prod-roles"><thead><tr><th>Kod</th><th>Roll</th><th>Skådespelare</th><th class="r">Dagar</th><th class="c-date">Period</th><th class="c-dots">Inspelningsdagar</th></tr></thead><tbody>
     ${roles.map(r => { const w = work[up(r.code)] || new Set(); return `<tr>
       <td><span class="code">${esc(r.code)}</span></td>
       <td>${esc(cap(r.name || ''))}${r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
@@ -446,6 +452,48 @@ function manusView(pr) {
   Object.values(roles).forEach(r => r.note = r.strips + ' scener');
   return { ...pr, scenes, roles: Object.values(roles).sort((a, b) => b.strips - a.strips), locations: Object.values(locs).sort((a, b) => b.strips - a.strips), fromManus: true };
 }
+// ---------- skådespelare ur callsheets ----------
+const CASTIMP = {};
+async function castImport(p, pr) {
+  const st = CASTIMP[p.tag] = { loading: true, read: 0 }; emit('render');
+  try {
+    const { castFromPdf } = await import('../import.js');
+    const roles = pr.roles || [], byCode = Object.fromEntries(roles.map(r => [up(r.code), r]));
+    const found = {};
+    for (const c of (pr.callsheets || []).slice(0, 15)) {
+      const id = (/\/d\/([\w-]{20,})/.exec(c.url) || [])[1]; if (!id) continue;
+      try {
+        const f = await api('projectFile', { tag: p.tag, id }, false, p.cfg?._src || 'jobb');
+        (await castFromPdf(f.data)).forEach(x => { const k = up(x.code); if (!found[k]) found[k] = x; });
+      } catch (e) { st.error = 'Vissa filer gick inte att läsa (' + e.message + ').'; }
+      st.read++; emit('render');
+    }
+    const have = r => teamFor(p.tag).some(x => /skådespel/i.test(x['Typ'] || '') && up(String(x['Roll'] || '').trim()) === up(String(r.name || '').trim()));
+    st.rows = Object.values(found).map(x => ({ ...x, role: byCode[up(x.code)] })).filter(x => x.role && !x.role.actor && !have(x.role)).map(x => ({ code: x.code, roleName: x.role.name || x.role.code, actor: x.actor }));
+    if (!st.rows.length) { st.error = 'Hittade inga nya namn.'; st.rows = null; }
+  } catch (e) { st.error = e.message; }
+  st.loading = false; emit('render');
+}
+async function castSave(p) {
+  const st = CASTIMP[p.tag]; const rows = (st?.rows || []).filter(x => x.sel !== false); if (!rows.length) return;
+  const c = (S.data?.collections || []).find(x => x.name === 'Team'); if (!c) return toast('Samlingen Team saknas');
+  try {
+    const payload = rows.map(x => ({ values: { Person: x.actor, Projekt: p.tag, Typ: 'Skådespelare', Roll: cap(x.roleName), Status: 'Kontrakterad' } }));
+    const res = await api('saveRows', { collection: 'Team', rows: payload }, true, c._src || 'jobb');
+    payload.forEach((x, i) => c.rows.push({ _id: res.ids?.[i] || 'tmp' + i, _src: c._src, ...x.values }));
+    toast(`${rows.length} skådespelare sparade`); delete CASTIMP[p.tag]; emit('render');
+  } catch (e) { toast('Kunde inte spara – ' + e.message); }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-castimp], [data-castsave], [data-castclose], [data-castsel]'); if (!el) return;
+  const tag = el.closest('[data-ptag]')?.dataset.ptag; if (!tag) return;
+  const p = projects().find(x => x.tag === tag); const pr = S.prod[tag]; if (!p || !pr) return;
+  if (el.matches('[data-castimp]')) castImport(p, pr);
+  else if (el.matches('[data-castsave]')) castSave(p);
+  else if (el.matches('[data-castclose]')) { delete CASTIMP[tag]; emit('render'); }
+  else if (el.matches('[data-castsel]')) { const x = CASTIMP[tag]?.rows?.[Number(el.dataset.castsel)]; if (x) x.sel = el.checked; emit('render'); }
+});
+
 /** Skådespelare: scenarkets namn, annars Team-raden med Typ=Skådespelare och Roll = rollnamnet; annars knapp Tillsätt. */
 function actorCell(p, r) {
   const t = teamFor(p.tag).find(x => /skådespel/i.test(x['Typ'] || '') && String(x['Roll'] || '').trim().toUpperCase() === String(r.name || '').trim().toUpperCase());

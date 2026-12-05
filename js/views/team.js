@@ -163,7 +163,7 @@ export function renderTeam(el, p, args = []) {
     ${formHtml(id, tag)}
     <div class="tm-tools">
       <div class="chips"><button class="chip ${!V.typ ? 'on' : ''}" data-tmfilter="">Alla <span>${rows.length}</span></button>${counts.map(([t, n]) => `<button class="chip ${V.typ === t ? 'on' : ''}" data-tmfilter="${t}">${t} <span>${n}</span></button>`).join('')}${rows.some(behoverAvtal) || V.noAvtal ? `<button class="chip tm-noavtal ${V.noAvtal ? 'on' : ''}" data-tmnoavtal>Saknar avtal <span>${rows.filter(behoverAvtal).length}</span></button>` : ''}</div>
-      <div class="tm-acts"><input class="tsearch" data-tmsearch value="${esc(V.q)}" placeholder="Filtrera…"><button class="btn" data-tmpaste>Klistra in lista</button><button class="btn" data-tmcopy>Kopiera kontaktlista</button><button class="btn" data-tmcsv>CSV</button></div>
+      <div class="tm-acts"><input class="tsearch" data-tmsearch value="${esc(V.q)}" placeholder="Filtrera…">${cfgCrew(tag) ? `<button class="btn" data-tmcrew>${V.crewLoading ? 'Läser crewlistan…' : 'Importera crewlistan'}</button>` : ''}<button class="btn" data-tmpaste>Klistra in lista</button><button class="btn" data-tmcopy>Kopiera kontaktlista</button><button class="btn" data-tmcsv>CSV</button></div>
     </div>
     ${V.paste ? pasteHtml(tag) : ''}
     ${list.length ? Object.keys(groups).sort((a, b) => order(a) - order(b)).map(k => `<section class="tm-grp"><h4>${esc(k)}<span>${groups[k].length}</span></h4>${groups[k].map(r => rowHtml(r)).join('')}</section>`).join('')
@@ -192,19 +192,47 @@ function rowHtml(r) {
 }
 
 // ---------- klistra in lista ----------
+// ---------- crewlistan (Excel) → team ----------
+const cfgCrew = tag => (S.data?.projects || []).find(p => p.tag === tag)?.crew || null;
+let CREWWB = null;
+const DEPT_MAP = { Manus: 'Regi', Plats: 'Location', 'Stunt/SFX/VFX': 'Stunt' };
+function crewRows(tag) {
+  if (!CREWWB) return;
+  const have = new Set(teamFor(tag).map(r => personOf(r).name.toLowerCase()).filter(Boolean));
+  V.pasteRows = CREWWB.read(V.crewSheet).filter((r, i, a) => a.findIndex(x => x.name === r.name && x.roll === r.roll) === i).map(r => {
+    const m = (r.email && contactFor(r.email)) || people().find(p => String(p.name).toLowerCase() === r.name.toLowerCase());
+    const typ = /producer|producent/i.test(r.roll) ? 'Producent' : /^director$|regissör/i.test(r.roll) ? 'Regi' : /writer|manusförf/i.test(r.roll) ? 'Manus' : 'Crew';
+    const inTeam = have.has(r.name.toLowerCase());
+    return { name: r.name, email: r.email || (m?.emails || [m?.email])[0] || '', phone: r.phone, roll: r.roll, match: m || null, typ, avd: typ === 'Crew' ? (DEPT_MAP[r.avd] || r.avd) : '', inTeam, sel: !inTeam };
+  });
+}
+async function importCrew(tag) {
+  const crew = cfgCrew(tag); if (!crew) return;
+  V.crewLoading = true; emit('render');
+  try {
+    const f = await api('projectFile', { tag, id: crew.url }, false, (S.data?.projects || []).find(p => p.tag === tag)?._src || 'jobb');
+    const { readCrewWorkbook } = await import('../import.js');
+    CREWWB = await readCrewWorkbook(f.data);
+    V.crewSheets = CREWWB.names; V.crewSheet = CREWWB.def; V.paste = true; V.pasteText = '';
+    crewRows(tag);
+  } catch (e) { toast('Kunde inte läsa crewlistan – ' + e.message); }
+  V.crewLoading = false; emit('render');
+}
+
 function pasteHtml(tag) {
   const rows = V.pasteRows;
   return `<div class="card tm-paste">
-    <p class="hint">En person per rad: <b>Namn, roll, e-post, telefon</b> – kommaseparerat eller kopierat direkt från ett kalkylark. Typ och avdelning gissas från rollen; ändra i förhandsvisningen.</p>
+${V.crewSheets ? `<div class="actions"><b>Crewlistan</b><span class="spacer"></span><button class="ghost" data-tmpasteclose>Stäng</button></div>` : `    <p class="hint">En person per rad: <b>Namn, roll, e-post, telefon</b> – kommaseparerat eller kopierat direkt från ett kalkylark. Typ och avdelning gissas från rollen; ändra i förhandsvisningen.</p>
     <textarea data-tmpastetext rows="6" placeholder="Anna Andersson, Fotograf, anna@exempel.se, 070-000 00 00">${esc(V.pasteText)}</textarea>
-    <div class="actions"><button class="ghost" data-tmpasteclose>Stäng</button><span class="spacer"></span><button class="btn" data-tmpasteparse>Förhandsvisa</button></div>
-    ${rows ? `<div class="mn-tablewrap"><table class="mn-table tm-ptable"><thead><tr><th>Namn</th><th>Kontakt</th><th>Typ</th><th>Avdelning</th><th>Roll</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr><td><b>${esc(r.name)}</b><small>${esc(r.email || '')}${r.phone ? ' · ' + esc(r.phone) : ''}</small></td>
+    <div class="actions"><button class="ghost" data-tmpasteclose>Stäng</button><span class="spacer"></span><button class="btn" data-tmpasteparse>Förhandsvisa</button></div>`}
+    ${V.crewSheets ? `<div class="row tm-crewsheet"><label>Blad <select data-tmcrewsheet>${V.crewSheets.map(n => `<option ${n === V.crewSheet ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="hint">${rows ? rows.filter(r => r.sel !== false).length + ' av ' + rows.length + ' valda · de som redan finns i teamet är avbockade' : ''}</span><button class="linkbtn" data-tmselall="1">Alla</button><button class="linkbtn" data-tmselall="0">Inga</button></div>` : ''}
+    ${rows ? `<div class="mn-tablewrap"><table class="mn-table tm-ptable"><thead><tr><th></th><th>Namn</th><th>Kontakt</th><th>Typ</th><th>Avdelning</th><th>Roll</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr class="${r.sel === false ? 'off' : ''}"><td><input type="checkbox" data-tmpsel="${i}" ${r.sel === false ? '' : 'checked'}></td><td><b>${esc(r.name)}</b>${r.inTeam ? '<small>Finns redan i teamet</small>' : ''}<small>${esc(r.email || '')}${r.phone ? ' · ' + esc(r.phone) : ''}</small></td>
         <td>${r.match ? `<span class="tm-st tm-st-bekräftad">Finns</span>` : '<span class="tm-st">Ny</span>'}</td>
         <td><select data-tmprow="${i}" data-k="typ">${TYPES.map(t => `<option ${t === r.typ ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
         <td><select data-tmprow="${i}" data-k="avd"><option value=""></option>${DEPTS.map(d => `<option ${d === r.avd ? 'selected' : ''}>${d}</option>`).join('')}</select></td>
         <td><input data-tmprow="${i}" data-k="roll" value="${esc(r.roll)}"></td></tr>`).join('')}
-      </tbody></table></div><div class="actions"><span class="spacer"></span><button class="btn solid" data-tmpastesave>Lägg till ${rows.length} i ${esc(tag.slice(1))}</button></div>` : ''}
+      </tbody></table></div><div class="actions"><label class="tm-mkc"><input type="checkbox" data-tmmkc ${V.mkContacts === false ? '' : 'checked'}> Skapa Google-kontakter för nya (${rows.filter(r => r.sel !== false && !r.match).length})</label><span class="spacer"></span><button class="btn solid" data-tmpastesave>Lägg till ${rows.filter(r => r.sel !== false).length} i ${esc(tag.slice(1))}</button></div>` : ''}
   </div>`;
 }
 const DEPT_HINT = [[/foto|kamera|dop|focus|fokus|b-?foto|c-?foto|dit|video ?ass/i, 'Foto'], [/gaffer|ljus|el(?:ektriker)?|best boy/i, 'Ljus'], [/grip|dolly/i, 'Grip'], [/ljud|boom|sound/i, 'Ljud'], [/scenograf|scenbyg|art dir|propsmaker|set dec/i, 'Scenografi'], [/rekvisit|props/i, 'Rekvisita'], [/kostym|costume|wardrobe|påklädare/i, 'Kostym'], [/mask|smink|hår|make.?up|hair/i, 'Mask'], [/location|inspelningsplats/i, 'Location'], [/casting|rollsätt/i, 'Casting'], [/stunt/i, 'Stunt'], [/sfx|specialeffekt|pyro/i, 'SFX'], [/vfx/i, 'VFX'], [/klipp|editor/i, 'Klipp'], [/regiass|ad\b|1st|2nd|script|skript|regi/i, 'Regi'], [/produktionsled|prod\.?ass|runner|koordinator|line prod|produktion/i, 'Produktion'], [/transport|chaufför|förare/i, 'Transport'], [/catering|kock/i, 'Catering']];
@@ -222,11 +250,11 @@ function parsePaste(text) {
   });
 }
 async function savePaste(tag) {
-  const rows = V.pasteRows || []; const c = coll(); if (!c || !rows.length) return;
+  const rows = (V.pasteRows || []).filter(r => r.sel !== false); const c = coll(); if (!c || !rows.length) return;
   const btn = $('[data-tmpastesave]'); if (btn) { btn.disabled = true; btn.textContent = 'Sparar…'; }
   try {
     for (const r of rows) {        // nya kontakter först
-      if (!r.match || !r.match.id) {
+      if ((!r.match || !r.match.id) && V.mkContacts !== false) {
         const ex = r.email && contactFor(r.email);
         if (ex) r.match = ex;
         else { const x = await api('saveContact', { contact: { name: r.name, emails: [r.email].filter(Boolean), phones: [r.phone].filter(Boolean) } }, true); r.match = x.contact; S.contacts?.list?.push(x.contact); }
@@ -236,7 +264,7 @@ async function savePaste(tag) {
     const res = await api('saveRows', { collection: 'Team', rows: payload }, true, c._src || 'jobb');
     payload.forEach((x, i) => c.rows.push({ _id: res.ids?.[i] || 'tmp' + i, _src: c._src, ...x.values }));
     await Promise.all(rows.map(r => r.match?.id ? api('labelContact', { id: r.match.id, label: labelFor(tag, { Roll: r.roll, Avdelning: r.avd, Typ: r.typ }), on: true }, true).catch(() => {}) : null));
-    toast(`${rows.length} personer tillagda`); V.paste = false; V.pasteRows = null; V.pasteText = ''; emit('render');
+    toast(`${rows.length} personer tillagda`); V.paste = false; V.pasteRows = null; V.pasteText = ''; V.crewSheets = null; emit('render');
   } catch (e) { toast('Kunde inte spara – ' + e.message); if (btn) { btn.disabled = false; btn.textContent = 'Försök igen'; } }
 }
 
@@ -273,6 +301,7 @@ function bindOnce() {
     if (id && t.matches('[data-tmf]')) { const k = t.dataset.tmf, f = F[id]; if (k === 'nname' || k === 'nemail' || k === 'nphone') f.newp[k.slice(1)] = t.value; else if (k === 'tag') { f.tag = t.value; } else f[k] = t.value; return; }
     if (t.matches('.tm [data-tmsearch]')) { V.q = t.value; clearTimeout(t._t); t._t = setTimeout(() => emit('render'), 200); return; }
     if (t.matches('[data-tmpastetext]')) { V.pasteText = t.value; return; }
+    if (t.matches('[data-tmcrewsheet]')) { V.crewSheet = t.value; crewRows(t.closest('[data-tmtag]')?.dataset.tmtag); return emit('render'); }
     if (t.matches('[data-tmprow]')) { V.pasteRows[t.dataset.tmprow][t.dataset.k] = t.value; }
   });
   document.addEventListener('change', e => { const t = e.target; if (t.matches('[data-tmavtal]')) return setAvtal(t.dataset.tmavtal, t.value); if (t.matches('[data-tmprow]')) V.pasteRows[t.dataset.tmprow][t.dataset.k] = t.value; const id = formId(t); if (id && t.matches('select[data-tmf]')) { F[id][t.dataset.tmf] = t.value; if (t.dataset.tmf === 'tag') redrawForm(id); } });
@@ -307,8 +336,12 @@ function bindOnce() {
     const fl = t.closest('[data-tmfilter]'); if (fl) { V.typ = fl.dataset.tmfilter; return emit('render'); }
     if (t.closest('[data-tmnoavtal]')) { V.noAvtal = !V.noAvtal; return emit('render'); }
     const dr = t.closest('[data-tmdraft]'); if (dr) return openDraft(dr.dataset.tmdraft, tag);
-    if (t.closest('[data-tmpaste]')) { V.paste = !V.paste; return emit('render'); }
-    if (t.closest('[data-tmpasteclose]')) { V.paste = false; V.pasteRows = null; return emit('render'); }
+    if (t.closest('[data-tmpaste]')) { V.paste = !V.paste; V.crewSheets = null; return emit('render'); }
+    if (t.closest('[data-tmcrew]')) { const tag = t.closest('[data-tmtag]')?.dataset.tmtag; if (tag) importCrew(tag); return; }
+    if (t.matches('[data-tmpsel]')) { const r = V.pasteRows?.[Number(t.dataset.tmpsel)]; if (r) r.sel = t.checked; return emit('render'); }
+    if (t.closest('[data-tmselall]')) { const on = t.closest('[data-tmselall]').dataset.tmselall === '1'; (V.pasteRows || []).forEach(r => r.sel = on); return emit('render'); }
+    if (t.matches('[data-tmmkc]')) { V.mkContacts = t.checked; return emit('render'); }
+    if (t.closest('[data-tmpasteclose]')) { V.paste = false; V.pasteRows = null; V.crewSheets = null; return emit('render'); }
     if (t.closest('[data-tmpasteparse]')) { V.pasteRows = parsePaste(V.pasteText); return emit('render'); }
     if (t.closest('[data-tmpastesave]')) return savePaste(tag);
     if (t.closest('[data-tmcopy]')) {
