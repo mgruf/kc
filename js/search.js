@@ -1,6 +1,6 @@
 /* Sök och hoppa (⌘K): allt KC vet om, plus kommandon med ">". */
 import {
-  S, $, esc, go, store, emit, refresh, api, toast, todayStr, shortDate, dayLabel, hhmm, cleanTitle, people, projects, notes, tasks, events, contactOf,
+  S, $, esc, go, store, emit, refresh, api, toast, sources, modeCls, todayStr, shortDate, dayLabel, hhmm, cleanTitle, people, projects, notes, tasks, events, contactOf,
 } from './core.js';
 import { openTask, openEvent, openAdd, openSetup } from './ui.js';
 
@@ -49,6 +49,32 @@ function index() {
 }
 
 let items = [], sel = 0, idx = null;
+
+// ---------- sök i Drive och Gmail (alla kopplade konton) ----------
+const REMOTE = { q: '', items: [], busy: false };
+let remoteT = null;
+const KIND = m => /folder/.test(m) ? 'Mapp' : /document/.test(m) ? 'Dokument' : /spreadsheet/.test(m) ? 'Kalkylark' : /presentation/.test(m) ? 'Presentation' : /pdf/.test(m) ? 'PDF' : 'Fil';
+function remoteSearch(q) {
+  clearTimeout(remoteT);
+  q = q.trim();
+  if (q.startsWith('>') || q.length < 3) { REMOTE.q = q; REMOTE.items = []; REMOTE.busy = false; return; }
+  if (q === REMOTE.q) return;
+  REMOTE.q = q; REMOTE.items = []; REMOTE.busy = true;
+  remoteT = setTimeout(async () => {
+    const srcs = sources().filter((s, i) => i === 0 || S.raw[s.id]?.search);
+    const label = s => s.id === 'privat' ? 'privat' : 'jobb';
+    const jobs = srcs.flatMap(s => [
+      api('driveSearch', { q, max: 8 }, true, s.id).then(r => (r.files || []).map(f => ({ k: 'Drive', t: f.name, s: KIND(f.mime) + ' · ' + shortDate(f.modified.slice(0, 10)) + (srcs.length > 1 ? ' · ' + label(s) : ''), mode: label(s), go: () => window.open(f.url, '_blank', 'noopener'), sc: 1 }))),
+      api('mailSearch', { q, max: 6 }, true, s.id).then(r => (r.threads || []).map(t => ({ k: 'Mejl', t: t.subject, s: t.from + ' · ' + shortDate(t.date.slice(0, 10)) + (srcs.length > 1 ? ' · ' + label(s) : ''), mode: label(s), go: () => window.open(t.web, '_blank', 'noopener'), sc: 0 }))),
+    ]);
+    const rs = await Promise.allSettled(jobs);
+    if (REMOTE.q !== q) return;
+    REMOTE.items = rs.filter(r => r.status === 'fulfilled').flatMap(r => r.value).filter(x => modeCls(x.mode) !== null)
+      .sort((a, b) => (a.k === b.k ? 0 : a.k === 'Drive' ? -1 : 1) || (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1));
+    REMOTE.busy = false;
+    if (!$('#palette').hidden) draw();
+  }, 350);
+}
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const mark = (t, q) => { if (!q) return esc(t); const i = norm(t).indexOf(norm(q.split(/\s+/)[0])); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.split(/\s+/)[0].length)) + '</mark>' + esc(t.slice(i + q.split(/\s+/)[0].length)); };
 
@@ -70,19 +96,20 @@ function search(q) {
     let sc = x.w;
     if (T.startsWith(words[0])) sc += 10; else if (T.includes(' ' + words[0])) sc += 6; else if (T.includes(words[0])) sc += 4;
     return { ...x, sc };
-  }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 40);
+  }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 30).concat(REMOTE.q === q ? REMOTE.items : []);
 }
 
 function draw() {
   const q = $('#pInput').value;
+  remoteSearch(q);
   items = search(q);
   sel = Math.min(sel, Math.max(0, items.length - 1));
   let last = null;
   $('#pResults').innerHTML = items.map((x, i) => {
-    const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : 'Senast öppnat'}</div>` : '';
+    const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
     last = x.k;
     return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
-  }).join('') || `<p class="empty" style="padding:12px">Inget hittades. Skriv &gt; för kommandon.</p>`;
+  }).join('') + (REMOTE.busy && REMOTE.q === q.trim() ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="empty" style="padding:12px">Inget hittades. Skriv &gt; för kommandon.</p>`;
   $('#pResults').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -90,7 +117,7 @@ function choose(i) {
   const x = items[i]; if (!x) return;
   close();
   x.go();
-  if (x.k !== 'Kommando') setTimeout(() => {
+  if (!['Kommando', 'Drive', 'Mejl'].includes(x.k)) setTimeout(() => {
     const r = store.get('recent', []).filter(y => y.hash !== location.hash);
     r.unshift({ k: x.k, t: x.t, s: x.s, hash: location.hash });
     store.set('recent', r.slice(0, 6));

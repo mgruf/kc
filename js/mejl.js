@@ -1,7 +1,7 @@
 /* KC – Mejl: trådar per person och projekt, olästa idag och mejl som väntar på svar.
    Platshållare <div data-mailbox='{"emails":[…]}'> fylls i automatiskt när de dyker upp i sidan,
    så att vyer som bygger HTML-strängar kan bädda in mejl utan egen kod. */
-import { S, api, esc, ymd, hhmm, dayLabel, shortDate, relTime } from './core.js';
+import { S, api, esc, ymd, hhmm, dayLabel, shortDate, relTime, sources, modeCls } from './core.js';
 
 const CACHE = {};            // nyckel → { t, threads, error, loading }
 // Senaste svaren sparas i webbläsaren så mejlen syns direkt; färska hämtas i bakgrunden.
@@ -18,22 +18,32 @@ function when(iso) {
 }
 
 export function threadRow(t, opt = {}) {
-  return `<div class="ml-row ${t.unread ? 'unread' : ''}">
+  return `<div class="ml-row ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}">
     <a class="ml-main" href="${esc(t.url)}" title="Öppna i MailPro">
       <span class="ml-top"><b class="ml-from">${esc(opt.to ? 'Till ' + (t.to || t.from) : t.from)}</b><span class="ml-date">${esc(opt.days && t.days != null ? `${t.days} dagar` : when(t.date))}</span></span>
       <span class="ml-subj">${esc(t.subject)}${t.count > 1 ? `<i class="ml-n">${t.count}</i>` : ''}</span>
       <span class="ml-snip">${esc(t.snippet)}</span>
     </a>
-    <a class="ml-web" href="${esc(t.web)}" target="_blank" rel="noopener" title="Öppna i Gmail">Gmail</a>
+    <a class="ml-web" href="${esc(t.web)}" target="_blank" rel="noopener" title="Öppna i Gmail">${t._src === 'privat' ? 'Privat' : 'Gmail'}</a>
   </div>`;
 }
 
 async function load(action, params, force) {
   const k = action + keyOf(params);
   const c = CACHE[k];
-  if (c && !force && (c.loading || Date.now() - c.t < TTL)) return c.loading || c;
+  // Mejl hämtas från varje konto som har mejl (jobb alltid, privat när dess skript har mejldelen).
+  const srcs = sources().filter((s, i) => i === 0 || S.raw[s.id]?.mail);
+  const sk = srcs.map(s => s.id).join(',');
+  if (c && !force && c.srcs === sk && (c.loading || Date.now() - c.t < TTL)) return c.loading || c;
   const entry = CACHE[k] = c || { t: 0, threads: null };
-  entry.loading = api(action, params).then(r => { entry.threads = r.threads || []; entry.error = null; entry.t = Date.now(); persist(); return entry; })
+  entry.srcs = sk;
+  entry.loading = Promise.allSettled(srcs.map(s => api(action, params, false, s.id).then(r => (r.threads || []).map(t => ({ ...t, _src: s.id, mode: s.id === 'privat' ? 'privat' : 'jobb' })))))
+    .then(rs => {
+      const ok = rs.filter(r => r.status === 'fulfilled');
+      if (!ok.length) throw rs[0].reason;
+      entry.threads = ok.flatMap(r => r.value).sort((a, b) => action === 'mailWaiting' ? (b.days || 0) - (a.days || 0) : String(b.date).localeCompare(String(a.date)));
+      entry.error = null; entry.t = Date.now(); persist(); return entry;
+    })
     .catch(e => { if (!entry.threads) entry.error = e.message; entry.t = Date.now(); return entry; })
     .finally(() => { entry.loading = null; });
   return entry.loading;
@@ -45,7 +55,9 @@ function listHtml(entry, opt = {}) {
   if (entry.error) return `<p class="ml-empty">Mejlen kunde inte hämtas (${esc(entry.error)}).${/okänd action|gmail|behörig/i.test(entry.error) ? ' Kör setup i Apps Script och godkänn Gmail.' : ''}</p>`;
   if (!entry.threads.length) return `<p class="ml-empty">${esc(opt.none || 'Inga mejl.')}</p>`;
   const max = opt.max || 12;
-  return entry.threads.slice(0, max).map(t => threadRow(t, opt)).join('') + (entry.threads.length > max ? `<p class="ml-empty">${entry.threads.length - max} till…</p>` : '');
+  const ts = entry.threads.filter(t => modeCls(t.mode) !== null);
+  if (!ts.length) return `<p class="ml-empty">${esc(opt.none || 'Inga mejl.')}</p>`;
+  return ts.slice(0, max).map(t => threadRow(t, opt)).join('') + (ts.length > max ? `<p class="ml-empty">${ts.length - max} till…</p>` : '');
 }
 
 /** Laddar och visar mejl i el. o = { emails:[...] } eller { tag } (+ q, max, none). */
@@ -61,7 +73,7 @@ export async function mailBox(el, o = {}) {
 
 /** Mejl du skickat utan svar i minst 7 dagar. */
 export async function loadWaiting(force) { return load('mailWaiting', { days: 7 }, force); }
-export const waitingThreads = () => cached('mailWaiting', { days: 7 })?.threads || [];
+export const waitingThreads = () => (cached('mailWaiting', { days: 7 })?.threads || []).filter(t => modeCls(t.mode) !== null);
 
 /** Platshållare för Det som brinner/dashboarden (fylls i automatiskt). */
 export function mailWaitingHtml(opt = {}) {

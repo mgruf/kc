@@ -168,7 +168,7 @@ parseRoute();
 merge();
 render();
 weather();
-refresh().then(() => { weather(); try { loadWaiting(); } catch {} });
+refresh().then(() => { weather(); try { loadWaiting(); } catch {} emit('render'); });
 loadContacts();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
