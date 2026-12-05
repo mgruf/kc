@@ -59,7 +59,13 @@ export function merge() {
     const d = S.raw[s.id]; if (!d) return;
     const tag = x => Object.assign(x, { _src: s.id });
     ['tasks', 'doneTasks', 'calendars', 'events', 'notes', 'birthdays', 'projects', 'taskLists', 'writableCalendars'].forEach(k => (d[k] || []).forEach(x => out[k].push(tag(x))));
-    (d.collections || []).forEach(c => out.collections.push({ ...c, _src: s.id, rows: (c.rows || []).map(tag) }));
+    (d.collections || []).forEach(c => {
+      // Den privata källan har egna, oftast tomma samlingar: tomma hoppas över, samma namn slås ihop.
+      if (i > 0 && !(c.rows || []).length) return;
+      const same = i > 0 && out.collections.find(x => x.name === c.name);
+      if (same) { same.rows = same.rows.concat((c.rows || []).map(tag)); return; }
+      out.collections.push({ ...c, _src: s.id, rows: (c.rows || []).map(tag) });
+    });
     Object.assign(out.summaries, d.summaries || {}); Object.assign(out.layouts, d.layouts || {}); Object.assign(out.links, d.links || {});
     if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; }
   });
