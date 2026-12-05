@@ -2,7 +2,7 @@
 import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
-  mailHref, firstName, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
+  mailHref, firstName, cleanName, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { relatedHtml, eventKey } from './kopplat.js';
@@ -10,13 +10,13 @@ import { relatedHtml, eventKey } from './kopplat.js';
 // ---------- rader ----------
 export function taskRow(t, opt = {}) {
   const cls = ['item', 'task', modeCls(t.mode), S.done[t.id] ? 'done' : '', isFire(t) || isWaitingLong(t) ? 'fire' : '', t.pending ? 'pending' : ''].join(' ');
-  const due = t.due ? `<span class="due">${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '';
+  const due = t.due ? `<span class="due" data-due>${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '';
   const p = contactOf(t), mh = mailHref(t);
-  const meta = [due, opt.noList ? '' : `<span>${esc(t.list)}</span>`].filter(Boolean).join('<i class="sep">·</i>');
+  const meta = [due, opt.noList ? '' : `<span class="lst">${esc(cleanName(t.list))}</span>`].filter(Boolean).join('<i class="sep">·</i>');
   return `<div class="${cls}" data-task="${esc(t.id)}" draggable="true">
     <button class="check" aria-label="Bocka av"></button>
     <div class="main">
-      <div class="title">${esc(cleanTitle(t.title))}<span class="tags">${tagHtml(t.tags)}</span></div>
+      <div class="title"><span class="tt" data-tt>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
       ${meta || p || mh ? `<div class="sub">${meta}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${mh ? `<a class="mchip" href="${esc(mh)}" title="Öppna mailet">Mailet</a>` : ''}</div>` : ''}
     </div></div>`;
 }
@@ -39,7 +39,7 @@ export function noteRow(n) {
     <div class="glyph">≡</div>
     <div class="main">
       <div class="title">${esc(n.title)}<span class="tags">${tagHtml(n.tags)}</span></div>
-      <div class="sub">${[(n.tags || []).includes(String(n.folder || '').toUpperCase()) ? '' : n.folder, n.modified ? shortDate(ymd(new Date(n.modified))) : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('<i class="sep">·</i>')}</div>
+      <div class="sub">${[(n.tags || []).includes(String(n.folder || '').toUpperCase()) ? '' : cleanName(n.folder), n.modified ? shortDate(ymd(new Date(n.modified))) : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('<i class="sep">·</i>')}</div>
     </div></a>`;
 }
 
@@ -105,6 +105,9 @@ const DIALOGS = `
     <label class="lbl">Privat (eget Google-konto)</label>
     <input id="setupUrl2" placeholder="https://script.google.com/macros/s/…/exec">
     <input id="setupKey2" placeholder="Nyckel">
+    <label class="lbl">Claude i KC (valfritt)</label>
+    <input id="setupClaude" type="password" autocomplete="off" placeholder="API-nyckel från console.anthropic.com (sk-ant-…)">
+    <p class="hint" id="setupClaudeHint">Nyckeln sparas i ditt Apps Script, inte i webbläsaren. Lämna tomt för att behålla den som finns.</p>
     <div class="actions"><span class="spacer"></span><button type="button" class="ghost" id="setupCancel">Avbryt</button><button type="submit">Spara</button></div>
   </form>
 </dialog>`;
@@ -472,6 +475,8 @@ function bindSetup() {
     const list = [{ id: 'jobb', label: 'Jobb', url: $('#setupUrl').value.trim(), key: $('#setupKey').value.trim() }];
     if ($('#setupUrl2').value.trim() && $('#setupKey2').value.trim()) list.push({ id: 'privat', label: 'Privat', url: $('#setupUrl2').value.trim(), key: $('#setupKey2').value.trim() });
     setSources(list);
+    const ck = $('#setupClaude').value.trim(); $('#setupClaude').value = '';
+    if (ck) api('claudeKey', { claudeKey: ck }, true).then(() => { toast('Claude är kopplad'); refresh(); }).catch(e => toast('Claude-nyckeln sparades inte – ' + e.message));
     Object.keys(S.raw).forEach(k => { if (!list.some(s => s.id === k)) delete S.raw[k]; });
     $('#setupDlg').close(); refresh();
   });

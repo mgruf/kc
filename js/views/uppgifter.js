@@ -1,10 +1,11 @@
 /* UPPGIFTER – TasksPro i KC. Google Tasks med inre sidomeny (inbyggda vyer, listor, etiketter, smarta listor),
    sektioner per lista, återkommande, kanban, snabbtillägg och avklarade. */
 import {
-  S, api, emit, refresh, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
+  S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
+import { icon } from '../icons.js';
 import { RULES, recurOf, withRule, afterComplete, normRule } from '../recur.js';
 
 // ---------- data ----------
@@ -46,8 +47,8 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- vyer ----------
 const BUILTIN = [
-  ['idag', 'Idag', '◐'], ['vecka', 'Vecka', '▦'], ['forsenade', 'Försenade', '!'], ['alla', 'Alla', '○'],
-  ['vantar', 'Väntar på', '⧗'], ['utandatum', 'Utan datum', '–'], ['klart', 'Avklarade', '✓'],
+  ['idag', 'Idag', icon('sun', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
+  ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['klart', 'Avklarade', icon('done', 15)],
 ];
 function parseView(arg) {
   const a = decodeURIComponent(arg || pref('t2_last', 'idag'));
@@ -151,7 +152,7 @@ function sideHtml(v) {
   return `<nav class="tpnav">
     ${BUILTIN.map(([k, l, i]) => a(k, l, i, cnt(k))).join('')}
     <div class="grp"><span>Listor</span></div>
-    ${ls.map(l => a('lista:' + l.id, l.title, `<i class="sw" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
+    ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="sw" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
     ${tags.length ? `<div class="grp"><span>Etiketter</span></div>${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}` : ''}
     <div class="grp"><span>Smarta listor</span><button data-newsmart title="Ny smart lista">+</button></div>
     ${smart.map(s => a('smart:' + s.id, s.name, '◇', viewTasks({ kind: 'smart', val: s.id }).length)).join('') || '<p class="tpempty">Bygg filter på etikett, lista, datum och status.</p>'}
@@ -188,14 +189,14 @@ function row(t, opt = {}) {
     <i class="rib"></i>
     <button class="check" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
     <div class="main">
-      <div class="title">${esc(cleanTitle(t.title))}<span class="tags">${tagHtml(t.tags)}</span></div>
-      ${sn || p || opt.showList ? `<div class="tsn">${opt.showList ? `<span class="tl">${esc(t.list)}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
+      ${sn || p || opt.showList ? `<div class="tsn">${opt.showList ? `<span class="tl">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
     </div>
     <div class="meta">
       ${rec ? `<span class="ico" title="Upprepas ${esc(rec)}">↻</span>` : ''}
       ${mh ? `<a class="ico" href="${esc(mh)}" title="Öppna mailet">✉︎</a>` : ''}
       ${links.map(x => `<a class="ico" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.description || 'Länk')}">${/docs|drive/.test(x.link) ? '▤' : '↗'}</a>`).join('')}
-      ${date ? `<span class="tdate ${over ? 'red' : ''}">${esc(date)}</span>` : ''}
+      ${date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
       ${opt.done ? '' : `<button class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}
     </div>
   </div>`;
@@ -225,7 +226,7 @@ function groupKey(t, by) {
     if (t.due <= ymd(addDays(monday(new Date()), 13))) return ['4', 'Nästa vecka'];
     return ['5', 'Senare'];
   }
-  if (by === 'lista') return [t.list, t.list];
+  if (by === 'lista') return [t.list, cleanName(t.list)];
   if (by === 'projekt') { const g = (t.tags || []).find(x => !isDateTag(x)); return g ? [g, projects().find(p => p.tag === g)?.name || g.slice(1)] : ['~', 'Utan projekt']; }
   if (by === 'person') { const c = contactOf(t); return c ? [c.email.toLowerCase(), c.name] : ['~', 'Ingen kontakt']; }
   return ['', ''];
@@ -288,7 +289,7 @@ function board(v, items) {
   const ls = lists();
   return `<div class="board tpboard">${ls.map(l => {
     const its = items.filter(t => t.listId === l.id);
-    return `<div class="kcol" data-droplist="${esc(l.id)}" data-src="${esc(l._src)}" style="--lc:${listColor(l)}"><div class="kh"><span><i class="sw" style="--tc:${listColor(l)}"></i>${esc(l.title)}</span><span class="n">${its.length}</span></div>
+    return `<div class="kcol" data-droplist="${esc(l.id)}" data-src="${esc(l._src)}" style="--lc:${listColor(l)}"><div class="kh"><span><i class="sw" style="--tc:${listColor(l)}"></i>${esc(cleanName(l.title))}</span><span class="n">${its.length}</span></div>
       <div class="kbody">${its.map(card).join('')}<button class="kadd" data-quickinlist="${esc(l.id)}">+ Ny</button></div></div>`;
   }).join('')}</div>`;
 }
@@ -423,7 +424,7 @@ function rowMenu(btn, id, v) {
   m.innerHTML = `<button data-m="open">Öppna</button>
     <div class="mh">Upprepa</div>${[['', 'Aldrig'], ...RULES].map(([k, l]) => `<button data-m="recur" data-v="${esc(k)}" class="${(rec || '') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}
     ${sc.sections.length ? `<div class="mh">Sektion</div><button data-m="sec" data-v="" class="${!sc.assign[id] ? 'on' : ''}">Utan sektion</button>${sc.sections.map(s => `<button data-m="sec" data-v="${esc(s.id)}" class="${sc.assign[id] === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}` : ''}
-    <div class="mh">Flytta till lista</div>${lists().filter(l => l._src === t._src && l.id !== t.listId).map(l => `<button data-m="list" data-v="${esc(l.id)}"><i class="sw" style="--tc:${listColor(l)}"></i>${esc(l.title)}</button>`).join('')}
+    <div class="mh">Flytta till lista</div>${lists().filter(l => l._src === t._src && l.id !== t.listId).map(l => `<button data-m="list" data-v="${esc(l.id)}"><i class="sw" style="--tc:${listColor(l)}"></i>${esc(cleanName(l.title))}</button>`).join('')}
     <div class="mh"></div><button data-m="del" class="danger">Ta bort</button>`;
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect();

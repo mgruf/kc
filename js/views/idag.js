@@ -6,6 +6,8 @@ import {
   cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, empty, pref, setPref, openTask } from '../ui.js';
+import { icon } from '../icons.js';
+import { ask as askClaude } from '../claude.js';
 
 let parseQuick = null, PLAN = null;
 import('../plan.js').then(m => { PLAN = m; emit('render'); }).catch(() => {});
@@ -14,9 +16,10 @@ import('../quickparse.js').then(m => { parseQuick = m.parseQuick; }).catch(() =>
 // ---------- widgetkatalog ----------
 const W = {
   greet:      { title: 'Dagen', size: 'xl', bare: true },
-  capture:    { title: 'Fånga', size: 's' },
+  capture:    { title: 'Fånga', size: 'xl', bare: true },
+  claude:     { title: 'Claude', size: 's', bare: true },
   focus:      { title: 'Fokus', size: 's' },
-  fire:       { title: 'Det som brinner', size: 's' },
+  fire:       { title: 'Det som brinner', size: 'l' },
   next:       { title: 'Härnäst', size: 's' },
   agenda:     { title: 'Dagens schema', size: 'l' },
   tasks:      { title: 'Uppgifter', size: 'l' },
@@ -25,7 +28,7 @@ const W = {
   shoot:      { title: 'Inspelning', size: 's', when: () => cfgProjects().some(p => p.shoot) },
   waiting:    { title: 'Väntar på', size: 's' },
   stats:      { title: 'Läget', size: 'l' },
-  milestones: { title: 'Milstolpar', size: 'l' },
+  milestones: { title: 'Milstolpar', size: 's' },
   notes:      { title: 'Anteckningar', size: 'l' },
   links:      { title: 'Snabblänkar', size: 's' },
   weather:    { title: 'Väder', size: 's' },
@@ -35,7 +38,8 @@ const W = {
   delegated:  { title: 'Delegerat', size: 's' },
 };
 // Ordningen är också ordningen på mobilen. S = sidokolumnen, L = huvudkolumnen, XL = hela bredden.
-const DEFAULT = ['greet', 'capture', 'fire', 'agenda', 'next', 'tasks', 'shoot', 'mail', 'focus', 'waiting', 'delegated', 'capacity', 'milestones', 'notes', 'week', 'projects', 'stats', 'links'];
+const DEFAULT = ['greet', 'capture', 'fire', 'agenda', 'tasks', 'notes', 'claude', 'next', 'focus', 'shoot', 'mail', 'waiting', 'delegated', 'capacity', 'milestones', 'week', 'projects', 'stats', 'links'];
+const LKEY = '_IDAG2';
 const zone = sz => sz === 'xl' ? 'full' : sz === 's' ? 'side' : 'main';
 const SIZE_LABEL = { s: 'Sida', m: 'Huvud', l: 'Huvud', xl: 'Bred' };
 // Tomma "lugna" widgets slås ihop till en rad i stället för att ta plats var för sig.
@@ -49,11 +53,11 @@ const CALM = {
 let editing = false;
 
 function layout() {
-  const saved = (S.data?.layouts || {})['_IDAG'];
+  const saved = (S.data?.layouts || {})[LKEY];
   if (saved?.length) return saved.filter(w => W[w.id]);
   return DEFAULT.filter(id => !W[id].when || W[id].when()).map(id => ({ id, size: W[id].size }));
 }
-const setLayout = l => { (S.data.layouts ||= {})['_IDAG'] = l; emit('render'); };
+const setLayout = l => { (S.data.layouts ||= {})[LKEY] = l; emit('render'); };
 
 export function render(el) {
   if (!S.data) {
@@ -102,10 +106,10 @@ function widget(id, size) {
     case 'greet': return greet();
     case 'capture': {
       const inbox = tasks().filter(x => /INBOX/i.test(x.list));
-      return `<form class="capture" data-capture><input placeholder="Skriv något – ”ring Kim imorgon #PROJ”" autocomplete="off" aria-label="Fånga"><button aria-label="Lägg till">↵</button></form>
+      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga, eller fråga Claude" autocomplete="off" aria-label="Fånga eller fråga">
+          <button type="button" class="omni-c" data-askclaude title="Fråga Claude (⌘↵)">${icon('spark', 17)}<span>Fråga</span></button><button class="omni-go" aria-label="Lägg i inkorgen">↵</button></form>
         <div class="cap-prev" data-capprev></div>
-        <div class="cap-meta"><a href="#/uppgifter">Inkorgen: <b>${inbox.length}</b></a></div>
-        ${inbox.slice(-3).reverse().map(x => `<div class="mini" data-task="${esc(x.id)}">${esc(cleanTitle(x.title))}</div>`).join('')}`;
+        <div class="cap-meta"><a href="#/uppgifter">${icon('inbox', 14)} Inkorgen <b>${inbox.length}</b></a>${inbox.slice(-2).reverse().map(x => `<span class="mini" data-task="${esc(x.id)}">${esc(cleanTitle(x.title))}</span>`).join('')}</div>`;
     }
     case 'focus': {
       const f = tasks().filter(x => /FOKUS/i.test(x.list) || (x.tags || []).includes('#FOKUS'))
@@ -135,6 +139,9 @@ function widget(id, size) {
       const useShoot = sd && (sd.st - now) < 36 * 36e5 && (!nx || sd.st <= new Date(nx.start) || sd.st <= now);
       return (cur ? block(cur, 'Pågår nu') : '') + (useShoot ? shootBlock(sd) : '') + (nx && !(useShoot && cur) ? block(nx, when(mins)) : '') || `<div class="calm">Inget mer i kalendern idag.</div>`;
     }
+    case 'claude': return `<div class="clw"><div class="clw-h">${icon('spark', 17)}<b>Claude</b></div>
+      <p>${fireList().length ? `${fireList().length} saker brinner.` : 'Inget brinner.'} ${(() => { const n = events().filter(e => !e.allDay && evOnDay(e, t) && new Date(e.end) > now).length; return n ? `${n} ${n === 1 ? 'sak' : 'saker'} kvar i kalendern idag.` : 'Kalendern är fri resten av dagen.'; })()}</p>
+      <div class="clw-b"><button data-clask="Lägg upp ett realistiskt upplägg för resten av dagen utifrån kalendern och det som brinner. Föreslå tidsblock.">Planera min dag</button><button data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad ska jag ta först?</button><button data-clask="Vad av det här kan jag stryka, skjuta på eller lämna över? Var konkret.">Vad kan jag släppa?</button></div></div>`;
     case 'agenda': return agenda();
     case 'tasks': {
       const tab = pref('d_tasks', 'idag');
@@ -250,7 +257,7 @@ function agendaDay(day, now) {
     let line = '';
     if (!nowDone && new Date(e.start) > now) { nowDone = true; line = '<div class="ag-nowl"><span>' + hhmm(now.toISOString()) + '</span></div>'; }
     if (cur) nowDone = true;
-    return line + `<div class="ag-row item event ${modeCls(e.mode)} ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${e.tags?.[0] ? tagColor(e.tags[0]) : 'var(--line-2)'}">
+    return line + `<div class="ag-row item event ${modeCls(e.mode)} ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}">
       <span class="ag-t">${hhmm(e.start)}<small>${hhmm(e.end)}</small></span><span class="ag-m"><b>${esc(cleanTitle(e.title))}</b>${e.location || e.cal ? `<small>${esc([e.location, e.cal].filter(Boolean).join(' · '))}</small>` : ''}</span></div>`;
   }).join('') + (!nowDone && timed.length ? '<div class="ag-nowl"><span>' + hhmm(now.toISOString()) + '</span></div>' : '');
   return { html: (chips ? `<div class="ag-all">${chips}</div>` : '') + rows, n: timed.length + all.length + shoot.length, left: now ? timed.filter(e => new Date(e.end) > now).length : timed.length };
@@ -292,7 +299,7 @@ const evDay = e => e.allDay ? e.start : ymd(new Date(e.start));
 // ---------- interaktion ----------
 function bind(el) {
   el.querySelector('[data-dedit]').onclick = async () => {
-    if (editing) { try { await api('setLayout', { tag: '_IDAG', layout: layout() }, true); toast('Sparat'); } catch { toast('Kunde inte spara layouten'); } }
+    if (editing) { try { await api('setLayout', { tag: LKEY, layout: layout() }, true); toast('Sparat'); } catch { toast('Kunde inte spara layouten'); } }
     editing = !editing; emit('render');
   };
   el.querySelectorAll('[data-wmove],[data-wsize],[data-wremove],[data-wadd]').forEach(b => b.onclick = e => {
@@ -319,6 +326,7 @@ function bind(el) {
     a.addEventListener('pointerup', () => clearTimeout(tm)); a.addEventListener('pointerleave', () => clearTimeout(tm));
     a.addEventListener('contextmenu', e => { e.preventDefault(); removePin(Number(a.dataset.pin)); });
   });
+  el.querySelectorAll('[data-clask]').forEach(b => b.onclick = () => askClaude(b.dataset.clask, b.textContent));
   el.querySelectorAll('.mini[data-task]').forEach(m => m.onclick = () => openTask(m.dataset.task));
   // Fånga: tolkar datum och #taggar medan man skriver
   const f = el.querySelector('[data-capture]');
@@ -332,9 +340,13 @@ function bind(el) {
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', () => capFocus = true); inp.addEventListener('blur', () => capFocus = false);
     show();
+    const toClaude = () => { const q = inp.value.trim(); if (!q) return askClaude('Vad är viktigast just nu?', 'Vad är viktigast just nu?'); capDraft = ''; inp.value = ''; prev.innerHTML = ''; askClaude(q); };
+    f.querySelector('[data-askclaude]').onclick = toClaude;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); toClaude(); } });
     f.onsubmit = async e => {
       e.preventDefault();
       const raw = inp.value.trim(); if (!raw) return;
+      if (/\?$/.test(raw)) return toClaude();
       const r = parse(raw);
       const base = String(r.title || raw).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
       const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');

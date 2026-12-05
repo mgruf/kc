@@ -61,7 +61,7 @@ export function merge() {
     ['tasks', 'doneTasks', 'calendars', 'events', 'notes', 'birthdays', 'projects', 'taskLists', 'writableCalendars'].forEach(k => (d[k] || []).forEach(x => out[k].push(tag(x))));
     (d.collections || []).forEach(c => out.collections.push({ ...c, _src: s.id, rows: (c.rows || []).map(tag) }));
     Object.assign(out.summaries, d.summaries || {}); Object.assign(out.layouts, d.layouts || {}); Object.assign(out.links, d.links || {});
-    if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; }
+    if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; }
   });
   out.events.sort((a, b) => String(a.start).localeCompare(String(b.start)));
   S.data = Object.keys(S.raw).length ? out : null;
@@ -188,11 +188,17 @@ export const relTime = iso => { const m = Math.round((Date.now() - new Date(iso)
 
 // ---------- taggar (enda färgen utöver rött) ----------
 export const TAG_RE = /#[0-9A-Za-zÅÄÖåäö_-]+/g;
-const TAG_COLORS = ['#3B6EA8', '#7A5AA6', '#2F8A6B', '#B0702A', '#A2466E', '#4E7F2E', '#2C7F94', '#8A6A3B'];
+const TAG_COLORS = ['#3A78D6', '#8460E0', '#11A27F', '#D98A1F', '#D4497E', '#5C9E31', '#1196AE', '#C5653E'];
 export const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
 export const ctx = { hideTag: null };   // projektets egen tagg visas inte inne i projektet
 // Taggar är spans (inte länkar) så att de kan ligga inuti klickbara rader; main.js navigerar vid klick.
 export const tagHtml = tags => (tags || []).filter(t => !isDateTag(t) && t !== '#PRIVAT' && t !== ctx.hideTag).map(t => `<span class="tag" data-tag="${esc(t)}" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`).join('');
+/** Visningsnamn för listor och mappar: utan emoji och numrering, och inte i VERSALER. */
+export const cleanName = s => {
+  let x = String(s || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{2714}\u{2716}\u{23F3}]/gu, '').replace(/^\s*\d+\.\s*/, '').replace(/^[\s*·\-–]+/, '').trim();
+  if (x && x === x.toUpperCase() && /[A-ZÅÄÖ]{3}/.test(x)) x = x[0] + x.slice(1).toLowerCase();
+  return x || String(s || '');
+};
 export const cleanTitle = s => String(s || '').replace(/\s*#[0-9A-Za-zÅÄÖåäö_-]+/g, '').trim() || s;
 
 // ---------- läge jobb/privat ----------

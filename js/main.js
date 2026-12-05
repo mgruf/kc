@@ -1,7 +1,7 @@
 /* KC – skal: navigering, rendering, globala klick, kortkommandon, drag. */
 import {
   S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge,
-  fireCount, projects, tagColor, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
+  fireCount, projects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
 import { openPalette } from './search.js';
@@ -21,6 +21,9 @@ import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
 import { mailFireItems, loadWaiting } from './mejl.js';
 import './kopplat.js';
+import { icon } from './icons.js';
+import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude } from './claude.js';
+import { initInline } from './inline.js';
 import { FIRE_EXTRA } from './core.js';
 FIRE_EXTRA.push(mailFireItems);
 FIRE_EXTRA.push(() => contractFire().map(x => ({ kind: 'warn', w: { name: x.text || x.name || 'Avtal saknas', text: 'Avtal', url: x.url || ('#/projekt/' + encodeURIComponent(x.tag || '') + '/team') }, p: { name: x.projectName || x.tag || '', tag: x.tag || '', mode: 'jobb' }, ctx: x.text || '' })));
@@ -41,21 +44,21 @@ function navHtml() {
   const ps = S.data ? projects().filter(visible).filter(p => p.cfg || p.tasks.length) : [];
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
-    link('idag', 'Idag', '◐', v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span>` : ''),
-    link('kalender', 'Kalender', '▦', v === 'kalender'),
-    link('uppgifter', 'Uppgifter', '○', v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : ''),
-    link('anteckningar', 'Anteckningar', '≡', v === 'anteckningar' || v === 'anteckning'),
-    link('personer', 'Personer', '◎', v === 'personer' || v === 'person'),
-    link('horisont', 'Horisont', '→', v === 'horisont'),
-    link('plan', 'Produktionsplan', '▭', v === 'plan'),
-    link('vecka', 'Veckan', '◇', v === 'vecka'),
-    link('mall', 'Mallar', '⧉', v === 'mall'),
+    link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span>` : ''),
+    link('kalender', 'Kalender', icon('calendar'), v === 'kalender'),
+    link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : ''),
+    link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning'),
+    link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person'),
+    link('horisont', 'Horisont', icon('horizon'), v === 'horisont'),
+    link('plan', 'Produktionsplan', icon('plan'), v === 'plan'),
+    link('vecka', 'Veckan', icon('week'), v === 'vecka'),
+    link('mall', 'Mallar', icon('template'), v === 'mall'),
     `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`,
     ...ps.map(p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}"></i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '')),
-    link('projekt', 'Alla projekt', '', v === 'projekt' && !r.args[0]),
+    link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0]),
     `<div class="grp"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
-    ...colls.map(c => link('samling/' + encodeURIComponent(c.name), c.name, '▤', v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`)),
-    link('samling/Projekt', 'Projektregister', '▤', v === 'samling' && r.args[0] === 'Projekt'),
+    ...colls.map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`)),
+    link('samling/Projekt', 'Projektregister', icon('table'), v === 'samling' && r.args[0] === 'Projekt'),
   ].join('');
 }
 
@@ -75,11 +78,12 @@ function render() {
   if (lastView !== r.view + '/' + r.args.join('/')) { el.className = 'view v-' + r.view; lastView = r.view + '/' + r.args.join('/'); }
   // Skriver man i en textruta i vyn ritas den inte om (bakgrundshämtningar skulle annars sudda texten).
   const ae = document.activeElement;
-  if (ae && ae.tagName === 'TEXTAREA' && el.contains(ae) && lastView === r.view + '/' + r.args.join('/') && el.dataset.drawn === lastView) return;
+  if (ae && (ae.tagName === 'TEXTAREA' || ae.isContentEditable) && el.contains(ae) && lastView === r.view + '/' + r.args.join('/') && el.dataset.drawn === lastView) return;
   el.dataset.drawn = lastView;
   try { view.render(el, r.args, r.view); }
   catch (e) { console.error(e); el.innerHTML = `<div class="vhead"><h1>Något gick fel</h1></div><p class="empty">${esc(e.message)}</p>`; }
   $('#claudeBtn').href = claudeUrl(view.context ? view.context(r.args) : idag.context());
+  redrawClaude();
 }
 on('render', render);
 on('route', () => { parseRoute(); render(); window.scrollTo(0, 0); });
@@ -131,7 +135,7 @@ document.addEventListener('keydown', e => {
   if (k === 'j' || k === 'p') { S.mode = k === 'j' ? 'jobb' : 'privat'; store.set('mode', S.mode); return render(); }
   if (k === 'd') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (k === 'r') return refresh();
-  if (k === 'c') return window.open($('#claudeBtn').href, '_blank');
+  if (k === 'c') { e.preventDefault(); return toggleClaude(); }
   const view = VIEWS[S.route.view]; if (view?.key) view.key(e, S.route.args);
 });
 
@@ -147,7 +151,17 @@ function openMore() {
 }
 
 // ---------- start ----------
-initDialogs();
+const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckningen', personer: 'Personer', person: 'Personen', horisont: 'Horisonten', samling: 'Samlingen', mote: 'Mötet', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplanen' };
+setContextProvider(() => {
+  const r = S.route, view = VIEWS[r.view] || idag;
+  let text = ''; try { text = (view.context ? view.context(r.args) : idag.context()) || ''; } catch {}
+  const p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
+  return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
+});
+initDialogs(); initClaude(); initInline();
+document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
+document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
+document.getElementById('addBtn').innerHTML = icon('plus', 22);
 parseRoute();
 merge();
 render();
