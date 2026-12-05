@@ -308,10 +308,10 @@ async function loadMore(e) {
     const ppl = (m.attendees || []).filter(a => !a.self || !m.organizer?.self);
     const others = (m.attendees || []).filter(a => !a.self);
     box.innerHTML = [
-      m.meet ? `<a class="btn small emeet" href="${esc(m.meet)}" target="_blank" rel="noopener">Anslut till Meet</a>` : (e.writable ? `<button type="button" class="btn small" data-addmeet>Lägg till Google Meet</button>` : ''),
+      m.meet ? `<a class="btn small emeet" href="${esc(m.meet)}" target="_blank" rel="noopener">Anslut till Meet</a>` : (e.writable && (!m.organizer || m.organizer.self) ? `<button type="button" class="btn small emeet" data-addmeet>Lägg till Google Meet</button>` : ''),
       m.myStatus && !m.organizer?.self ? `<div class="ersvp"><span>Svara:</span>${['accepted', 'tentative', 'declined'].map(st => `<button type="button" class="chip ${m.myStatus === st ? 'on' : ''}" data-rsvp="${st}">${RESP[st][1]}</button>`).join('')}</div>` : '',
       others.length ? `<div class="eppl">${m.organizer && !m.organizer.self ? `<div class="sub">Arrangör: ${esc(m.organizer.name || m.organizer.email)}</div>` : ''}${others.slice(0, 12).map(a => `<span class="eat r-${esc(a.response)}" title="${esc(a.email)} · ${esc(RESP[a.response]?.[1] || '')}"><i>${RESP[a.response]?.[0] || '·'}</i>${esc(a.name || a.email.split('@')[0])}</span>`).join('')}${others.length > 12 ? `<span class="sub">+${others.length - 12} till</span>` : ''}</div>` : '',
-      e.writable && m.canInvite ? `<div class="einv"><input id="eInvite" placeholder="Bjud in – e-post, flera med komma" autocomplete="off"><button type="button" class="btn small" data-invite>Bjud in</button></div>` : '',
+      e.writable && m.canInvite && (!m.organizer || m.organizer.self) ? `<div class="einv"><input id="eInvite" placeholder="Bjud in – e-post, flera med komma" autocomplete="off"><button type="button" class="btn small" data-invite>Bjud in</button></div>` : '',
     ].filter(Boolean).join('');
   } catch (err) { box.innerHTML = /okänd action/.test(err.message) ? '' : `<span class="hint">Deltagare kunde inte hämtas (${esc(err.message)}).</span>`; }
 }
