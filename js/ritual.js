@@ -74,6 +74,11 @@ export async function readLater(url, title) {
   catch (e) { toast('Kunde inte spara i läslistan – ' + e.message); }
 }
 export function handleShareRoute() {
+  const k = /^#\/koppla\?(.*)$/.exec(location.hash);
+  if (k) {
+    try { const list = JSON.parse(decodeURIComponent(escape(atob(new URLSearchParams(k[1]).get('d') || '')))); if (Array.isArray(list) && list.length && list.every(x => x.id && x.url)) { localStorage.setItem('kc_sources', JSON.stringify(list)); history.replaceState(null, '', '#/idag'); location.reload(); return true; } } catch {}
+    history.replaceState(null, '', '#/idag'); toast('Kunde inte läsa kopplingen'); return true;
+  }
   const m = /^#\/las\?(.*)$/.exec(location.hash); if (!m) return false;
   const q = new URLSearchParams(m[1]), u = q.get('u') || q.get('url') || '';
   history.replaceState(null, '', '#/uppgifter');
