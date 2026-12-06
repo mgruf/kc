@@ -6,6 +6,7 @@ import {
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
+import { preCapture } from '../capture.js';
 import { RULES, recurOf, withRule, afterComplete, normRule } from '../recur.js';
 
 // ---------- data ----------
@@ -590,11 +591,12 @@ async function openQuick(preset = {}) {
 }
 let MULTI = null;
 function quickParse(text) {
-  const raw = text != null ? text : $('#tqText').value;
+  const pc = preCapture(text != null ? text : $('#tqText').value), raw = pc.text;
   const r = QP(raw, { kind: 'task', now: new Date() }) || {};
   if (!r.date && CUR?.kind === 'idag') r.date = today();
   r.title = String(r.title || '').replace(TAG_RE, ' ').replace(/\s+/g, ' ').trim();
   r.tags = [...new Set([...(r.tags || []), ...(raw.match(TAG_RE) || []).filter(t => !isDateTag(t))].map(t => t.toUpperCase()))];
+  r.pc = pc;
   return r;
 }
 function drawPrev() {
@@ -604,6 +606,8 @@ function drawPrev() {
     r.title && `<span class="pv t">${esc(r.title)}</span>`,
     r.date && `<span class="pv">${esc(dayLabel(r.date))}${r.time ? ' ' + esc(r.time) : ''}</span>`,
     r.recur && `<span class="pv">↻ ${esc(r.recur)}</span>`,
+    r.pc.person && `<span class="pv">@ ${esc(r.pc.person.name)}</span>`,
+    r.pc.deadline && `<span class="pv">Deadline ${esc(dayLabel(r.pc.deadline))}</span>`,
     ...(r.tags || []).map(t => `<span class="tag" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`),
   ].filter(Boolean).join('');
 }
@@ -617,7 +621,7 @@ async function submitQuick(e) {
     for (const l of lines) {
       const r = quickParse(l + (extra ? ' ' + extra : ''));
       const title = [r.title || l, ...(r.tags || [])].join(' ').trim();
-      try { await api('addTask', { title, notes: '', due: r.date || '', listId }, true, src); n++; } catch (err) { toast('Stannade efter ' + n + ' – ' + err.message); break; }
+      try { await api('addTask', { title, notes: r.pc.notes, due: r.date || '', listId }, true, src); n++; } catch (err) { toast('Stannade efter ' + n + ' – ' + err.message); break; }
     }
     toast(`${n} uppgifter tillagda`); refresh(); return;
   }
@@ -626,9 +630,7 @@ async function submitQuick(e) {
   const title = [String(r.title || $('#tqText').value.trim()).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim(), ...tags].join(' ').trim();
   if (!title) return;
   const recur = r.recur ? normRule(r.recur) : null;
-  const person = (r.people || [])[0];
-  let notes = recur ? 'Upprepa: ' + recur : '';
-  if (person && /@/.test(person.email || '')) notes = `Kontakt: ${person.name ? person.name + ' ' : ''}<${person.email}>` + (notes ? '\n' + notes : '');
+  let notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');
   const opt = $('#tqList').selectedOptions[0];
   const listId = $('#tqList').value, src = opt?.dataset.src || 'jobb';
   const due = r.date || (recur ? today() : '');

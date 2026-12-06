@@ -215,7 +215,13 @@ export const visible = x => modeCls(x.mode) !== null;
 export const tasks = () => (S.data?.tasks || []).filter(visible);
 export const events = () => [...(S.data?.events || []), ...S.extraEvents].filter(visible);
 export const notes = () => (S.data?.notes || []).filter(visible);
-export const isFire = t => t.due && t.due < todayStr() && !S.done[t.id];
+/** Startdag och deadline (som TaskPocket): Google Tasks-datumet är startdagen – när du tänkt göra det.
+    Raden "Deadline: ÅÅÅÅ-MM-DD" i anteckningen är när det måste vara klart. Brinner gör det först vid deadline.
+    Uppgifter utan deadline vars startdag passerat räknas som försenade (isLate), inte som bränder. */
+export const deadlineOf = t => { const m = /^\s*Deadline:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
+export const setDeadlineLine = (notes, d) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Deadline:/i.test(l)).join('\n').trim(); return d ? `Deadline: ${d}` + (rest ? '\n' + rest : '') : rest; };
+export const isFire = t => { if (S.done[t.id]) return false; const d = deadlineOf(t); return d ? d <= todayStr() : false; };
+export const isLate = t => !S.done[t.id] && !!t.due && t.due < todayStr() && !isFire(t);
 export const WAIT_DAYS = 7;
 export const waitedDays = t => Math.floor((Date.now() - new Date(t.updated)) / 864e5);
 export const isWaitingLong = t => t.waiting && !t.due && !S.done[t.id] && waitedDays(t) >= WAIT_DAYS;
@@ -342,7 +348,7 @@ export async function weather() {
 export function fireList() {
   const ok = m => !(m && m !== S.mode && S.other === 'dolj');
   const out = [];
-  tasks().filter(isFire).filter(t => ok(t.mode)).sort((a, b) => a.due.localeCompare(b.due)).forEach(t => out.push({ kind: 'task', t, ctx: `Förfallen uppgift: ${t.title} (${t.due})` }));
+  tasks().filter(isFire).filter(t => ok(t.mode)).sort((a, b) => deadlineOf(a).localeCompare(deadlineOf(b))).forEach(t => out.push({ kind: 'task', t, ctx: `Deadline ${deadlineOf(t)}: ${t.title}` }));
   tasks().filter(isWaitingLong).filter(t => ok(t.mode)).forEach(t => out.push({ kind: 'task', t, ctx: `Väntat ${waitedDays(t)} dagar på svar: ${t.title}` }));
   cfgProjects().filter(p => ok(p.mode)).forEach(p => {
     (p.warnings || []).filter(w => /röd/i.test(w.level)).forEach(w => out.push({ kind: 'warn', w, p, ctx: `${p.name}: ${w.text}` }));

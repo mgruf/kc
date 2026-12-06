@@ -1,0 +1,32 @@
+/* KC – smartare fångst. Plockar ut "@person" och "senast fre"/"deadline 12/12" ur en rad innan datum och
+   taggar tolkas, och ger tillbaka anteckningsrader (Kontakt, Deadline) som följer med uppgiften. */
+import { people, ymd } from './core.js';
+import { parseQuick } from './quickparse.js';
+
+const WORD = '[A-Za-zÅÄÖåäöÉéÜü][\\wÅÄÖåäöÉéÜü.-]*';
+export function preCapture(raw) {
+  let text = ' ' + String(raw || '') + ' ', deadline = null, person = null, personText = null;
+  // Deadline: "senast fre", "deadline 12/12", "dl imorgon", "senast den 20 dec"
+  const dm = new RegExp('\\s(?:senast|deadline|dl)\\s+((?:den\\s+)?(?:\\d{1,2}(?:[/.]\\d{1,2})?(?:\\s+[a-zåäö]{3,})?|' + WORD + '(?:\\s+\\d{1,2}\\/\\d{1,2})?))(?=\\s)', 'i').exec(text);
+  if (dm) {
+    try { const r = parseQuick(dm[1], { kind: 'task', now: new Date() }); if (r?.date) { deadline = r.date; text = text.replace(dm[0], ' '); } } catch {}
+  }
+  // @person: "@Folke", "@Folke Andersson" – matchas mot Kontakter och kontaktrader
+  const pm = new RegExp('\\s@(' + WORD + '(?:\\s[A-ZÅÄÖ][\\wåäö-]+)?)', 'u').exec(text);
+  if (pm) {
+    const q = pm[1].toLowerCase(), all = people();
+    const hit = all.find(p => String(p.name || '').toLowerCase() === q)
+      || all.filter(p => String(p.name || '').toLowerCase().startsWith(q + ' ') || String(p.name || '').toLowerCase().split(' ')[0] === q.split(' ')[0]).sort((a, b) => (b.source === 'kontakter') - (a.source === 'kontakter'))[0];
+    personText = pm[1];
+    if (hit && hit.email) person = { name: hit.name, email: hit.email };
+    // Namnet står kvar i titeln om det inte redan finns där.
+    const inTitle = new RegExp('\\b' + pm[1].split(' ')[0] + '\\b', 'i').test(text.replace(pm[0], ' '));
+    text = text.replace(pm[0], inTitle ? ' ' : ' ' + (hit ? String(hit.name).split(' ')[0] : pm[1]));
+  }
+  text = text.replace(/\s{2,}/g, ' ').trim();
+  const lines = [];
+  if (person) lines.push(`Kontakt: ${person.name} <${person.email}>`);
+  if (deadline) lines.push(`Deadline: ${deadline}`);
+  return { text, deadline, person, personText, notes: lines.join('\n') };
+}
+export const joinNotes = (...xs) => xs.filter(Boolean).join('\n');

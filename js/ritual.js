@@ -1,0 +1,83 @@
+/* KC – morgon och kväll, livsområden och läslista.
+   Planera dagen: Claude föreslår tidsblock i den lediga tiden (du väljer vilka som läggs in).
+   Avsluta dagen: det som blev kvar flyttas med ett klick per rad, eller allt till imorgon. */
+import { S, api, $, esc, toast, refresh, emit, ymd, addDays, todayStr, hhmm, dayLabel, tasks, events, evOnDay, cleanTitle, modeCls, isFire, isLate, deadlineOf, sources } from './core.js';
+import { ask as askClaude } from './claude.js';
+import { toggleDone } from './ui.js';
+import { icon } from './icons.js';
+
+/** Ledig tid idag från nu till 18 (minst 30 min), mellan icke-heldagshändelser. */
+export function freeSlots(day = todayStr(), from = new Date(), endH = 18) {
+  const d0 = new Date(day + 'T00:00:00'), end = new Date(d0); end.setHours(endH, 0, 0, 0);
+  let cur = new Date(Math.max(from, new Date(d0.getTime() + 8 * 36e5)));
+  cur.setMinutes(Math.ceil(cur.getMinutes() / 15) * 15, 0, 0);
+  const evs = events().filter(e => !e.allDay && evOnDay(e, day) && modeCls(e.mode) !== null).map(e => [new Date(e.start), new Date(e.end)]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [s, e] of evs) { if (s > cur && (s - cur) >= 30 * 6e4) out.push([new Date(cur), s]); if (e > cur) cur = e; }
+  if (end > cur && (end - cur) >= 30 * 6e4) out.push([cur, end]);
+  return out;
+}
+
+export function planDay() {
+  const t = todayStr();
+  const slots = freeSlots().map(([a, b]) => `${hhmm(a.toISOString())}–${hhmm(b.toISOString())}`).join(', ') || 'ingen ledig tid kvar idag';
+  const list = tasks().filter(x => !S.done[x.id] && modeCls(x.mode) !== null && ((x.due && x.due <= t) || isFire(x) || deadlineOf(x)))
+    .slice(0, 25).map(x => `- ${cleanTitle(x.title)}${deadlineOf(x) ? ' (deadline ' + deadlineOf(x) + ')' : ''}${x.due ? ' (start ' + x.due + ')' : ''}${/Tid:\s*\S+/i.exec(x.notes || '')?.[0] ? ' ' + /Tid:\s*\S+(\s*\S+)?/i.exec(x.notes)[0] : ''}`).join('\n');
+  askClaude(`Planera resten av min dag. Ledig tid: ${slots}.\nUppgifter att välja bland:\n${list || '(inga)'}\n\nVälj högst fyra som är viktigast (deadline först) och lägg dem som tidsblock (type event) i den lediga tiden, med rimlig längd. Lägg inget över möten. Skriv först två–tre rader om varför.`, 'Planera dagen');
+}
+
+let END = null;
+export function endDay() {
+  const t = todayStr(), tm = ymd(addDays(new Date(), 1));
+  const nextMon = ymd(addDays(new Date(), ((8 - new Date().getDay()) % 7) || 7));
+  const left = () => tasks().filter(x => !S.done[x.id] && x.due && x.due <= t && modeCls(x.mode) !== null);
+  const doneToday = () => (S.data?.doneTasks || []).filter(x => String(x.completed || '').slice(0, 10) === t).length + Object.values(S.done).filter(Boolean).length;
+  if (!END) {
+    document.body.insertAdjacentHTML('beforeend', '<dialog id="endDlg" class="sheet"><div id="endBody"></div></dialog>');
+    END = $('#endDlg');
+    END.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.close != null) return END.close();
+      const move = async (x, due) => { x.pending = true; draw(); try { await api('updateTask', { listId: x.listId, taskId: x.id, due }, true, x._src); x.due = due || null; } catch (err) { toast('Gick inte – ' + err.message); } x.pending = false; };
+      if (b.dataset.all != null) { for (const x of left()) await move(x, tm); toast('Allt kvar flyttat till imorgon'); END.close(); return refresh(); }
+      const id = b.closest('[data-id]')?.dataset.id, x = tasks().find(y => y.id === id); if (!x) return;
+      if (b.dataset.do === 'klar') { await toggleDone(id); draw(); return; }
+      await move(x, b.dataset.do === 'imorgon' ? tm : b.dataset.do === 'mandag' ? nextMon : ''); draw(); emit('render');
+    });
+  }
+  const draw = () => {
+    const l = left();
+    $('#endBody').innerHTML = `<h2 class="end-h">Avsluta dagen</h2>
+      <p class="end-s">${doneToday()} klara idag. ${l.length ? `${l.length} kvar – välj vad som händer med dem.` : 'Inget kvar. Bra jobbat – stäng locket.'}</p>
+      <div class="end-list">${l.map(x => `<div class="end-r ${x.pending ? 'pending' : ''}" data-id="${esc(x.id)}"><div class="end-t"><b>${esc(cleanTitle(x.title))}</b><small>${esc(x.due < t ? 'sedan ' + dayLabel(x.due).toLowerCase() : 'idag')}${deadlineOf(x) ? ' · deadline ' + esc(dayLabel(deadlineOf(x)).toLowerCase()) : ''}</small></div>
+        <div class="end-b"><button data-do="klar" title="Klar">${icon('done', 15)}</button><button data-do="imorgon">Imorgon</button><button data-do="mandag">Måndag</button><button data-do="utan" title="Ta bort datumet">Inget datum</button></div></div>`).join('')}</div>
+      <div class="actions">${l.length ? '<button class="ghost" data-all>Flytta allt till imorgon</button>' : ''}<span class="spacer"></span><button class="solid" data-close>Klar</button></div>
+      <p class="end-n">Kvällsfråga: vad är det viktigaste imorgon? Skriv det i fångstfältet med "imorgon".</p>`;
+  };
+  draw(); END.showModal();
+}
+
+/** Livsområde = Projekt-rad med Läge privat, sparad på det privata kontot. */
+export async function addArea(name) {
+  const priv = sources().find(s => s.id === 'privat');
+  if (!priv) { toast('Koppla det privata kontot först – livsområden sparas där'); return; }
+  name = name || prompt('Nytt livsområde (t.ex. Familj, Hus, Ekonomi, Hälsa, Vänner):'); if (!name) return;
+  const tag = '#' + name.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ]+/g, '-').replace(/^-|-$/g, '');
+  try { await api('saveRow', { collection: 'Projekt', values: { 'Tagg': tag, 'Namn': name.trim(), 'Läge': 'privat', 'Fas': 'Utveckling' } }, true, 'privat'); toast(`${name} tillagt – tagga uppgifter med ${tag}`); refresh(); }
+  catch (e) { toast('Kunde inte spara – ' + e.message); }
+}
+
+/** Läslista: #/las?u=<adress>&t=<titel> (från iPhone-genvägen "Läs senare") sparar i Tasks-listan "Läsa". */
+export async function readLater(url, title) {
+  const src = sources().find(s => s.id === 'privat') ? 'privat' : 'jobb';
+  try { const r = await api('readLater', { url, title: title || '' }, true, src); toast('Sparad i läslistan' + (r.title ? ' · ' + r.title : '')); refresh(); }
+  catch (e) { toast('Kunde inte spara i läslistan – ' + e.message); }
+}
+export function handleShareRoute() {
+  const m = /^#\/las\?(.*)$/.exec(location.hash); if (!m) return false;
+  const q = new URLSearchParams(m[1]), u = q.get('u') || q.get('url') || '';
+  history.replaceState(null, '', '#/uppgifter');
+  if (/^https?:\/\//i.test(u)) readLater(u, q.get('t') || '');
+  else toast('Ingen adress att spara');
+  return true;
+}

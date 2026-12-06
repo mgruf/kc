@@ -3,8 +3,11 @@
 import {
   S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime,
   tasks, events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
-  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup,
+  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName,
 } from '../core.js';
+import { waitingThreads } from '../mejl.js';
+import { preCapture, joinNotes } from '../capture.js';
+import { planDay, endDay, addArea } from '../ritual.js';
 import { taskRow, eventRow, noteRow, empty, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
 import { ask as askClaude } from '../claude.js';
@@ -18,6 +21,7 @@ const W = {
   greet:      { title: 'Dagen', size: 'xl', bare: true },
   capture:    { title: 'Fånga', size: 'xl', bare: true },
   claude:     { title: 'Claude', size: 's', bare: true },
+  read:       { title: 'Läslista', size: 's' },
   focus:      { title: 'Fokus', size: 's' },
   fire:       { title: 'Det som brinner', size: 'l' },
   next:       { title: 'Härnäst', size: 's' },
@@ -59,35 +63,144 @@ function layout() {
 }
 const setLayout = l => { (S.data.layouts ||= {})[LKEY] = l; emit('render'); };
 
+/* ---------- Idag som instrumentpanel (B, med Sencillos lugn) ----------
+   Omslag med läget i en mening och fånga → fyra sammanfattningsrutor → tre kort (Att göra, Kalender, Väntar på)
+   → kort per projekt (jobb) eller livsområde (privat) → kommande sju dagar som kolumner → "Mer" med alla
+   tidigare rutor, som fälls ut på plats. Ingen funktion har tagits bort. */
+const MORE = ['read', 'focus', 'next', 'shoot', 'mail', 'delegated', 'capacity', 'milestones', 'notes', 'links', 'stats', 'contact', 'weather'];
+const openMore = () => pref('os_more', []);
+const ring = (done, total, size = 34) => {
+  const r = (size - 5) / 2, c = 2 * Math.PI * r, f = total ? Math.min(1, done / total) : 0;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line-2)" stroke-width="3.5"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+};
+function todayTasks() {
+  const t = todayStr();
+  const open = tasks().filter(x => !S.done[x.id] && x.due && x.due <= t && modeCls(x.mode) !== null);
+  const done = (S.data?.doneTasks || []).filter(x => String(x.completed || '').slice(0, 10) === t && modeCls(x.mode) !== null).length + Object.keys(S.done).length;
+  const fire = tasks().filter(x => isFire(x) && modeCls(x.mode) !== null);
+  const list = [...fire, ...open.filter(x => !fire.includes(x))].sort((a, b) => (isFire(b) - isFire(a)) || (isLate(b) - isLate(a)) || String(a.due).localeCompare(String(b.due)));
+  return { list, done, total: open.length + done };
+}
+function waitingItems() {
+  const ws = tasks().filter(x => x.waiting && !S.done[x.id] && modeCls(x.mode) !== null).sort((a, b) => waitedDays(b) - waitedDays(a));
+  let mails = []; try { mails = waitingThreads(); } catch {}
+  return { ws, mails, n: ws.length + mails.length };
+}
+function brief() {
+  const now = new Date(), t = todayStr();
+  const f = fireList().length;
+  const evs = events().filter(e => !e.allDay && evOnDay(e, t) && modeCls(e.mode) !== null && !isShootDup(e));
+  const left = evs.filter(e => new Date(e.end) > now), nx = left.find(e => new Date(e.start) > now);
+  const shootT = cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).filter(d => d.date === t).map(d => `inspelningsdag ${d.day} för ${p.name}`));
+  const shootN = cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).filter(d => d.date > t).map(d => ({ p, d }))).sort((a, b) => a.d.date.localeCompare(b.d.date))[0];
+  const w = waitingItems(), oldest = w.ws[0];
+  const late = tasks().filter(x => isLate(x) && modeCls(x.mode) !== null).length;
+  const parts = [];
+  parts.push(f ? `${f} ${f === 1 ? 'sak brinner' : 'saker brinner'}` : 'Inget brinner');
+  if (shootT.length) parts.push(shootT.join(', ').replace(/^./, c => c.toUpperCase()));
+  parts.push(nx ? `nästa: ${cleanTitle(nx.title)} kl ${hhmm(nx.start)}` : left.length ? 'mitt i ett möte' : evs.length ? 'inga fler möten idag' : 'inga möten idag');
+  if (oldest && waitedDays(oldest) >= 7) parts.push(`${firstName(contactOf(oldest)?.name || '') || 'någon'} har väntat ${waitedDays(oldest)} dagar`);
+  if (late) parts.push(`${late} försenade`);
+  if (!shootT.length && shootN && shootN.d.date <= ymd(addDays(now, 7))) parts.push(`inspelning ${dayLabel(shootN.d.date).toLowerCase()}`);
+  const s = parts.join(', ') + '.';
+  return s[0].toUpperCase() + s.slice(1);
+}
+function projCards() {
+  const priv = S.mode === 'privat';
+  const ps = projects().filter(p => (p.cfg || p.tasks.length) && (priv ? p.mode === 'privat' : p.mode !== 'privat')).slice(0, 8);
+  const t = todayStr();
+  const card = p => {
+    const c = p.cfg || {}, sd = c.shootDays || [], ph = c.phases || [];
+    let prog = null, label = '';
+    if (sd.length) { const d = sd.filter(x => x.date < t).length; prog = d / sd.length; label = d >= sd.length ? 'Inspelningen klar' : d ? `Inspelning dag ${d + (sd.some(x => x.date === t) ? 1 : 0)} av ${sd.length}` : `Inspelning ${dayLabel(sd[0].date).toLowerCase()}`; }
+    else if (ph.length) { const a = ph.map(x => x.start).filter(Boolean).sort()[0], b = ph.map(x => x.end || x.start).filter(Boolean).sort().pop(); if (a && b && b > a) { prog = Math.max(0, Math.min(1, (parseYmd(t) - parseYmd(a)) / (parseYmd(b) - parseYmd(a)))); const cur = ph.find(x => x.start <= t && (x.end || x.start) >= t); label = cur ? cur.name : t < a ? 'Startar ' + shortDate(a) : 'Planen slut'; } }
+    const ms = nextMs(p), open = p.tasks.filter(x => !S.done[x.id]).length, fire = p.fire.length;
+    return `<a class="pc" href="#/projekt/${encodeURIComponent(p.tag)}" style="--tc:${tagColor(p.tag)}">
+      <div class="pc-h"><span class="pc-dot"></span><b>${esc(p.name)}</b>${fire ? `<span class="pc-fire">${fire}</span>` : ''}</div>
+      ${label ? `<div class="pc-l">${esc(label)}</div>` : ''}
+      ${prog != null ? `<div class="pc-bar"><i style="width:${Math.round(prog * 100)}%"></i></div>` : ''}
+      <div class="pc-m"><span>${open} ${open === 1 ? 'uppgift' : 'uppgifter'}</span>${ms ? `<span>${esc(ms.name)} · ${esc(shortDate(ms.date))}</span>` : ''}</div></a>`;
+  };
+  const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Nytt område</button>` : `<a class="pc pc-add" href="#/mall">${icon('plus', 16)} Nytt projekt</a>`;
+  return { html: ps.map(card).join('') + add, n: ps.length, priv };
+}
+function upcoming() {
+  const now = new Date(), days = Array.from({ length: 7 }, (_, i) => addDays(now, i + 1));
+  return `<div class="up">${days.map(d => {
+    const s = ymd(d);
+    const { shoot, all, timed } = dayItems(s);
+    const ts = tasks().filter(x => x.due === s && !S.done[x.id] && modeCls(x.mode) !== null);
+    const bd = (S.data?.birthdays || []).filter(b => b.date === s);
+    const dl = tasks().filter(x => deadlineOf(x) === s && !S.done[x.id]);
+    const n = timed.length + all.length + ts.length;
+    return `<a class="up-d ${d.getDay() % 6 === 0 ? 'we' : ''}" href="#/kalender/dag/${s}">
+      <div class="up-h"><span>${DAYS[d.getDay()].slice(0, 3)}</span><b>${d.getDate()}</b>${n ? `<i>${n}</i>` : ''}</div>
+      ${shoot.map(({ p, d: x }) => `<div class="up-c" style="--tc:${tagColor(p.tag)}">Inspelning ${x.day}</div>`).join('')}
+      ${dl.map(x => `<div class="up-c dl">Deadline · ${esc(cleanTitle(x.title))}</div>`).join('')}
+      ${bd.map(b => `<div class="up-c bd">${esc(b.title)}</div>`).join('')}
+      ${[...all, ...timed].slice(0, 3).map(e => `<div class="up-e" style="--tc:${tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}">${e.allDay ? '' : `<small>${hhmm(e.start)}</small>`}${esc(cleanTitle(e.title))}</div>`).join('')}
+      ${all.length + timed.length > 3 ? `<div class="up-m">+${all.length + timed.length - 3}</div>` : ''}
+      ${ts.length ? `<div class="up-t">${ts.length} att göra</div>` : ''}</a>`;
+  }).join('')}</div>`;
+}
+
 export function render(el) {
   if (!S.data) {
-    el.innerHTML = `<div class="dboard">${greet()}</div>` + empty('Ingen data än. Håll inne på tiden uppe till vänster (eller Mer → Koppla källor) för att koppla KC.');
+    el.innerHTML = `<div class="os">${cover()}</div>` + empty('Ingen data än. Klicka på kugghjulet i sidomenyn för att koppla KC.');
     return;
   }
-  const l = layout(), used = new Set(l.map(w => w.id));
-  const free = Object.keys(W).filter(id => !used.has(id) && (!W[id].when || W[id].when()));
-  const calm = [];
-  const cell = (w, i) => {
-    if (!editing && CALM[w.id]) { const c = CALM[w.id](); if (c) { calm.push(c); return calm.length === 1 ? '<!--calm-->' : ''; } }
-    return `<section class="dw sz-${w.size} ${W[w.id].bare ? 'bare' : ''} dw-${w.id}" data-w="${i}" draggable="${editing}" style="order:${i}">
-      <div class="wtools"><button data-wmove="-1" aria-label="Flytta bakåt">‹</button><button data-wsize aria-label="Placering" title="Sida, huvudkolumn eller hela bredden">${SIZE_LABEL[w.size] || 'Huvud'}</button><button data-wmove="1" aria-label="Flytta framåt">›</button><button data-wremove aria-label="Ta bort">×</button></div>
-      ${W[w.id].bare ? '' : `<h4>${esc(W[w.id].title)}${headExtra(w.id)}</h4>`}${safe(w.id, w.size)}</section>`;
-  };
-  // Band: en XL-widget är ett eget band; övriga samlas i två kolumner (huvud + sida) tills nästa XL.
-  const bands = []; let band = null;
-  l.forEach((w, i) => {
-    if (zone(w.size) === 'full') { band = null; bands.push({ full: cell(w, i) }); return; }
-    if (!band) bands.push(band = { main: [], side: [] });
-    band[zone(w.size)].push(cell(w, i));
-  });
-  const calmHtml = calm.length ? `<section class="dw dw-calm" style="order:999"><span class="calm-ok">✓</span> ${calm.map(esc).join(' · ')}</section>` : '';
-  const fill = x => x.replace('<!--calm-->', calmHtml);
-  el.innerHTML = `<div class="dboard ${editing ? 'editing' : ''}">
-    ${bands.map(b => b.full != null ? `<div class="dband full">${fill(b.full)}</div>` : `<div class="dband ${b.side.join('').trim() ? '' : 'noside'} ${b.main.join('').trim() ? '' : 'nomain'}"><div class="dcol dmain">${fill(b.main.join(''))}</div><div class="dcol dside">${fill(b.side.join(''))}</div></div>`).join('')}
-    ${editing && free.length ? `<div class="dband full"><section class="dw addw"><h4>Lägg till widget</h4><div class="chips">${free.map(id => `<button class="chip" data-wadd="${id}">${esc(W[id].title)}</button>`).join('')}</div></section></div>` : ''}
-    <div class="dtools"><button class="btn ${editing ? 'solid' : ''}" data-dedit>${editing ? 'Klar' : 'Anpassa Idag'}</button>${editing ? '<span class="hint">Flytta med ‹ › eller dra. Placering: Sida, Huvud eller Bred. × tar bort.</span>' : ''}</div>
+  const t = todayStr(), now = new Date();
+  const tt = todayTasks(), w = waitingItems(), f = fireList();
+  const evs = events().filter(e => !e.allDay && evOnDay(e, t) && modeCls(e.mode) !== null && !isShootDup(e));
+  const evDone = evs.filter(e => new Date(e.end) <= now).length;
+  const pc = projCards();
+  const more = openMore();
+  const moreAvail = MORE.filter(id => W[id] && (!W[id].when || W[id].when()));
+  const late = tt.list.filter(isLate).length;
+  el.innerHTML = `<div class="os">
+    ${cover()}
+    <div class="os-tiles">
+      <a class="tile" href="#/kalender/dag/${t}"><span class="tl-ring t-ev">${ring(evDone, evs.length)}</span><span class="tl-n">${evs.length - evDone}<small>/${evs.length}</small></span><span class="tl-l">Möten kvar</span></a>
+      <button class="tile ${f.length ? 'hot' : ''}" data-jump="os-todo"><span class="tl-ic">${icon('flame', 20)}</span><span class="tl-n">${f.length}</span><span class="tl-l">Brinner</span></button>
+      <button class="tile" data-jump="os-todo"><span class="tl-ring t-do">${ring(tt.done, tt.total)}</span><span class="tl-n">${tt.done}<small>/${tt.total}</small></span><span class="tl-l">Klart idag</span></button>
+      <button class="tile" data-jump="os-wait"><span class="tl-ic">${icon('clock', 20)}</span><span class="tl-n">${w.n}</span><span class="tl-l">Väntar på</span></button>
+    </div>
+    <div class="os-row">
+      <section class="oc" id="os-todo"><header><h3>Att göra</h3>${late ? `<span class="oc-s">${late} försenade</span>` : ''}<button class="oc-a" data-dnewtask title="Ny uppgift">${icon('plus', 16)}</button></header>
+        ${f.filter(x => x.kind !== 'task').slice(0, 3).map(x => x.kind === 'mailsum' ? `<a class="item fire" href="#/uppgifter/vantar"><div class="glyph">${icon('inbox', 16)}</div><div class="main"><div class="title">${x.threads.length} mejl utan svar</div><div class="sub">Äldst ${x.threads[0].days} dagar</div></div></a>` : x.w ? `<a class="item fire" href="${esc(x.w.url || '#/projekt/' + encodeURIComponent(x.p.tag))}"><div class="glyph">${icon('flame', 16)}</div><div class="main"><div class="title">${esc(x.w.name)}</div><div class="sub">${esc(x.p.name)}</div></div></a>` : x.html || '').join('')}
+        ${tt.list.slice(0, 8).map(x => taskRow(x)).join('') || '<p class="oc-empty">Inget att göra idag.</p>'}
+        ${tt.list.length > 8 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 8} till</a>` : ''}
+      </section>
+      <section class="oc" id="os-cal"><header><h3>Kalender</h3><a class="oc-a" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('calendar', 16)}</a></header>${agenda()}</section>
+      <section class="oc" id="os-wait"><header><h3>Väntar på</h3><a class="oc-a" href="#/uppgifter/vantar" title="Alla">${icon('out', 14)}</a></header>
+        ${w.ws.slice(0, 5).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span></div>`; }).join('')}
+        ${w.mails.slice(0, 4).map(m => `<a class="wt item" href="${esc(m.url || m.web)}"><span class="av ml">${icon('inbox', 14)}</span><div class="main"><div class="title">${esc(m.subject)}</div><div class="sub">${esc(m.to || m.toEmail || '')}${m._src === 'privat' ? ' · privat' : ''}</div></div><span class="wd ${m.days >= 7 ? 'old' : ''}">${m.days} d</span></a>`).join('')}
+        ${w.n ? '' : '<p class="oc-empty">Du väntar inte på någon.</p>'}
+      </section>
+    </div>
+    <div class="os-sec"><h3>${pc.priv ? 'Livsområden' : 'Projekt'}</h3><a href="#/projekt">Alla</a></div>
+    <div class="os-proj">${pc.html}</div>
+    <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
+    ${upcoming()}
+    <div class="os-sec"><h3>Mer</h3></div>
+    <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
+    <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
   </div>`;
   bind(el);
+}
+function cover() {
+  const now = new Date(), t = todayStr(), w = S.weather, h = now.getHours();
+  const bdays = (S.data?.birthdays || []).filter(b => b.date === t);
+  const hello = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
+  const eve = h >= 15;
+  return `<header class="os-cover ${h < 10 ? 'morn' : eve ? 'eve' : 'day'}">
+    <div class="oc-top"><div><div class="g-hello">${hello}</div>
+      <div class="g-day">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
+      <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
+      ${S.data ? `<div class="oc-ritual"><button class="btn ${eve ? '' : 'solid'}" data-planday>${icon('spark', 15)} Planera dagen</button><button class="btn ${eve ? 'solid' : ''}" data-endday>Avsluta dagen</button></div>` : ''}</div>
+    ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
+    ${S.data ? widget('capture') : ''}
+  </header>`;
 }
 function safe(id, size) { try { return widget(id, size); } catch (e) { console.error(e); return empty('Kunde inte visa: ' + esc(e.message)); } }
 
@@ -106,7 +219,7 @@ function widget(id, size) {
     case 'greet': return greet();
     case 'capture': {
       const inbox = tasks().filter(x => /INBOX/i.test(x.list));
-      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga, eller fråga Claude" autocomplete="off" aria-label="Fånga eller fråga">
+      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga – ring Folke imorgon @Folke senast fre #JF5 – eller fråga Claude" autocomplete="off" aria-label="Fånga eller fråga">
           <button type="button" class="omni-c" data-askclaude title="Fråga Claude (⌘↵)">${icon('spark', 17)}<span>Fråga</span></button><button class="omni-go" aria-label="Lägg i inkorgen">↵</button></form>
         <div class="cap-prev" data-capprev></div>
         <div class="cap-meta"><a href="#/uppgifter">${icon('inbox', 14)} Inkorgen <b>${inbox.length}</b></a>${inbox.slice(-2).reverse().map(x => `<span class="mini" data-task="${esc(x.id)}">${esc(cleanTitle(x.title))}</span>`).join('')}</div>`;
@@ -142,6 +255,11 @@ function widget(id, size) {
     case 'claude': return `<div class="clw"><div class="clw-h">${icon('spark', 17)}<b>Claude</b></div>
       <p>${fireList().length ? `${fireList().length} saker brinner.` : 'Inget brinner.'} ${(() => { const n = events().filter(e => !e.allDay && evOnDay(e, t) && new Date(e.end) > now).length; return n ? `${n} ${n === 1 ? 'sak' : 'saker'} kvar i kalendern idag.` : 'Kalendern är fri resten av dagen.'; })()}</p>
       <div class="clw-b"><button data-clask="Lägg upp ett realistiskt upplägg för resten av dagen utifrån kalendern och det som brinner. Föreslå tidsblock.">Planera min dag</button><button data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad ska jag ta först?</button><button data-clask="Vad av det här kan jag stryka, skjuta på eller lämna över? Var konkret.">Vad kan jag släppa?</button></div></div>`;
+    case 'read': {
+      const r = tasks().filter(x => /^\W*läsa\b/i.test(cleanName(x.list || '')) && !S.done[x.id]).slice(0, 12);
+      return r.length ? r.map(x => { const u = /https?:\/\/\S+/.exec(x.notes || '')?.[0]; return `<div class="item task rl" data-task="${esc(x.id)}"><button class="check" aria-label="Läst"></button><div class="main"><div class="title">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(cleanTitle(x.title))}</a>` : esc(cleanTitle(x.title))}</div>${u ? `<div class="sub">${esc(u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</div>` : ''}</div></div>`; }).join('')
+        : empty('Dela en länk till KC från iPhone med genvägen Läs senare, så hamnar den här.');
+    }
     case 'agenda': return agenda();
     case 'tasks': {
       const tab = pref('d_tasks', 'idag');
@@ -298,25 +416,12 @@ const evDay = e => e.allDay ? e.start : ymd(new Date(e.start));
 
 // ---------- interaktion ----------
 function bind(el) {
-  el.querySelector('[data-dedit]').onclick = async () => {
-    if (editing) { try { await api('setLayout', { tag: LKEY, layout: layout() }, true); toast('Sparat'); } catch { toast('Kunde inte spara layouten'); } }
-    editing = !editing; emit('render');
-  };
-  el.querySelectorAll('[data-wmove],[data-wsize],[data-wremove],[data-wadd]').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    const l = layout().map(x => ({ ...x })), i = Number(b.closest('[data-w]')?.dataset.w);
-    if (b.dataset.wadd) l.push({ id: b.dataset.wadd, size: W[b.dataset.wadd].size });
-    else if (b.hasAttribute('data-wremove')) l.splice(i, 1);
-    else if (b.hasAttribute('data-wsize')) l[i].size = { s: 'l', m: 'xl', l: 'xl', xl: 's' }[l[i].size] || 'l';
-    else { const j = i + Number(b.dataset.wmove); if (j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]; }
-    setLayout(l);
-  });
-  let from = null;
-  el.querySelectorAll('.editing [data-w]').forEach(w => {
-    w.addEventListener('dragstart', () => from = Number(w.dataset.w));
-    w.addEventListener('dragover', e => { if (from != null) e.preventDefault(); });
-    w.addEventListener('drop', e => { e.preventDefault(); const l = layout().map(x => ({ ...x })); const [m] = l.splice(from, 1); l.splice(Number(w.dataset.w), 0, m); from = null; setLayout(l); });
-  });
+  el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const m = openMore(), id = b.dataset.more; setPref('os_more', m.includes(id) ? m.filter(x => x !== id) : [...m, id]); emit('render'); });
+  el.querySelectorAll('[data-moreclose]').forEach(b => b.onclick = () => { setPref('os_more', openMore().filter(x => x !== b.dataset.moreclose)); emit('render'); });
+  el.querySelector('[data-planday]')?.addEventListener('click', () => planDay());
+  el.querySelector('[data-endday]')?.addEventListener('click', () => endDay());
+  el.querySelector('[data-addarea]')?.addEventListener('click', () => addArea());
   el.querySelectorAll('[data-dtab]').forEach(b => b.onclick = e => { e.stopPropagation(); setPref('d_tasks', b.dataset.dtab); emit('render'); });
   el.querySelector('[data-dnewtask]')?.addEventListener('click', () => openTask(null, { due: pref('d_tasks', 'idag') === 'idag' ? todayStr() : null }));
   el.querySelector('[data-daily]')?.addEventListener('click', makeDaily);
@@ -335,8 +440,8 @@ function bind(el) {
     inp.value = capDraft; if (capFocus) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     const show = () => {
       capDraft = inp.value;
-      const r = parse(inp.value);
-      prev.innerHTML = inp.value.trim() ? `<span>${esc(String(r.title || '…').replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').trim() || '…')}</span>${r.date ? `<span class="pv">${esc(dayLabel(r.date))}${r.time ? ' ' + r.time : ''}</span>` : ''}${(r.tags || []).map(g => `<span class="pv tagpv" style="--tc:${tagColor(g)}">${esc(g.slice(1))}</span>`).join('')}${r.recur ? `<span class="pv">↻ ${esc(r.recur)}</span>` : ''}` : '';
+      const pc = preCapture(inp.value), r = parse(pc.text);
+      prev.innerHTML = inp.value.trim() ? (pc.person ? `<span class="pv">@ ${esc(pc.person.name)}</span>` : pc.personText ? `<span class="pv">@ ${esc(pc.personText)} – okänd</span>` : '') + (pc.deadline ? `<span class="pv dl">Deadline ${esc(dayLabel(pc.deadline))}</span>` : '') + `<span>${esc(String(r.title || '…').replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').trim() || '…')}</span>${r.date ? `<span class="pv">${esc(dayLabel(r.date))}${r.time ? ' ' + r.time : ''}</span>` : ''}${(r.tags || []).map(g => `<span class="pv tagpv" style="--tc:${tagColor(g)}">${esc(g.slice(1))}</span>`).join('')}${r.recur ? `<span class="pv">↻ ${esc(r.recur)}</span>` : ''}` : '';
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', () => capFocus = true); inp.addEventListener('blur', () => capFocus = false);
     show();
@@ -347,13 +452,13 @@ function bind(el) {
       e.preventDefault();
       const raw = inp.value.trim(); if (!raw) return;
       if (/\?$/.test(raw)) return toClaude();
-      const r = parse(raw);
-      const base = String(r.title || raw).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
+      const pc = preCapture(raw), r = parse(pc.text);
+      const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
       const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');
-      const notes = r.recur ? `Upprepa: ${r.recur}` : '';
+      const notes = joinNotes(pc.notes, r.recur ? `Upprepa: ${r.recur}` : '');
       capDraft = ''; inp.value = ''; prev.innerHTML = '';
       const inbox = (S.data.taskLists || []).find(l => /INBOX/i.test(l.title) && l._src === 'jobb');
-      try { await api('addTask', { title, notes, due: r.date || '', listId: inbox?.id || '' }, true); toast('I inkorgen' + (r.date ? ' · ' + dayLabel(r.date) : '')); refresh(); }
+      try { await api('addTask', { title, notes, due: r.date || '', listId: inbox?.id || '' }, true); toast('I inkorgen' + (r.date ? ' · ' + dayLabel(r.date) : '') + (pc.deadline ? ' · deadline ' + dayLabel(pc.deadline).toLowerCase() : '') + (pc.person ? ' · ' + pc.person.name : '')); refresh(); }
       catch (err) { toast('Kunde inte spara – ' + err.message); capDraft = raw; emit('render'); }
     };
   }
@@ -396,5 +501,4 @@ export function context() {
 }
 export function key(e) {
   if (e.key === 'f' || e.key === 'i') { e.preventDefault(); document.querySelector('[data-capture] input')?.focus(); }
-  if (e.key === 'a') { editing = !editing; emit('render'); }
 }

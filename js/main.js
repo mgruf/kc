@@ -24,6 +24,7 @@ import './kopplat.js';
 import { icon } from './icons.js';
 import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude } from './claude.js';
 import { initInline } from './inline.js';
+import { addArea, handleShareRoute } from './ritual.js';
 import { FIRE_EXTRA } from './core.js';
 FIRE_EXTRA.push(mailFireItems);
 FIRE_EXTRA.push(() => contractFire().map(x => ({ kind: 'warn', w: { name: x.text || x.name || 'Avtal saknas', text: 'Avtal', url: x.url || ('#/projekt/' + encodeURIComponent(x.tag || '') + '/team') }, p: { name: x.projectName || x.tag || '', tag: x.tag || '', mode: 'jobb' }, ctx: x.text || '' })));
@@ -41,7 +42,7 @@ function navHtml() {
   const r = S.route, v = r.view;
   const n = S.data ? fireCount() : 0;
   const link = (href, label, ic, on, extra = '') => `<a href="#/${href}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span>${esc(label)}${extra}</a>`;
-  const ps = S.data ? projects().filter(visible).filter(p => p.cfg || p.tasks.length) : [];
+  const ps = S.data ? projects().filter(visible).filter(p => p.cfg || p.tasks.length).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
     link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span>` : ''),
@@ -53,7 +54,7 @@ function navHtml() {
     link('plan', 'Produktionsplan', icon('plan'), v === 'plan'),
     link('vecka', 'Veckan', icon('week'), v === 'vecka'),
     link('mall', 'Mallar', icon('template'), v === 'mall'),
-    `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`,
+    S.mode === 'privat' ? `<div class="grp"><span>Livsområden</span><button data-newarea title="Nytt livsområde">+</button></div>` : `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`,
     ...ps.map(p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}"></i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '')),
     link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0]),
     `<div class="grp"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
@@ -104,6 +105,7 @@ document.addEventListener('click', async ev => {
   if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
   if (b.id === 'moreBtn') return openMore();
   if (b.matches('[data-newproject]')) return mall.openNewProject();
+  if (b.matches('[data-newarea]')) return addArea();
   if (b.matches('[data-newcoll]')) return go('samling/_ny');
   if (b.matches('.sec > h2') && !t.closest('.act')) { const s = b.parentElement, id = s.dataset.sec; S.closed[id] = !s.classList.contains('closed'); store.set('closed', S.closed); s.classList.toggle('closed'); return; }
   if (b.matches('.check')) { ev.preventDefault(); return toggleDone(b.closest('[data-task]').dataset.task); }
@@ -164,6 +166,7 @@ document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="se
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
+handleShareRoute();
 parseRoute();
 merge();
 render();

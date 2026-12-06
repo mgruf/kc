@@ -3,7 +3,7 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, refresh, gcalLink, claudeUrl, tagHtml,
+  events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml,
 } from '../core.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
 import { parseQuick } from '../quickparse.js';
@@ -330,7 +330,7 @@ function planHtml(r, mode) {
   if (!S.data) return '';
   const t = todayStr(), from = ymd(r.from), to = ymd(addDays(r.to, mode === 'dag' ? 6 : 0));
   const all = (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id]);
-  const over = all.filter(isFire);
+  const over = all.filter(x => isFire(x) || isLate(x));
   const today = all.filter(x => x.due === t);
   const period = all.filter(x => x.due && x.due > t && x.due >= from && x.due < to);
   const undated = all.filter(x => !x.due && !x.waiting);

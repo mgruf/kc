@@ -2,15 +2,18 @@
 import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
-  mailHref, firstName, cleanName, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
+  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
 } from './core.js';
 import { afterComplete } from './recur.js';
+import { icon } from './icons.js';
 import { relatedHtml, eventKey } from './kopplat.js';
 
 // ---------- rader ----------
 export function taskRow(t, opt = {}) {
   const cls = ['item', 'task', modeCls(t.mode), S.done[t.id] ? 'done' : '', isFire(t) || isWaitingLong(t) ? 'fire' : '', t.pending ? 'pending' : ''].join(' ');
-  const due = t.due ? `<span class="due" data-due>${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '';
+  const dl = deadlineOf(t);
+  const due = (t.due ? `<span class="due ${isLate(t) ? 'late' : ''}" data-due>${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '')
+    + (dl ? `<span class="dl ${dl <= todayStr() ? 'hot' : ''}" title="Deadline">${icon('flame', 12)} ${dayLabel(dl)}</span>` : '');
   const p = contactOf(t), mh = mailHref(t);
   const meta = [due, opt.noList ? '' : `<span class="lst">${esc(cleanName(t.list))}</span>`].filter(Boolean).join('<i class="sep">·</i>');
   return `<div class="${cls}" data-task="${esc(t.id)}" draggable="true">
@@ -62,7 +65,8 @@ const DIALOGS = `
   <form id="taskForm">
     <textarea id="tTitle" class="big-input grow" placeholder="Uppgift" rows="1" required></textarea>
     <div class="props">
-      <div class="prop"><span class="pk">Datum</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
+      <div class="prop"><span class="pk" title="När du tänkt göra den – visas på Idag från den dagen">Startdag</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
+      <div class="prop"><span class="pk" title="När den måste vara klar – brinner från den dagen">Deadline</span><div class="pval"><input type="date" id="tDeadline" aria-label="Deadline"></div></div>
       <div class="prop"><span class="pk">Lista</span><div class="pval"><select id="tList" aria-label="Lista"></select></div></div>
       <div class="prop"><span class="pk">Kontakt</span><div class="pval"><input id="tContact" placeholder="Tom – skriv ett namn" list="contactList" autocomplete="off"><datalist id="contactList"></datalist></div></div>
       <div class="prop"><span class="pk">Projekt</span><div class="pval"><div class="tagpick" id="tTags"></div></div></div>
@@ -150,7 +154,8 @@ export function openTask(id, preset = {}) {
   const c = t ? contactOf(t) : preset.contact || null;
   $('#tContact').value = c ? (c.name !== c.email ? `${c.name} <${c.email}>` : c.email) : '';
   $('#contactList').innerHTML = people().filter(p => p.email).slice(0, 800).map(p => `<option value="${esc(p.name !== p.email ? `${p.name} <${p.email}>` : p.email)}">`).join('');
-  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*Kontakt:/.test(l)).join('\n').replace(/^\n+/, '');
+  $('#tDeadline').value = deadlineOf(TASK) || '';
+  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline):/i.test(l)).join('\n').replace(/^\n+/, '');
   drawTagPick();
   $('#tbCal').innerHTML = calOptions();
   const pref = (S.data?.writableCalendars || []).find(x => x.mode === TASK.mode); if (pref) $('#tbCal').value = pref.id;
@@ -192,7 +197,7 @@ function bindTask() {
     const t = TASK;
     const dateTags = (String(t.title).match(TAG_RE) || []).filter(isDateTag);
     const title = [$('#tTitle').value.trim() || cleanTitle(t.title), ...TTAGS, ...dateTags].join(' ');
-    let notes = $('#tNotes').value.replace(/\s+$/, '');
+    let notes = setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value);
     const c = personIn($('#tContact').value);
     if (c) notes = contactLine(c) + (notes ? '\n' + notes : '');
     const due = $('#tDue').value || '', listId = $('#tList').value;
