@@ -70,6 +70,7 @@ function navHtml() {
 
 let lastView = null;
 function render() {
+  setTimeout(() => postBadge(), 0);
   const r = S.route;
   $$('.mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
   $('#otherToggle').textContent = S.other === 'dolj' ? 'Dolt' : 'Tonat';
@@ -171,6 +172,23 @@ document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="se
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
+// ---------- appen (Mac/iPhone): menykommandon in, märke ut ----------
+const NATIVE = /KCApp\/[\d.]+ \((mac|ios)\)/.exec(navigator.userAgent);
+if (NATIVE) document.documentElement.classList.add('native', 'native-' + NATIVE[1]);
+window.kcCommand = name => {
+  const [c, arg] = String(name).split(':');
+  if (c === 'go') return go(arg);
+  if (c === 'new') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
+  if (c === 'capture') { if (S.route.view !== 'idag') go('idag'); return setTimeout(() => document.querySelector('[data-capture] input')?.focus(), 120); }
+  if (c === 'search') return openPalette();
+  if (c === 'refresh') return refresh();
+  if (c === 'setup') return openSetup();
+  if (c === 'claude') return toggleClaude();
+  if (c === 'mode') { S.mode = arg; store.set('mode', S.mode); return render(); }
+};
+let lastBadge = -1;
+const postBadge = () => { if (!NATIVE || !S.data) return; const n = fireCount(); if (n !== lastBadge) { lastBadge = n; try { window.webkit.messageHandlers.kc.postMessage({ badge: n }); } catch {} } };
+
 handleShareRoute();
 parseRoute();
 merge();

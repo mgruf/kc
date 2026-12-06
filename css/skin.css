@@ -468,3 +468,10 @@ dialog textarea.big-input { resize: none; overflow: hidden; line-height: 1.25; m
 .end-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .end-b { flex: none; }
 .rl .title a { color: inherit; } .rl .title a:hover { text-decoration: underline; }
+
+/* ---------- i appen (Mac/iPhone) ---------- */
+.native-mac .side { padding-top: 40px; }
+.native-mac main { padding-top: 22px; }
+.native-mac .brand { -webkit-user-select: none; user-select: none; }
+.native { -webkit-tap-highlight-color: transparent; }
+.native-ios body { overscroll-behavior-y: auto; }
