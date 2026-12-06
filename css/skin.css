@@ -227,3 +227,104 @@ dialog input:focus, dialog textarea:focus, dialog select:focus { border-color: v
 #setupBtn { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); }
 #setupBtn:hover { background: var(--sel); color: var(--ink); }
 .cl-note button { color: var(--claude); font-weight: 550; }
+
+/* ---------- inga versalrubriker: meningsform överallt (genererat ur de äldre filerna) ---------- */
+.nav .grp,
+.sec > h2,
+.pres .k,
+.pgrp,
+.dw h4,
+.nx-l,
+.kpanel .kp-h,
+.v-kalender .kag-h span,
+.np-grp h4, .mall-pt h4,
+.mn-table th,
+.mn-k,
+.mn-depts b,
+.tm-grp h4,
+.kp-h,
+.ml-h,
+.prod-k,
+.prod-table th,
+.st,
+.prod-h3,
+.coll-longf label,
+.v-uppgifter .tpnav .grp,
+.v-uppgifter .tpsec,
+.v-uppgifter .tpboard .kh,
+.tpmenu .mh,
+.vk-card h3,
+.cap-d,
+.ttable th,
+.w h4,
+.tlhead span,
+.dayh .w2,
+.weekmark,
+.ps-i small { text-transform: none !important; letter-spacing: 0 !important; }
+.wkh span,
+.v-kalender .kdh .wd,
+.v-kalender .kmh,
+.coll-cal .wd,
+.v-kalender .kstrip a,
+.wx span { text-transform: capitalize !important; letter-spacing: 0 !important; }
+
+/* ---------- rättelser efter genomgång 261206 ---------- */
+.v-horisont .hday { font-size: 15px; font-weight: 400; letter-spacing: -.006em; line-height: 1.5; margin-top: 26px; }
+.v-horisont .dayh .d { font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
+.v-horisont .dayh { padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.v-horisont .weekmark { margin-top: 36px; font-size: 13px; font-weight: 600; color: var(--claude); }
+.v-horisont .hempty { border: 0; padding: 10px 0 0; }
+
+/* dialoger: titeln som rubrik, egenskaper som mjuka rader, åtgärder som knappar */
+dialog .big-input { background: transparent !important; border: 0 !important; padding: 4px 0 6px !important; font-size: 22px !important; font-weight: 650 !important; letter-spacing: -.015em; border-radius: 0 !important; }
+dialog .big-input:focus { box-shadow: none; }
+dialog input:focus-visible, dialog textarea:focus-visible, dialog select:focus-visible { outline: 0; }
+dialog form { gap: 10px; }
+dialog .quick button, .tagpick .chip { border: 0; background: var(--sunk); color: var(--ink-2); border-radius: 999px; }
+dialog .quick button:hover, .tagpick .chip:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.tagpick .chip.on { background: var(--ink); color: var(--bg); }
+details#tBlock { border: 0; background: var(--sunk); border-radius: 12px; }
+.links { gap: 6px; align-items: center; }
+.links > a, .links > button { border: 0 !important; padding: 6px 12px; border-radius: 999px; background: var(--sunk); font-size: 13px; color: var(--ink-2); }
+.links > a:hover, .links > button:hover { color: var(--ink); }
+.links > a[href^="https://claude.ai"] { color: var(--claude); background: var(--claude-bg); }
+.links .kp, .links section { flex: 1 1 100%; margin-top: 4px; }
+.kp-h { font-size: 12.5px !important; font-weight: 600 !important; color: var(--ink-3); }
+.actions button { border-radius: 11px; }
+.actions .danger { margin-right: auto; }
+
+/* sök: typ som liten etikett, inte versaler */
+.pres .k { width: 86px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.pgrp { font-size: 12px; font-weight: 600; color: var(--ink-3); padding-top: 12px; }
+.pbox input { font-size: 18px; padding: 18px 20px; }
+
+/* kalendern */
+.v-kalender .kev.item { border-radius: 8px; background: color-mix(in srgb, var(--tc) 15%, var(--surface)); box-shadow: inset 3px 0 0 var(--tc); }
+.v-kalender .kev .kt { color: color-mix(in srgb, var(--ink) 88%, var(--tc)); }
+.v-kalender .kev.past { opacity: .5; }
+
+/* anteckningar och listor: mapp- och listnamn utan numrering och emoji görs i koden */
+.v-anteckningar .item .sub, .item .sub { color: var(--ink-3); }
+
+/* produktion: underflikar som piller, som projektflikarna */
+.ptabs.sub, .prod-tabs, .v-projekt .subtabs { gap: 2px; }
+.prod-tabs { border-bottom: 0; gap: 2px; margin-bottom: 20px; }
+.prod-tabs a { border-bottom: 0; margin: 0; padding: 5px 11px; border-radius: 999px; color: var(--ink-2); }
+.prod-tabs a:hover { background: var(--sel); }
+.prod-tabs a.on { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font-weight: 550; border: 0; }
+.v-horisont .dayh { border-bottom: 0; }
+/* mobil: inget får bli bredare än skärmen */
+.v-uppgifter .tp { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .v-uppgifter .tp { grid-template-columns: 210px minmax(0, 1fr); } }
+@media (max-width: 899px) {
+  .vhead .vact { flex-wrap: wrap; }
+  .v-uppgifter .tpbar, .v-uppgifter .tptools { flex-wrap: wrap; }
+  .dmain > .dw + .dw { margin-top: 4px; }
+  .dw-calm:empty { display: none; }
+  .omni { padding-left: 12px; }
+}
+@media (max-width: 899px) { .v-anteckningar .nlayout, .v-anteckningar > div { min-width: 0; } .folders { max-width: 100%; min-width: 0; } }
+.folders button.on { box-shadow: var(--shadow-1); border-radius: 9px; }
+.notes-wrap { grid-template-columns: minmax(0, 1fr); } @media (min-width: 900px) { .notes-wrap { grid-template-columns: 200px minmax(0, 1fr); } }
+.v-kalender .kdh a { flex: none; } .v-kalender .kdh .wx { margin-left: auto; min-width: 0; overflow: hidden; }
+.links > :not(a):not(button) { flex: 1 1 100%; }

@@ -1,7 +1,7 @@
 /* ANTECKNINGAR – Apple Notes som sidor: mappar, sökning, hela texten, länkar, bakåtlänkar och en liten graf. */
 import {
   S, emit, $, esc, ymd, shortDate, relTime, notes, tagHtml, tagDate, isDateTag, noteByTitle, backlinks, richText,
-  loadNoteText, notesUrl, claudeUrl, tagColor, people, modeCls, projects,
+  loadNoteText, notesUrl, claudeUrl, cleanName, tagColor, people, modeCls, projects,
 } from '../core.js';
 import { noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { relatedHtml } from '../kopplat.js';
@@ -23,13 +23,13 @@ function list(el) {
   const fl = Object.keys(folders).sort((a, b) => a.localeCompare(b, 'sv'));
   el.innerHTML = head('Anteckningar', `${all.length} i Notes · skrivs i Notes, kopplas här`, `<button class="btn" data-newnote>+ Ny anteckning</button>`) +
     `<div class="notes-wrap">
-      <aside class="folders"><button class="${!folder ? 'on' : ''}" data-folder="">Alla <span>${all.length}</span></button>${fl.map(f => `<button class="${f === folder ? 'on' : ''}" data-folder="${esc(f)}">${esc(f)} <span>${folders[f]}</span></button>`).join('')}</aside>
+      <aside class="folders"><button class="${!folder ? 'on' : ''}" data-folder="">Alla <span>${all.length}</span></button>${fl.map(f => `<button class="${f === folder ? 'on' : ''}" data-folder="${esc(f)}">${esc(cleanName(f))} <span>${folders[f]}</span></button>`).join('')}</aside>
       <div class="nlist">
         <input class="tsearch wide" data-nq value="${esc(q)}" placeholder="Sök i titlar och text…">
         ${ns.length ? ns.slice(0, 200).map(n => `<a class="ncard ${modeCls(n.mode)}" href="#/anteckning/${encodeURIComponent(n.id)}">
             <div class="nt">${esc(n.title)}<span class="tags">${tagHtml(n.tags)}</span></div>
             ${n.excerpt ? `<div class="nx">${esc(n.excerpt.replace(/^.*\n/, '').slice(0, 180))}</div>` : ''}
-            <div class="sub"><span>${esc(n.folder)}</span><i class="sep">·</i><span>${n.modified ? esc(relTime(n.modified)) : ''}</span>${(n.links || []).length ? `<i class="sep">·</i><span>${n.links.length} länkar</span>` : ''}${backlinks(n).length ? `<i class="sep">·</i><span>${backlinks(n).length} bakåt</span>` : ''}</div></a>`).join('') : empty('Inga anteckningar här.')}
+            <div class="sub"><span>${esc(cleanName(n.folder))}</span><i class="sep">·</i><span>${n.modified ? esc(relTime(n.modified)) : ''}</span>${(n.links || []).length ? `<i class="sep">·</i><span>${n.links.length} länkar</span>` : ''}${backlinks(n).length ? `<i class="sep">·</i><span>${backlinks(n).length} bakåt</span>` : ''}</div></a>`).join('') : empty('Inga anteckningar här.')}
         ${ns.length > 200 ? `<p class="empty">Visar 200 av ${ns.length}. Sök för att hitta fler.</p>` : ''}
       </div></div>`;
   el.querySelectorAll('[data-folder]').forEach(b => b.onclick = () => { setPref('n_folder', b.dataset.folder); emit('render'); });
@@ -52,7 +52,7 @@ function page(el, id) {
     : text === undefined ? `<div class="prose">${richText(n.excerpt || '')}</div><p class="empty">Hämtar hela texten…</p>`
     : `<div class="prose">${richText(text || n.excerpt || '')}</div>`;
   const firstTag = (n.tags || []).find(t => !isDateTag(t));
-  el.innerHTML = `<div class="crumb"><a href="#/anteckningar">Anteckningar</a> / ${esc(n.folder)}</div>` +
+  el.innerHTML = `<div class="crumb"><a href="#/anteckningar">Anteckningar</a> / ${esc(cleanName(n.folder))}</div>` +
     head(esc(n.title), `${n.modified ? 'Ändrad ' + esc(relTime(n.modified)) : ''}<span class="tags">${tagHtml(n.tags)}</span>`,
       `<a class="btn solid" href="${esc(notesUrl(n))}">Öppna i Notes</a><button class="btn" data-ntask>+ Uppgift</button><a class="btn" href="${claudeUrl('Anteckning "' + n.title + '" (' + n.folder + '):\n' + (text || n.excerpt || '').slice(0, 3000))}" target="_blank" rel="noopener">Fråga Claude</a>`) +
     `<div class="npage"><article>${body}</article>

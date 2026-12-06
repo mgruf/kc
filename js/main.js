@@ -86,7 +86,7 @@ function render() {
   redrawClaude();
 }
 on('render', render);
-on('route', () => { parseRoute(); render(); window.scrollTo(0, 0); });
+on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); parseRoute(); render(); window.scrollTo(0, 0); });
 on('setup', () => openSetup());
 window.addEventListener('hashchange', () => emit('route'));
 

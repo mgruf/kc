@@ -119,7 +119,7 @@ export function initDialogs() {
 const closeAll = () => $$('dialog[open]').forEach(d => d.close());
 
 // ---------- uppgiftsredigeraren ----------
-const listOptions = src => (S.data?.taskLists || []).filter(l => !src || l._src === src).map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('');
+const listOptions = src => (S.data?.taskLists || []).filter(l => !src || l._src === src).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('');
 const calOptions = src => (S.data?.writableCalendars || []).filter(c => !src || c._src === src).map(c => `<option value="${esc(c.id)}" data-src="${esc(c._src)}">${esc(c.name)}</option>`).join('');
 const findTask = id => (S.data?.tasks || []).find(t => t.id === id);
 let TASK = null, TTAGS = [];
