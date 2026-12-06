@@ -78,7 +78,7 @@ function todayTasks() {
   const open = tasks().filter(x => !S.done[x.id] && x.due && x.due <= t && modeCls(x.mode) !== null);
   const done = (S.data?.doneTasks || []).filter(x => String(x.completed || '').slice(0, 10) === t && modeCls(x.mode) !== null).length + Object.keys(S.done).length;
   const fire = tasks().filter(x => isFire(x) && modeCls(x.mode) !== null);
-  const list = [...fire, ...open.filter(x => !fire.includes(x))].sort((a, b) => (isFire(b) - isFire(a)) || (isLate(b) - isLate(a)) || String(a.due).localeCompare(String(b.due)));
+  const list = [...fire, ...open.filter(x => !fire.includes(x))].sort((a, b) => ((a.mode === S.mode) ? 0 : 1) - ((b.mode === S.mode) ? 0 : 1) || (isFire(b) - isFire(a)) || (isLate(b) - isLate(a)) || String(a.due).localeCompare(String(b.due)));
   return { list, done, total: open.length + done };
 }
 function waitingItems() {

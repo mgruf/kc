@@ -54,8 +54,13 @@ function navHtml() {
     link('plan', 'Produktionsplan', icon('plan'), v === 'plan'),
     link('vecka', 'Veckan', icon('week'), v === 'vecka'),
     link('mall', 'Mallar', icon('template'), v === 'mall'),
-    S.mode === 'privat' ? `<div class="grp"><span>Livsområden</span><button data-newarea title="Nytt livsområde">+</button></div>` : `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`,
-    ...ps.map(p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}"></i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '')),
+    ...(() => {
+      const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}"></i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
+      const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
+      const gA = `<div class="grp"><span>Livsområden</span><button data-newarea title="Nytt livsområde">+</button></div>`, gP = `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`;
+      const A = (S.mode === 'privat' || areas.length) ? [gA, ...areas.map(pl)] : [], P = [gP, ...work.map(pl)];
+      return S.mode === 'privat' ? [...A, ...P] : [...P, ...A];
+    })(),
     link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0]),
     `<div class="grp"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
     ...colls.map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`)),
