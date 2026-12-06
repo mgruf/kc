@@ -2,7 +2,7 @@
    sektioner per lista, återkommande, kanban, snabbtillägg och avklarade. */
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
-  cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag,
+  cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -30,7 +30,7 @@ const allTags = () => {
   return Object.entries(c).sort((a, b) => b[1] - a[1]);
 };
 const hasLink = t => (t.links || []).some(l => l.type !== 'email') || /https?:\/\/(docs|drive)\.google\.com/.test(t.notes || '');
-const snippet = t => String(t.notes || '').split('\n').map(x => x.trim()).filter(x => x && !/^(Kontakt|Från|Upprepa|Öppna mailet|Öppna i MailPro):/i.test(x) && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
+const snippet = t => String(t.notes || '').split('\n').map(x => x.trim()).filter(x => x && !/^(Kontakt|Kontext|Deadline|Från|Upprepa|Öppna mailet|Öppna i MailPro):/i.test(x) && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
 
 // ---------- konfiguration som följer med mellan enheter ----------
 const cfg = () => (S.data?.layouts || {})._TASKS || { smart: [] };
@@ -91,6 +91,7 @@ function viewTasks(v) {
   if (v.kind === 'klart') return doneList();
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
   if (v.kind === 'tagg') return all.filter(t => (t.tags || []).includes('#' + v.val));
+  if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
   if (v.kind === 'smart') {
     const s = (cfg().smart || []).find(x => x.id === v.val); if (!s) return [];
     const rules = s.rules || []; if (!rules.length) return all;
@@ -101,6 +102,7 @@ function viewTasks(v) {
 function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'tagg') return '#' + v.val;
+  if (v.kind === 'kontext') return v.val;
   if (v.kind === 'smart') return (cfg().smart || []).find(x => x.id === v.val)?.name || 'Smart lista';
   return (BUILTIN.find(b => b[0] === v.kind) || [, 'Uppgifter'])[1];
 }
@@ -118,6 +120,10 @@ export function render(el, args) {
   const layout = v.kind === 'klart' ? 'lista' : pref('t2_view', 'lista');
   const q = pref('t2_q', '');
   let items = viewTasks(v);
+  const cf = v.kind === 'kontext' || v.kind === 'klart' ? '' : pref('t2_ctx', '');
+  if (cf) items = items.filter(t => ctxOf(t).some(c => c.toLowerCase() === cf.toLowerCase()));
+  const ctxs = allContexts();
+  const ctxBar = ctxs.length && v.kind !== 'kontext' && v.kind !== 'klart' ? `<div class="ctxbar"><button class="cx ${!cf ? 'on' : ''}" data-cf="">Alla</button>${ctxs.map(c => `<button class="cx ${cf.toLowerCase() === c.toLowerCase() ? 'on' : ''}" data-cf="${esc(c)}" style="--tc:${tagColor(':' + c.toLowerCase())}"><i></i>${esc(c)}</button>`).join('')}</div>` : '';
   if (q) { const s = q.toLowerCase(); items = items.filter(t => (t.title + ' ' + (t.notes || '') + ' ' + t.list).toLowerCase().includes(s)); }
   const color = v.kind === 'lista' ? listColor((S.data?.taskLists || []).find(l => l.id === v.val)) : (TILES.find(x => x[0] === v.kind) || [])[3] || 'var(--ink)';
   const n = v.kind === 'klart' ? items.length : items.length;
@@ -140,7 +146,7 @@ export function render(el, args) {
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
       <header class="tphead"><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
-      <div class="tpbody">${body}${addRow}</div>
+      ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>`;
   bind(el, v);
 }
@@ -162,6 +168,8 @@ function sideHtml(v) {
     <div class="rtiles">${TILES.map(([k, l, ic, c]) => `<a class="rtile ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--tc:${c}"><span class="rt-ic">${icon(ic, 16)}</span><b>${cnt(k)}</b><span class="rt-l">${l}</span></a>`).join('')}</div>
     <div class="grp"><span>Mina listor</span></div>
     ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="rl-ic" style="--tc:${listColor(l)}">${icon('all', 12)}</i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
+    <div class="grp"><span>Kontexter</span><button data-newctx title="Ny kontext">+</button></div>
+    ${allContexts().map(c => a('kontext:' + c, c, `<i class="rl-ic ctx" style="--tc:${tagColor(':' + c.toLowerCase())}">${icon('target', 12)}</i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('') || '<p class="tpempty">Skriv :telefon, :dator … i en uppgift, eller tryck +.</p>'}
     <details class="tpmore" ${v.kind === 'tagg' || v.kind === 'smart' ? 'open' : ''}><summary>Etiketter och smarta listor</summary>
       ${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}
       <div class="grp"><span>Smarta listor</span><button data-newsmart title="Ny smart lista">+</button></div>
@@ -201,7 +209,7 @@ function row(t, opt = {}) {
     <button class="check" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
     <div class="main">
       <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
-      ${sn || p || opt.showList ? `<div class="tsn">${opt.showList ? `<span class="tlist">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      ${sn || p || opt.showList || ctxOf(t).length ? `<div class="tsn">${opt.showList ? `<span class="tlist">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${ctxOf(t).map(c => `<span class="cxc" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</span>`).join('')}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
     </div>
     <div class="meta">
       ${rec ? `<span class="ico" title="Upprepas ${esc(rec)}">↻</span>` : ''}
@@ -308,6 +316,8 @@ function board(v, items) {
 // ---------- händelser ----------
 function bind(el, v) {
   el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view', b.dataset.seg); emit('render'); });
+  el.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { setPref('t2_ctx', b.dataset.cf); emit('render'); });
+  el.querySelectorAll('[data-newctx]').forEach(b => b.onclick = () => { const n = prompt('Ny kontext (t.ex. Telefon, Dator, Ärenden):'); if (!n?.trim()) return; const x = n.trim().replace(/^:/, ''); const name = x[0].toUpperCase() + x.slice(1); if (!ctxCfg().some(c => c.toLowerCase() === name.toLowerCase())) saveCtxCfg([...ctxCfg(), name]); });
   const po = el.querySelector('.tpopts');
   if (po) {
     po.addEventListener('toggle', () => { POPOPEN = po.open; });
@@ -327,7 +337,9 @@ function bind(el, v) {
       const list = v.kind === 'lista' ? (S.data.taskLists || []).find(l => l.id === v.val) : inbox;
       const due = r.date || (v.kind === 'idag' ? today() : '');
       const recur = r.recur ? normRule(r.recur) : null;
-      const notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');
+      const want = v.kind === 'kontext' ? v.val : pref('t2_ctx', '');
+      let notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');
+      if (want) { const cs = ctxOf({ notes }); if (!cs.some(c => c.toLowerCase() === want.toLowerCase())) notes = setCtxLine(notes, [...cs, want]); }
       inp.value = ''; prev.innerHTML = '';
       const tmp = { id: 'tmp' + Date.now(), title, notes, due: due || recur && today() || null, listId: list?.id, list: list?.title || '', _src: list?._src || 'jobb', mode: list?.mode || S.mode, tags: r.tags || [], pending: true, updated: new Date().toISOString() };
       S.data.tasks.push(tmp); emit('render');

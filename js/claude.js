@@ -45,8 +45,17 @@ const actHtml = (a, mi, ai) => {
     <button data-do>${a.done ? 'Klart' : a.type === 'draft' ? 'Kopiera' : 'Lägg till'}</button></div>`;
 };
 
+let DOCK = null;
+export const setDockProvider = fn => { DOCK = fn; };
+const TABS = [['claude', 'Claude', 'spark'], ['dag', 'Dagen', 'calendar'], ['vantar', 'Väntar', 'clock']];
+const tabsHtml = () => `<div class="dk-tabs" role="tablist">${TABS.map(([k, l, ic]) => `<button class="${T.tab === k ? 'on' : ''} ${k === 'claude' ? 'cl-t' : ''}" data-tab="${k}" role="tab">${icon(ic, 14)}${l}</button>`).join('')}</div>`;
 function draw() {
   const el = $('#cl'); if (!el) return;
+  T.tab ||= 'claude';
+  if (T.tab !== 'claude' && DOCK) {
+    el.innerHTML = `<header>${tabsHtml()}<span class="sp"></span><button data-close title="Stäng (C)">${icon('x', 16)}</button></header><div class="dk-body">${DOCK(T.tab)}</div>`;
+    return;
+  }
   const c = ctx(), view = S.route.view;
   const sug = T.pinned ? SUGGEST._item : (SUGGEST[view] || SUGGEST[view === 'anteckning' ? '_item' : 'idag']);
   const thread = T.msgs.map((m, mi) => {
@@ -56,7 +65,7 @@ function draw() {
   }).join('');
   const note = S.mode === 'privat' ? 'I privatläget svarar Claude inte här – frågan öppnas i Claude-appen, så att privat text inte går via jobbkontot.'
     : !S.data?.claude ? 'Lägg in en API-nyckel så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen. <button data-opensetup>Koppla Claude</button>' : '';
-  el.innerHTML = `<header><span class="cl-mark">${icon('spark', 18)}</span><b>Claude</b><span class="sp"></span>
+  el.innerHTML = `<header>${tabsHtml()}<span class="sp"></span>
       ${T.msgs.length ? `<button data-new title="Börja om">${icon('refresh', 16)}</button>` : ''}<button data-close title="Stäng (C)">${icon('x', 16)}</button></header>
     <div class="cl-ctx">${T.pinned ? `<span class="cl-pin">${esc(c.label)}<button data-unpin aria-label="Släpp">×</button></span>` : `<span>Ser: ${esc(c.label || 'KC')}</span>`}</div>
     <div class="cl-body" id="clBody">
@@ -79,6 +88,7 @@ const extUrl = q => claudeUrl(ctx().text + (T.msgs.length ? '\n\nHittills:\n' + 
 export async function ask(q, show) {
   if (T.busy) return;
   if (!T.open) open();
+  if (T.tab !== 'claude') { T.tab = 'claude'; draw(); }
   if (!canApi()) { window.open(extUrl(q), '_blank', 'noopener'); return; }
   T.msgs.push({ role: 'user', content: q, show }); T.busy = true; draw();
   try {
@@ -106,7 +116,7 @@ async function doAct(mi, ai) {
 }
 
 export function open(pin) {
-  if (pin) { T.pinned = pin; }
+  if (pin) { T.pinned = pin; T.tab = 'claude'; }
   T.open = true; document.body.classList.add('cl-open'); $('#cl').hidden = false; draw();
   if (window.matchMedia('(min-width: 900px)').matches) setTimeout(() => $('#cl textarea')?.focus(), 30);
 }
@@ -120,7 +130,8 @@ export function initClaude() {
   const el = $('#cl');
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.matches('[data-close]')) return close();
+    if (b.matches('[data-close]')) { close(); try { localStorage.setItem('kc_dock', 'false'); } catch {} document.querySelector('[data-tbpanel]')?.classList.remove('on'); return; }
+    if (b.matches('[data-tab]')) { T.tab = b.dataset.tab; return draw(); }
     if (b.matches('[data-new]')) { T.msgs = []; T.pinned = null; return draw(); }
     if (b.matches('[data-unpin]')) { T.pinned = null; return draw(); }
     if (b.matches('[data-sug]')) { const s = el._sug[+b.dataset.sug]; return ask(s[1], s[0]); }

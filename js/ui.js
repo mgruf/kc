@@ -2,7 +2,7 @@
 import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
-  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
+  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { icon } from './icons.js';
@@ -70,6 +70,7 @@ const DIALOGS = `
       <div class="prop"><span class="pk">Lista</span><div class="pval"><select id="tList" aria-label="Lista"></select></div></div>
       <div class="prop"><span class="pk">Kontakt</span><div class="pval"><input id="tContact" placeholder="Tom – skriv ett namn" list="contactList" autocomplete="off"><datalist id="contactList"></datalist></div></div>
       <div class="prop"><span class="pk">Projekt</span><div class="pval"><div class="tagpick" id="tTags"></div></div></div>
+      <div class="prop"><span class="pk" title="Var eller med vad – skriv :telefon i titeln eller välj här">Kontext</span><div class="pval"><div class="tagpick" id="tCtx"></div></div></div>
     </div>
     <textarea id="tNotes" rows="5" placeholder="Anteckning, steg eller länkar …"></textarea>
     <details id="tBlock"><summary>Boka tid i kalendern</summary>
@@ -155,8 +156,9 @@ export function openTask(id, preset = {}) {
   $('#tContact').value = c ? (c.name !== c.email ? `${c.name} <${c.email}>` : c.email) : '';
   $('#contactList').innerHTML = people().filter(p => p.email).slice(0, 800).map(p => `<option value="${esc(p.name !== p.email ? `${p.name} <${p.email}>` : p.email)}">`).join('');
   $('#tDeadline').value = deadlineOf(TASK) || '';
-  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline):/i.test(l)).join('\n').replace(/^\n+/, '');
-  drawTagPick();
+  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline|Kontext):/i.test(l)).join('\n').replace(/^\n+/, '');
+  TCTX = ctxOf(TASK); if (preset.ctx && !TCTX.includes(preset.ctx)) TCTX.push(preset.ctx);
+  drawTagPick(); drawCtxPick();
   $('#tbCal').innerHTML = calOptions();
   const pref = (S.data?.writableCalendars || []).find(x => x.mode === TASK.mode); if (pref) $('#tbCal').value = pref.id;
   $('#tbDate').value = TASK.due && TASK.due >= todayStr() ? TASK.due : todayStr();
@@ -174,6 +176,11 @@ export function openTask(id, preset = {}) {
   $('#taskDlg').showModal(); $$('#taskDlg textarea.grow').forEach(growTitle); if (t) calmFocus($('#taskDlg'));
   if (!t) setTimeout(() => $('#tTitle').focus(), 30);
 }
+let TCTX = [];
+function drawCtxPick() {
+  const all = [...new Set([...allContexts(), ...TCTX])];
+  $('#tCtx').innerHTML = all.map(c => `<button type="button" class="chip cxp ${TCTX.includes(c) ? 'on' : ''}" data-tctx="${esc(c)}" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</button>`).join('') + `<button type="button" class="chip ghost" data-tctxnew>+ Ny</button>`;
+}
 function drawTagPick() {
   const all = [...new Set([...knownTags(), ...TTAGS])];
   $('#tTags').innerHTML = all.map(g => `<button type="button" class="chip ${TTAGS.includes(g) ? 'on' : ''}" data-ttag="${esc(g)}">${esc(g.slice(1))}</button>`).join('');
@@ -182,6 +189,11 @@ function bindTask() {
   $('#tTags').addEventListener('click', e => {
     const b = e.target.closest('[data-ttag]'); if (!b) return;
     const g = b.dataset.ttag; TTAGS = TTAGS.includes(g) ? TTAGS.filter(x => x !== g) : [...TTAGS, g]; drawTagPick();
+  });
+  $('#tCtx').addEventListener('click', e => {
+    if (e.target.closest('[data-tctxnew]')) { const n = prompt('Ny kontext:'); if (n?.trim()) { const x = n.trim().replace(/^:/, ''); TCTX.push(x[0].toUpperCase() + x.slice(1)); drawCtxPick(); } return; }
+    const b = e.target.closest('[data-tctx]'); if (!b) return;
+    const c = b.dataset.tctx; TCTX = TCTX.includes(c) ? TCTX.filter(x => x !== c) : [...TCTX, c]; drawCtxPick();
   });
   $('#tQuick').addEventListener('click', e => {
     const b = e.target.closest('[data-due]'); if (!b) return;
@@ -197,7 +209,7 @@ function bindTask() {
     const t = TASK;
     const dateTags = (String(t.title).match(TAG_RE) || []).filter(isDateTag);
     const title = [$('#tTitle').value.trim() || cleanTitle(t.title), ...TTAGS, ...dateTags].join(' ');
-    let notes = setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value);
+    let notes = setCtxLine(setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value), TCTX);
     const c = personIn($('#tContact').value);
     if (c) notes = contactLine(c) + (notes ? '\n' + notes : '');
     const due = $('#tDue').value || '', listId = $('#tList').value;

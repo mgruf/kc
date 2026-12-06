@@ -218,6 +218,19 @@ export const notes = () => (S.data?.notes || []).filter(visible);
 /** Startdag och deadline (som TaskPocket): Google Tasks-datumet är startdagen – när du tänkt göra det.
     Raden "Deadline: ÅÅÅÅ-MM-DD" i anteckningen är när det måste vara klart. Brinner gör det först vid deadline.
     Uppgifter utan deadline vars startdag passerat räknas som försenade (isLate), inte som bränder. */
+// ---------- kontexter: raden "Kontext: Telefon, Dator" i uppgiftens anteckning ----------
+export const ctxOf = t => { const m = /^\s*Kontext:\s*(.+)$/mi.exec(t?.notes || ''); return m ? m[1].split(',').map(x => x.trim()).filter(Boolean) : []; };
+export const setCtxLine = (notes, arr) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Kontext:/i.test(l)).join('\n').trim(); return arr.length ? (rest ? rest + '\n' : '') + 'Kontext: ' + arr.join(', ') : rest; };
+export const ctxCfg = () => ((S.data?.layouts || {})._CTX || { list: [] }).list || [];
+export function allContexts() {
+  const own = ctxCfg(), seen = new Set(own.map(x => x.toLowerCase()));
+  const used = []; (S.data?.tasks || []).forEach(t => ctxOf(t).forEach(c => { if (!seen.has(c.toLowerCase())) { seen.add(c.toLowerCase()); used.push(c); } }));
+  return [...own, ...used.sort((a, b) => a.localeCompare(b, 'sv'))];
+}
+export async function saveCtxCfg(list) {
+  (S.data.layouts ||= {})._CTX = { list }; emit('render');
+  try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
+}
 export const deadlineOf = t => { const m = /^\s*Deadline:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
 export const setDeadlineLine = (notes, d) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Deadline:/i.test(l)).join('\n').trim(); return d ? `Deadline: ${d}` + (rest ? '\n' + rest : '') : rest; };
 export const isFire = t => { if (S.done[t.id]) return false; const d = deadlineOf(t); return d ? d <= todayStr() : false; };

@@ -1,6 +1,6 @@
 /* KC – smartare fångst. Plockar ut "@person" och "senast fre"/"deadline 12/12" ur en rad innan datum och
    taggar tolkas, och ger tillbaka anteckningsrader (Kontakt, Deadline) som följer med uppgiften. */
-import { people, ymd } from './core.js';
+import { people, ymd, allContexts } from './core.js';
 import { parseQuick } from './quickparse.js';
 
 const WORD = '[A-Za-zÅÄÖåäöÉéÜü][\\wÅÄÖåäöÉéÜü.-]*';
@@ -23,10 +23,14 @@ export function preCapture(raw) {
     const inTitle = new RegExp('\\b' + pm[1].split(' ')[0] + '\\b', 'i').test(text.replace(pm[0], ' '));
     text = text.replace(pm[0], inTitle ? ' ' : ' ' + (hit ? String(hit.name).split(' ')[0] : pm[1]));
   }
+  // :kontext – "Ring Folke :telefon". Kräver mellanslag före och bokstav efter, så 12:30 påverkas inte.
+  const contexts = [];
+  text = text.replace(new RegExp('\\s:(' + WORD + ')', 'g'), (m, c) => { const n = c.replace(/[.-]+$/, ''); const known = allContexts().find(x => x.toLowerCase() === n.toLowerCase()); contexts.push(known || n[0].toUpperCase() + n.slice(1)); return ' '; });
   text = text.replace(/\s{2,}/g, ' ').trim();
   const lines = [];
+  if (contexts.length) lines.push(`Kontext: ${[...new Set(contexts)].join(', ')}`);
   if (person) lines.push(`Kontakt: ${person.name} <${person.email}>`);
   if (deadline) lines.push(`Deadline: ${deadline}`);
-  return { text, deadline, person, personText, notes: lines.join('\n') };
+  return { text, deadline, person, personText, contexts: [...new Set(contexts)], notes: lines.join('\n') };
 }
 export const joinNotes = (...xs) => xs.filter(Boolean).join('\n');

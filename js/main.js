@@ -19,10 +19,12 @@ import * as mall from './views/mall.js';
 import * as plan from './views/plan.js';
 import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
-import { mailFireItems, loadWaiting } from './mejl.js';
+import { mailFireItems, loadWaiting, waitingThreads } from './mejl.js';
+import * as C from './core.js';
+import { taskRow } from './ui.js';
 import './kopplat.js';
 import { icon } from './icons.js';
-import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude } from './claude.js';
+import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude, isOpen as isClaudeOpen, setDockProvider } from './claude.js';
 import { initInline } from './inline.js';
 import { addArea, handleShareRoute } from './ritual.js';
 import { FIRE_EXTRA } from './core.js';
@@ -41,33 +43,46 @@ const VIEWS = {
 function navHtml() {
   const r = S.route, v = r.view;
   const n = S.data ? fireCount() : 0;
-  const link = (href, label, ic, on, extra = '') => `<a href="#/${href}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span>${esc(label)}${extra}</a>`;
+  const link = (href, label, ic, on, extra = '', col = '', cls = '') => `<a href="#/${href}" class="${on ? 'on' : ''} ${cls}" data-tip="${esc(label)}" aria-label="${esc(label)}"${col ? ` style="--ic:${col}"` : ''}><span class="ic">${ic}</span><span class="lb">${esc(label)}</span>${extra}</a>`;
   const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
-    link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span>` : ''),
-    link('kalender', 'Kalender', icon('calendar'), v === 'kalender'),
-    link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : ''),
-    link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning'),
-    link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person'),
-    link('horisont', 'Horisont', icon('horizon'), v === 'horisont'),
-    link('plan', 'Produktionsplan', icon('plan'), v === 'plan'),
-    link('vecka', 'Veckan', icon('week'), v === 'vecka'),
-    link('mall', 'Mallar', icon('template'), v === 'mall'),
+    link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span><span class="rbadge">${n}</span>` : '', '#E8833A'),
+    link('kalender', 'Kalender', icon('calendar'), v === 'kalender', '', '#E5484D'),
+    link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : '', '#3A78D6'),
+    link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning', '', '#D9A21B'),
+    link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person', '', '#8E5CD9'),
+    link('horisont', 'Horisont', icon('horizon'), v === 'horisont', '', '#12A594'),
+    link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
+    link('vecka', 'Veckan', icon('week'), v === 'vecka', '', '#5B5BD6'),
+    link('mall', 'Mallar', icon('template'), v === 'mall', '', '#8A8A90'),
     ...(() => {
-      const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}"></i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
+      const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}">${icon('tag', 18)}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
       const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
       const gA = `<div class="grp"><span>Livsområden</span><button data-newarea title="Nytt livsområde">+</button></div>`, gP = `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`;
       const A = (S.mode === 'privat' || areas.length) ? [gA, ...areas.map(pl)] : [], P = [gP, ...work.map(pl)];
       return S.mode === 'privat' ? [...A, ...P] : [...P, ...A];
     })(),
-    link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0]),
-    `<div class="grp"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
-    ...colls.map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`)),
-    link('samling/Projekt', 'Projektregister', icon('table'), v === 'samling' && r.args[0] === 'Projekt'),
+    link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0], '', '#A0703C'),
+    `<div class="grp coll"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
+    ...colls.map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`, '', 'coll')),
+    link('samling/Projekt', 'Projektregister', icon('table'), v === 'samling' && r.args[0] === 'Projekt', '', '', 'coll'),
   ].join('');
 }
 
+const TB_LABEL = { idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
+function drawTopbar() {
+  const tb = $('#topbar'); if (!tb) return;
+  const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
+  const where = p ? `<i class="sw" style="color:${tagColor(p.tag)}">${icon('tag', 14)}</i>${esc(p.name)}` : esc(TB_LABEL[r.view] || 'KC');
+  const sync = $('#sync')?.textContent || '';
+  const open = isClaudeOpen();
+  tb.innerHTML = `<span class="tb-where">${where}</span><span class="sp"></span>
+    <div class="mode" role="group" aria-label="Läge"><button data-mode="jobb" class="${S.mode === 'jobb' ? 'on' : ''}">Jobb</button><button data-mode="privat" class="${S.mode === 'privat' ? 'on' : ''}">Privat</button></div>
+    <button class="tb-search" data-tbsearch>${icon('search', 14)}<span>Sök i KC, Drive och mejl</span><kbd>⌘K</kbd></button>
+    <button class="qb" data-tbnew title="Ny (N)">${icon('plus', 15)}Ny<kbd>N</kbd></button>
+    <button class="qb icon ${open ? 'on' : ''}" data-tbpanel title="Panelen: Claude, dagen, väntar (C)">${icon('panel', 17)}</button>`;
+}
 let lastView = null;
 function render() {
   setTimeout(() => postBadge(), 0);
@@ -76,6 +91,7 @@ function render() {
   $('#otherToggle').textContent = S.other === 'dolj' ? 'Dolt' : 'Tonat';
   $('#otherToggle').title = `${S.mode === 'jobb' ? 'Privat' : 'Jobb'} visas ${S.other === 'dolj' ? 'inte alls' : 'nedtonat'} (D)`;
   $('#nav').innerHTML = navHtml();
+  drawTopbar();
   const mobileMap = { anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
@@ -107,7 +123,10 @@ document.addEventListener('click', async ev => {
   if (b.matches('.mode button')) { S.mode = b.dataset.mode; store.set('mode', S.mode); return render(); }
   if (b.id === 'otherToggle') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
-  if (b.id === 'searchBtn') return openPalette();
+  if (b.id === 'searchBtn' || b.matches('[data-tbsearch]')) return openPalette();
+  if (b.matches('[data-tbnew]')) return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
+  if (b.matches('[data-tbpanel]')) { toggleClaude(); store.set('dock', isClaudeOpen()); return drawTopbar(); }
+  if (b.matches('[data-railmore]')) return openMore();
   if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
   if (b.id === 'moreBtn') return openMore();
   if (b.matches('[data-newproject]')) return mall.openNewProject();
@@ -168,8 +187,32 @@ setContextProvider(() => {
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
 });
 initDialogs(); initClaude(); initInline();
+// Panelen till höger: Dagen och Väntar (Claude ritar sin egen flik)
+setDockProvider(tab => {
+  if (!S.data) return '<p class="dk-empty">Ingen data än.</p>';
+  const now = new Date();
+  if (tab === 'dag') {
+    const day = (d, label) => {
+      const s = C.ymd(d);
+      const evs = C.events().filter(e => C.evOnDay(e, s) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
+      return `<div class="dk-h">${label}</div>` + (evs.map(e => { const past = !e.allDay && new Date(e.end) < now, cur = !e.allDay && new Date(e.start) <= now && new Date(e.end) > now;
+        return `<a class="dk-ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}" style="--tc:${C.tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}"><time>${e.allDay ? 'heldag' : C.hhmm(e.start)}</time><span><b>${esc(C.cleanTitle(e.title))}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></a>`; }).join('') || '<p class="dk-empty">Inget i kalendern.</p>');
+    };
+    const t = C.todayStr(), ts = C.tasks().filter(x => x.due && x.due <= t && !S.done[x.id]).slice(0, 12);
+    return day(now, 'Idag') + `<div class="dk-h">Att göra idag</div>` + (ts.map(x => taskRow(x)).join('') || '<p class="dk-empty">Inget att göra idag.</p>') + day(C.addDays(now, 1), 'Imorgon');
+  }
+  if (tab === 'vantar') {
+    const ws = C.tasks().filter(x => x.waiting && !S.done[x.id]).sort((a, b) => C.waitedDays(b) - C.waitedDays(a));
+    const ms = waitingThreads();
+    return `<div class="dk-h">Uppgifter du väntar på</div>` + (ws.map(x => taskRow(x)).join('') || '<p class="dk-empty">Inga.</p>') +
+      `<div class="dk-h">Mejl utan svar</div>` + (ms.slice(0, 20).map(m => `<a class="dk-ev" href="${esc(m.url || m.web)}" style="--tc:var(--ink-3)"><time>${m.days} d</time><span><b>${esc(m.subject)}</b><small>${esc(m.to || m.toEmail || '')}</small></span></a>`).join('') || '<p class="dk-empty">Inga.</p>');
+  }
+  return '';
+});
 document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
+document.getElementById('railFoot').innerHTML = `<button data-railmore data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button>`;
+if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
 // ---------- appen (Mac/iPhone): menykommandon in, märke ut ----------
