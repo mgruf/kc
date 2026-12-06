@@ -58,6 +58,12 @@ function overview(el, all, folders) {
   el.querySelector('[data-newnote]').onclick = () => import('../ui.js').then(m => m.openAdd('note'));
 }
 
+const DISTILL = `Destillera den här anteckningen enligt Tiago Fortes progressiva sammanfattning. Skriv på svenska:
+1. **Kärnan** – en mening om vad det här egentligen handlar om.
+2. **Det viktigaste** – 3–6 punkter med det som är värt att minnas (citera ordagrant där det är viktigt).
+3. **Att göra** – konkreta nästa steg, om det finns några (som kc-uppgifter).
+4. **Kopplingar** – vilka projekt, personer eller andra anteckningar det hör ihop med.
+Ändra inget i originalet.`;
 function page(el, id) {
   const n = (S.data?.notes || []).find(x => x.id === id);
   if (!n) { el.innerHTML = head('Anteckningen finns inte') + empty('Den kan ha tagits bort eller flyttats till en 🔒-mapp.'); return; }
@@ -74,7 +80,7 @@ function page(el, id) {
   const firstTag = (n.tags || []).find(t => !isDateTag(t));
   el.innerHTML = `<div class="crumb"><a href="#/anteckningar">Anteckningar</a> / ${esc(cleanName(n.folder))}</div>` +
     head(esc(n.title), `${n.modified ? 'Ändrad ' + esc(relTime(n.modified)) : ''}<span class="tags">${tagHtml(n.tags)}</span>`,
-      `<a class="btn solid" href="${esc(notesUrl(n))}">Öppna i Notes</a><button class="btn" data-ntask>+ Uppgift</button><a class="btn" href="${claudeUrl('Anteckning "' + n.title + '" (' + n.folder + '):\n' + (text || n.excerpt || '').slice(0, 3000))}" target="_blank" rel="noopener">Fråga Claude</a>`) +
+      `<a class="btn solid" href="${esc(notesUrl(n))}">Öppna i Notes</a><button class="btn" data-ntask>+ Uppgift</button><a class="btn" href="${claudeUrl('Anteckning "' + n.title + '" (' + n.folder + '):\n' + (text || n.excerpt || '').slice(0, 3000))}" target="_blank" rel="noopener">Fråga Claude</a><button class="btn" data-distill title="Claude tar fram det viktigaste i lager – anteckningen ändras inte">Destillera</button>`) +
     `<div class="npage"><article>${body}</article>
       <aside class="nside">
         ${graph(n, out, back)}
@@ -84,6 +90,7 @@ function page(el, id) {
         ${sameTag.length ? section('ntag', 'Samma projekt', sameTag.length, sameTag.map(noteRow).join('')) : ''}
         ${relatedHtml('note', n.id, n.title)}
       </aside></div>`;
+  el.querySelector('[data-distill]')?.addEventListener('click', () => import('../claude.js').then(c => { c.open({ label: n.title, text: `Anteckning "${n.title}" (${n.folder}):\n` + String(S.noteText[n.id] || n.excerpt || '').slice(0, 12000) }); c.ask(DISTILL, 'Destillera anteckningen'); }));
   el.querySelector('[data-ntask]').onclick = () => openTask(null, { title: '', tag: firstTag });
 }
 

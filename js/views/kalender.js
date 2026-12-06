@@ -2,7 +2,7 @@
    snabbinmatning på svenska; snabbblock; dra-för-att-skapa; hitta tid; dölj helger; detaljpanel med karta och Anslut.
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
-  S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
+  hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
   events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml,
 } from '../core.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -48,12 +48,12 @@ const calKey = e => e.calId || e.cal || '?';
 /** Alla kalendrar KC känner till: från backend, annars ur händelserna. */
 function calendars() {
   const m = new Map();
-  (S.data?.calendars || []).forEach(c => m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: !!c.writable, _src: c._src }));
+  (S.data?.calendars || []).forEach(c => m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: !!c.writable, _src: c._src, color: c.color, extra: c.extra, own: c.own }));
   (S.data?.writableCalendars || []).forEach(c => { const x = m.get(c.id); if (x) x.writable = true; else m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: true, _src: c._src }); });
   [...(S.data?.events || []), ...S.extraEvents].forEach(e => { const k = calKey(e); if (!m.has(k)) m.set(k, { id: k, name: e.cal || k, mode: e.mode, writable: !!e.writable, _src: e._src }); });
   return [...m.values()].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === 'jobb' ? -1 : 1) || String(a.name).localeCompare(String(b.name), 'sv'));
 }
-const calColor = c => tagColor('kal:' + (c?.name || c));
+const calColor = c => (typeof c === 'object' && c?.color) || (S.data?.calendars || []).find(x => x.id === c || x.name === c)?.color || tagColor('kal:' + (c?.name || c));
 function builtinSets() {
   const cs = calendars();
   return [
@@ -69,7 +69,7 @@ const activeSet = () => allSets().find(s => s.id === pref('k_set', 'alla')) || b
 function shownCals() {
   const s = activeSet();
   if (s.cals) return new Set(s.cals);
-  const hidden = new Set(pref('k_hidden', []));
+  const hidden = hiddenCals();
   return new Set(calendars().map(c => c.id).filter(id => !hidden.has(id)));
 }
 let SHOWN = null;
@@ -474,7 +474,7 @@ function setSet(id) {
 function toggleCal(id, on) {
   const set = activeSet();
   if (set.builtin && set.id === 'alla') {
-    const h = new Set(pref('k_hidden', [])); on ? h.delete(id) : h.add(id); setPref('k_hidden', [...h]);
+    const h = hiddenCals(); on ? h.delete(id) : h.add(id); setPref('k_hidden', [...h]);
   } else if (set.builtin) {
     // Ändring i Jobb/Privat → börja om från "Alla" med det urvalet
     const cur = shownCals(); on ? cur.add(id) : cur.delete(id);

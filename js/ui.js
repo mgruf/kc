@@ -2,7 +2,7 @@
 import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
-  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources,
+  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { icon } from './icons.js';
@@ -119,6 +119,9 @@ const DIALOGS = `
     <label class="lbl">Privat (eget Google-konto)</label>
     <input id="setupUrl2" placeholder="https://script.google.com/macros/s/…/exec">
     <input id="setupKey2" placeholder="Nyckel">
+    <div id="setupApple" hidden><label class="lbl">Apple på den här enheten</label>
+      <label class="inline"><input type="checkbox" id="setupAppleOn"> Visa Apple Kalender, Påminnelser och Kontakter (privat)</label>
+      <p class="hint" id="setupAppleHint"></p></div>
     <label class="lbl">Claude i KC (valfritt)</label>
     <input id="setupClaude" type="password" autocomplete="off" placeholder="API-nyckel från console.anthropic.com (sk-ant-…)">
     <p class="hint" id="setupClaudeHint">Nyckeln sparas i ditt Apps Script, inte i webbläsaren. Lämna tomt för att behålla den som finns.</p>
@@ -491,7 +494,12 @@ export function openSetup() {
   const d = $('#setupDlg'); if (d.open) return;
   const s = sources();
   $('#setupUrl').value = s[0]?.url || ''; $('#setupKey').value = s[0]?.key || '';
-  $('#setupUrl2').value = s[1]?.url || ''; $('#setupKey2').value = s[1]?.key || '';
+  const pv = s.find(x => x.id === 'privat'); $('#setupUrl2').value = pv?.url || ''; $('#setupKey2').value = pv?.key || '';
+  $('#setupApple').hidden = !hasApple();
+  if (hasApple()) {
+    $('#setupAppleOn').checked = store.get('apple', true) !== false;
+    native('status').then(r => { $('#setupAppleHint').textContent = `Kalender: ${r.calendar} · Påminnelser: ${r.reminders} · Kontakter: ${r.contacts}. Bara iCloud-kalendrar och -kontakter visas här; Bigster kommer från Google. Påminnelselistor som speglar en Google Tasks-lista visas en gång.`; }).catch(() => {});
+  }
   closeAll(); d.showModal();
 }
 function bindSetup() {
@@ -504,9 +512,10 @@ function bindSetup() {
     const list = [{ id: 'jobb', label: 'Jobb', url: $('#setupUrl').value.trim(), key: $('#setupKey').value.trim() }];
     if ($('#setupUrl2').value.trim() && $('#setupKey2').value.trim()) list.push({ id: 'privat', label: 'Privat', url: $('#setupUrl2').value.trim(), key: $('#setupKey2').value.trim() });
     setSources(list);
+    if (hasApple()) { const on = $('#setupAppleOn').checked; store.set('apple', on); if (on) native('access').catch(() => {}); else delete S.raw.apple; }
     const ck = $('#setupClaude').value.trim(); $('#setupClaude').value = '';
     if (ck) api('claudeKey', { claudeKey: ck }, true).then(() => { toast('Claude är kopplad'); refresh(); }).catch(e => toast('Claude-nyckeln sparades inte – ' + e.message));
-    Object.keys(S.raw).forEach(k => { if (!list.some(s => s.id === k)) delete S.raw[k]; });
+    Object.keys(S.raw).forEach(k => { if (k !== 'apple' && !list.some(s => s.id === k)) delete S.raw[k]; });
     $('#setupDlg').close(); refresh();
   });
 }

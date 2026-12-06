@@ -2,13 +2,14 @@
    Söndag/måndag = Veckostart, torsdag/fredag = Veckoavslut, övriga dagar väljer man själv. */
 import {
   S, api, emit, refresh, ensureRange, $, esc, toast, ymd, parseYmd, addDays, todayStr, monday, week, hhmm, DAYS, MONTHS, shortDate, dayLabel,
-  tasks, events, cfgProjects, visible, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay,
+  tasks, events, cfgProjects, visible, activeProjects, setArchived, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay,
 } from '../core.js';
 import { taskRow, eventRow, empty, pref, setPref, timeBlock } from '../ui.js';
+import { inboxTasks, inboxNotes } from './inkorg.js';
 import { delegationsHtml, delegationFire, delegated, delegationOf, capacityWeekHtml, capacity } from '../plan.js';
 
 const STEPS = [
-  ['tillbaka', 'Förra veckan'], ['brinner', 'Det som brinner'], ['vantar', 'Väntar på och delegerat'], ['kommande', 'Kommande vecka'],
+  ['tillbaka', 'Förra veckan'], ['inkorg', 'Töm inkorgarna'], ['projekt', 'Projekt och områden'], ['brinner', 'Det som brinner'], ['vantar', 'Väntar på och delegerat'], ['kommande', 'Kommande vecka'],
   ['fokus', 'Tre fokus'], ['block', 'Tidsblock'], ['reflektion', 'Reflektion'],
 ];
 const QUESTIONS = ['Vad gick annorlunda än planerat?', 'Vad lärde du dig?', 'Vad släpper du?'];
@@ -81,6 +82,20 @@ function stepHtml(k, f, s) {
         <div class="vk-stats"><div><b class="num">${w.done.length}</b><span>klara</span></div><div><b class="num ${w.missed.length ? 'firetext' : ''}">${w.missed.length}</b><span>missade</span></div><div><b class="num">${w.meets.length}</b><span>möten</span></div><div><b class="num">${Math.round(w.hours)}</b><span>timmar i möten</span></div></div>
         ${w.done.length ? `<h3>Klart</h3><ul class="vk-done">${w.done.slice(0, 14).map(x => `<li>${esc(cleanTitle(x.title))}<span class="tags">${tagHtml(x.tags)}</span></li>`).join('')}${w.done.length > 14 ? `<li class="more">+ ${w.done.length - 14} till</li>` : ''}</ul>` : '<p class="empty">Inget avbockat i KC eller Google Tasks den här veckan.</p>'}
         ${w.missed.length ? `<h3>Missat – flytta, delegera eller släpp</h3>${w.missed.map(x => taskRow(x)).join('')}` : ''}`;
+    }
+    case 'inkorg': {
+      const it = inboxTasks(), inn = inboxNotes();
+      const total = it.length + inn.length;
+      return `<h2>Töm inkorgarna</h2><p class="hint">Fånga är gjort – nu får varje sak en plats: ett datum, en lista, ett projekt, eller släpp den. (Forte: Capture → Organize.)</p>
+        <div class="vk-stats"><div><b class="num ${it.length ? 'firetext' : ''}">${it.length}</b><span>osorterade uppgifter</span></div><div><b class="num">${inn.length}</b><span>anteckningar i Notes-inkorgen</span></div></div>
+        ${total ? `<a class="btn solid" href="#/inkorg">Öppna Inkorgen och sortera</a>` : '<p class="calm">Inkorg noll. Snyggt.</p>'}
+        ${it.slice(0, 8).map(x => taskRow(x)).join('')}`;
+    }
+    case 'projekt': {
+      const act = activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length);
+      return `<h2>Projekt och områden</h2><p class="hint">Är varje projekt fortfarande aktivt, och har det ett nästa steg? Avslutade projekt flyttas till arkivet.</p>
+        <div class="vk-proj">${act.map(p => { const open = p.tasks.filter(t => !S.done[t.id]); const next = open.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
+          return `<div class="vk-pr" style="--tc:${tagColor(p.tag)}"><i></i><div class="main"><a href="#/projekt/${encodeURIComponent(p.tag)}"><b>${esc(p.name)}</b></a><small>${esc(p.cfg?.phase || (p.mode === 'privat' ? 'Område' : ''))} · ${open.length} öppna${next ? ' · nästa: ' + esc(cleanTitle(next.title)) : open.length ? '' : ' · <span class="firetext">inget nästa steg</span>'}</small></div><button class="btn" data-varch="${esc(p.tag)}">Arkivera</button></div>`; }).join('') || '<p class="empty">Inga aktiva projekt.</p>'}</div>`;
     }
     case 'brinner': {
       const fire = fireList(), dl = delegationFire().filter(x => !fire.some(y => y.t?.id === x.id));
@@ -167,6 +182,7 @@ function finished(f, s) {
 
 // ---------- interaktion ----------
 function bind(el, f) {
+  el.querySelectorAll('[data-varch]').forEach(b => b.onclick = async () => { if (confirm('Arkivera projektet? Det finns kvar under Projekt → Arkiv.')) await setArchived(b.dataset.varch, true); });
   const s = () => st(f);
   const go = n => { const x = s(); x.step = n; setSt(f, x); emit('render'); window.scrollTo(0, 0); };
   el.querySelectorAll('[data-vmode]').forEach(b => b.onclick = () => { setPref('v_mode_override', b.dataset.vmode === (frame().auto || '') ? null : b.dataset.vmode); setPref('v_mode', b.dataset.vmode); emit('render'); });

@@ -1,6 +1,6 @@
 /* KC – skal: navigering, rendering, globala klick, kortkommandon, drag. */
 import {
-  S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge,
+  S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge, api,
   fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
@@ -29,6 +29,8 @@ import { icon } from './icons.js';
 import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude, isOpen as isClaudeOpen, setDockProvider } from './claude.js';
 import { initInline } from './inline.js';
 import { addArea, handleShareRoute } from './ritual.js';
+import { preCapture } from './capture.js';
+import { parseQuick } from './quickparse.js';
 import { FIRE_EXTRA } from './core.js';
 // Obesvarade mejl är numera uppgifter i Väntar (syncWaitingTasks) – ingen egen brand längre.
 FIRE_EXTRA.push(() => contractFire().map(x => ({ kind: 'warn', w: { name: x.text || x.name || 'Avtal saknas', text: 'Avtal', url: x.url || ('#/projekt/' + encodeURIComponent(x.tag || '') + '/team') }, p: { name: x.projectName || x.tag || '', tag: x.tag || '', mode: 'jobb' }, ctx: x.text || '' })));
@@ -222,7 +224,10 @@ document.getElementById('addBtn').innerHTML = icon('plus', 22);
 const NATIVE = /KCApp\/[\d.]+ \((mac|ios)\)/.exec(navigator.userAgent);
 if (NATIVE) document.documentElement.classList.add('native', 'native-' + NATIVE[1]);
 window.kcCommand = name => {
-  const [c, arg] = String(name).split(':');
+  const i = String(name).indexOf(':'), c = i < 0 ? String(name) : String(name).slice(0, i), arg = i < 0 ? '' : String(name).slice(i + 1);
+  if (c === 'done') return toggleDone(arg);
+  if (c === 'quick') return quickCapture(arg);
+  if (c === 'planday') { go('idag'); return setTimeout(() => document.querySelector('[data-planday]')?.click(), 300); }
   if (c === 'go') return go(arg);
   if (c === 'new') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
   if (c === 'capture') { if (S.route.view !== 'idag') go('idag'); return setTimeout(() => document.querySelector('[data-capture] input')?.focus(), 120); }
@@ -231,6 +236,26 @@ window.kcCommand = name => {
   if (c === 'setup') return openSetup();
   if (c === 'claude') return toggleClaude();
   if (c === 'mode') { S.mode = arg; store.set('mode', S.mode); return render(); }
+};
+// Snabbfångst från menyradsikonen: samma tolkning som Idag (datum, #tagg, @person, :kontext, senast fre).
+async function quickCapture(text) {
+  const raw = String(text || '').trim(); if (!raw || !S.data) return;
+  const pc = preCapture(raw);
+  let r = {}; try { r = parseQuick(pc.text, { kind: 'task', now: new Date() }) || {}; } catch {}
+  const title = [String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, ' ').replace(/\s{2,}/g, ' ').trim(), ...((pc.text.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()))].join(' ').trim();
+  const inbox = (S.data.taskLists || []).find(l => /INBOX|inkorg/i.test(l.title) && l.mode === S.mode) || (S.data.taskLists || []).find(l => /INBOX|inkorg/i.test(l.title));
+  try { await api('addTask', { title, notes: pc.notes, due: r.date || '', listId: inbox?.id || '' }, true, inbox?._src || 'jobb'); refresh(); } catch (e) { toast('Kunde inte spara – ' + e.message); }
+}
+// Sammanfattning till menyradsikonen i Mac-appen (läses med evaluateJavaScript).
+window.kcSummary = () => {
+  if (!S.data) return JSON.stringify({ ok: false });
+  const now = new Date(), t = C.todayStr();
+  const evs = C.events().filter(e => C.evOnDay(e, t) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
+  const left = evs.filter(e => e.allDay || new Date(e.end) > now);
+  const ts = C.tasks().filter(x => x.due && x.due <= t && !S.done[x.id]).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12);
+  return JSON.stringify({ ok: true, fire: fireCount(), inbox: inkorg.inboxCount(),
+    events: left.slice(0, 8).map(e => ({ title: C.cleanTitle(e.title), time: e.allDay ? 'Heldag' : C.hhmm(e.start) + '–' + C.hhmm(e.end), now: !e.allDay && new Date(e.start) <= now, color: e.color || (S.data.calendars || []).find(c => c.id === e.calId)?.color || '' })),
+    tasks: ts.map(x => ({ id: x.id, title: C.cleanTitle(x.title), late: x.due < t, list: C.cleanName(x.list || '') })) });
 };
 let lastBadge = -1;
 const postBadge = () => { if (!NATIVE || !S.data) return; const n = fireCount(); if (n !== lastBadge) { lastBadge = n; try { window.webkit.messageHandlers.kc.postMessage({ badge: n }); } catch {} } };

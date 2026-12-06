@@ -11,7 +11,7 @@ import { renderTeam, teamFor, openTeamAdd } from './team.js';
 import { planTimelineHtml, embedPlan } from './plan.js';
 
 import { browse, prefixOf } from '../drive.js';
-const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['samlingar', 'Samlingar']];
+const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
 let editing = false;
 
 export function render(el, args) {
@@ -113,6 +113,7 @@ function page(el, p, tab, rest) {
     case 'personer': return personsTab(box, p);
     case 'mejl': box.innerHTML = `<div style="padding-top:12px" data-mailbox='${esc(JSON.stringify({ tag: p.tag }))}'><p class="empty">Hämtar mejl…</p></div>`; return;
     case 'filer': return filesTab(box, p);
+    case 'material': return materialTab(box, p);
     case 'samlingar': {
       const colls = (S.data?.collections || []).filter(cl => cl.name !== 'Projekt' && cl.fields.some(f => f.type === 'projekt'));
       box.innerHTML = colls.map((cl, i) => `<section class="sec"><h2><span class="h">${esc(cl.name)}</span><a class="act btn" href="#/samling/${encodeURIComponent(cl.name)}">Öppna</a></h2><div class="body" id="pc_${i}"></div></section>`).join('') || empty('Inga samlingar med projektfält.');
@@ -151,6 +152,22 @@ async function filesTab(box, p) {
   box.querySelector('[data-addlink]').onclick = () => addLink(p.tag);
   if (!c.driveUrl) { $('#pfb', box).innerHTML = empty('Ingen projektmapp kopplad. Lägg till den i projektets inställningar.'); return; }
   browse($('#pfb', box), c.driveUrl, { src: c._src || 'jobb', prefix: prefixOf(p.tag), rootName: 'Projektmappen' });
+}
+
+// ---------- Material: det som redan finns och kan återanvändas (Forte: Express, "mellanprodukter") ----------
+function materialTab(box, p) {
+  const dec = ((S.data?.collections || []).find(c => c.name === 'Beslut')?.rows || []).filter(r => String(r['Projekt'] || '').toUpperCase().includes(p.tag.slice(1)));
+  const ns = p.notes.slice().sort((a, b) => String(b.modified).localeCompare(String(a.modified)));
+  const kinds = [['Notes och feedback', n => /notes|feedback|kommentar/i.test(n.title)], ['Möten', n => /möte|avstämning|genomgång|meeting/i.test(n.title)], ['Underlag och utkast', () => true]];
+  const used = new Set();
+  const groups = kinds.map(([l, f]) => [l, ns.filter(n => !used.has(n.id) && f(n)).map(n => (used.add(n.id), n))]).filter(([, xs]) => xs.length);
+  const card = n => `<a class="mt-it" href="#/anteckning/${encodeURIComponent(n.id)}"><b>${esc(n.title)}</b><small>${esc(String(n.excerpt || '').replace(/^.*\n/, '').slice(0, 110))}</small></a>`;
+  const ctxText = `Projekt ${p.name}. Beslut: ${dec.map(r => r['Beslut']).join('; ')}. Anteckningar: ${ns.slice(0, 40).map(n => n.title).join('; ')}.`;
+  box.innerHTML = `<p class="hint" style="margin:4px 0 16px">Allt du redan har skapat i projektet och kan bygga vidare på – beslut, notes, mötesanteckningar, underlag. Börja aldrig från noll.</p>
+    <div class="mt-act"><button class="btn solid" data-mtask="Vilka av de här sakerna kan jag återanvända för att ta nästa steg i projektet? Föreslå ett första utkast av det jag borde skriva härnäst.">Vad kan jag bygga vidare på?</button><button class="btn" data-mtask="Skriv en kort lägesrapport för projektet utifrån besluten och anteckningarna.">Skriv en lägesrapport</button></div>
+    ${dec.length ? `<h3 class="mt-h">Beslut <span>${dec.length}</span></h3><div class="mt-grid">${dec.slice(0, 12).map(r => `<a class="mt-it" href="#/samling/Beslut/${encodeURIComponent(r._id)}"><b>${esc(r['Beslut'] || '')}</b><small>${esc([r['Datum'], r['Varför']].filter(Boolean).join(' · ').slice(0, 110))}</small></a>`).join('')}</div>` : ''}
+    ${groups.map(([l, xs]) => `<h3 class="mt-h">${esc(l)} <span>${xs.length}</span></h3><div class="mt-grid">${xs.slice(0, 12).map(card).join('')}</div>`).join('') || empty('Inga anteckningar med projektets tagg än.')}`;
+  box.querySelectorAll('[data-mtask]').forEach(b => b.onclick = () => import('../claude.js').then(c => { c.open({ label: p.name + ' – material', text: ctxText }); c.ask(b.dataset.mtask, b.textContent); }));
 }
 
 async function addLink(tag) {

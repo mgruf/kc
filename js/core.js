@@ -14,9 +14,17 @@ export function sources() {
     const url = store.get('url', ''), key = store.get('key', '');
     s = url ? [{ id: 'jobb', label: 'Jobb', url, key }] : [];
   }
+  // KC-appen på Mac och iPhone: Apples egna kalendrar, påminnelser och kontakter som källan "apple" (privat).
+  if (hasApple() && store.get('apple', true) !== false) s = [...s.filter(x => x.id !== 'apple'), { id: 'apple', label: 'Apple', native: true }];
   return s;
 }
-export function setSources(list) { store.set('sources', list); }
+export function setSources(list) { store.set('sources', list.filter(x => !x.native)); }
+export const hasApple = () => { try { return !!window.webkit?.messageHandlers?.kcnative; } catch { return false; } };
+export async function native(action, params = {}) {
+  const r = await window.webkit.messageHandlers.kcnative.postMessage({ action, params: JSON.parse(JSON.stringify(params)) });
+  if (!r || r.ok === false) throw new Error(r?.error || 'fel i appen');
+  return r;
+}
 
 // ---------- tillstånd ----------
 export const S = {
@@ -38,6 +46,7 @@ export const S = {
 // ---------- API ----------
 export async function api(action, params = {}, post = false, src = 'jobb') {
   const s = sources().find(x => x.id === src) || sources()[0];
+  if (s?.native) return native(action, params);
   if (!s || !s.url || !s.key) throw new Error('ej kopplad');
   let res;
   if (post) {
@@ -69,6 +78,18 @@ export function merge() {
     Object.assign(out.summaries, d.summaries || {}); Object.assign(out.layouts, d.layouts || {}); Object.assign(out.links, d.links || {});
     if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; }
   });
+  // Apple + Google samtidigt: påminnelselistor som speglar en Google Tasks-lista (samma namn) och
+  // iCloud-kalendrar som också importerats till Google visas bara en gång.
+  if (S.raw.apple) {
+    const nm = x => cleanName(String(x || '')).toLowerCase().replace(/\s*\(icloud\)\s*/g, '').trim();
+    const gl = new Set(out.taskLists.filter(l => l._src !== 'apple').map(l => nm(l.title)));
+    const dupLists = new Set(out.taskLists.filter(l => l._src === 'apple' && gl.has(nm(l.title))).map(l => l.id));
+    out.taskLists = out.taskLists.filter(l => !dupLists.has(l.id));
+    out.tasks = out.tasks.filter(t => !dupLists.has(t.listId)); out.doneTasks = out.doneTasks.filter(t => !dupLists.has(t.listId));
+    const ac = new Set(out.calendars.filter(c => c._src === 'apple').map(c => nm(c.name)));
+    const dupCals = new Set(out.calendars.filter(c => c._src !== 'apple' && /import\.calendar\.google\.com/.test(c.id) && ac.has(nm(c.name))).map(c => c.id));
+    out.calendars = out.calendars.filter(c => !dupCals.has(c.id)); out.events = out.events.filter(e => !dupCals.has(e.calId));
+  }
   out.events.sort((a, b) => String(a.start).localeCompare(String(b.start)));
   // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista.
   out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '')) t.waiting = true; });
@@ -119,8 +140,10 @@ export async function ensureRange(from, to) {
 export async function loadContacts(force) {
   if (S.contacts && !force && Date.now() - (S.contacts.t || 0) < 30 * 60e3) return S.contacts;
   try {
-    const r = await api('contacts');
-    S.contacts = { t: Date.now(), list: r.contacts, labels: r.labels };
+    const [r, a] = await Promise.all([api('contacts'), sources().some(x => x.id === 'apple') ? native('contacts').catch(() => ({ contacts: [] })) : { contacts: [] }]);
+    const seen = new Set((r.contacts || []).flatMap(c => (c.emails || [c.email]).filter(Boolean).map(e => String(e).toLowerCase())));
+    const extra = (a.contacts || []).filter(c => !(c.emails || []).some(e => seen.has(String(e).toLowerCase())));
+    S.contacts = { t: Date.now(), list: [...(r.contacts || []), ...extra], labels: r.labels };
     store.set('contacts', S.contacts);
     emit('render');
   } catch (e) { if (!S.contacts) S.contacts = { t: 0, list: [], labels: [], error: e.message }; }
@@ -215,7 +238,14 @@ export const visible = x => modeCls(x.mode) !== null;
 
 // ---------- urval ----------
 export const tasks = () => (S.data?.tasks || []).filter(visible);
-export const events = () => [...(S.data?.events || []), ...S.extraEvents].filter(visible);
+// Dolda kalendrar gäller överallt (väljs under Kalendrar i kalendervyn). Utan eget val döljs andras kalendrar
+// (kollegor, delade) som kommit med från kontot – de syns bara när Mathias slår på dem.
+export function hiddenCals() {
+  const own = store.get('pref_k_hidden', null);
+  if (Array.isArray(own)) return new Set(own);
+  return new Set((S.data?.calendars || []).filter(c => c.extra && !c.own).map(c => c.id));
+}
+export const events = () => { const h = hiddenCals(); return [...(S.data?.events || []), ...S.extraEvents].filter(visible).filter(e => !h.has(e.calId)); };
 export const notes = () => (S.data?.notes || []).filter(visible);
 /** Startdag och deadline (som TaskPocket): Google Tasks-datumet är startdagen – när du tänkt göra det.
     Raden "Deadline: ÅÅÅÅ-MM-DD" i anteckningen är när det måste vara klart. Brinner gör det först vid deadline.
