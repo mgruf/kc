@@ -1,7 +1,7 @@
 /* PROJEKT – alla projekt och projektsidan: översikt med widgets, produktion, uppgifter, anteckningar, personer, filer, samlingar. */
 import {
   S, api, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, shortDate, dayLabel, MONTHS, DAYS, relTime,
-  projects, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
+  projects, activeProjects, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent } from '../ui.js';
 import { renderProduction, productionSummary } from './produktion.js';
@@ -28,7 +28,7 @@ export function render(el, args) {
 
 // ---------- alla projekt ----------
 function overview(el) {
-  const every = projects().filter(visible), arch = every.filter(p => isArchived(p.tag)), all = every.filter(p => !isArchived(p.tag));
+  const every = projects().filter(visible), act = new Set(activeProjects().map(p => p.tag)), arch = every.filter(p => !act.has(p.tag)), all = every.filter(p => act.has(p.tag));
   const main = all.filter(p => p.cfg || p.tasks.length), rest = all.filter(p => !p.cfg && !p.tasks.length);
   const card = p => {
     const open = p.tasks.filter(x => !S.done[x.id]).length;

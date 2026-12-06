@@ -17,9 +17,11 @@ import * as mote from './views/mote.js';
 import * as vecka from './views/vecka.js';
 import * as mall from './views/mall.js';
 import * as plan from './views/plan.js';
+import * as inkorg from './views/inkorg.js';
+import * as hjarnan from './views/hjarnan.js';
 import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
-import { mailFireItems, loadWaiting, waitingThreads } from './mejl.js';
+import { mailFireItems, loadWaiting, waitingThreads, syncWaitingTasks } from './mejl.js';
 import * as C from './core.js';
 import { taskRow } from './ui.js';
 import './kopplat.js';
@@ -28,7 +30,7 @@ import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redra
 import { initInline } from './inline.js';
 import { addArea, handleShareRoute } from './ritual.js';
 import { FIRE_EXTRA } from './core.js';
-FIRE_EXTRA.push(mailFireItems);
+// Obesvarade mejl är numera uppgifter i Väntar (syncWaitingTasks) – ingen egen brand längre.
 FIRE_EXTRA.push(() => contractFire().map(x => ({ kind: 'warn', w: { name: x.text || x.name || 'Avtal saknas', text: 'Avtal', url: x.url || ('#/projekt/' + encodeURIComponent(x.tag || '') + '/team') }, p: { name: x.projectName || x.tag || '', tag: x.tag || '', mode: 'jobb' }, ctx: x.text || '' })));
 FIRE_EXTRA.push(() => delegationFire().map(t => ({ kind: 'task', t, ctx: `Stäm av: ${t.title}` })));
 
@@ -36,7 +38,7 @@ const VIEWS = {
   idag, kalender, uppgifter, horisont,
   anteckningar, anteckning: anteckningar,
   personer, person: personer,
-  projekt, samling, mote, vecka, mall, plan,
+  projekt, samling, mote, vecka, mall, plan, inkorg, hjarnan,
 };
 
 // ---------- navigering ----------
@@ -48,11 +50,13 @@ function navHtml() {
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
     link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span><span class="rbadge">${n}</span>` : '', '#E8833A'),
+    link('inkorg', 'Inkorg', icon('inbox'), v === 'inkorg', (() => { const c = S.data ? inkorg.inboxCount() : 0; return c ? `<span class="cnt">${c}</span><span class="rbadge soft">${c}</span>` : ''; })(), '#6E6E73'),
     link('kalender', 'Kalender', icon('calendar'), v === 'kalender', '', '#E5484D'),
     link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : '', '#3A78D6'),
     link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning', '', '#D9A21B'),
     link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person', '', '#8E5CD9'),
     link('horisont', 'Horisont', icon('horizon'), v === 'horisont', '', '#12A594'),
+    link('hjarnan', 'Andra hjärnan (PARA)', icon('brain'), v === 'hjarnan', '', '#D97757'),
     link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
     link('vecka', 'Veckan', icon('week'), v === 'vecka', '', '#5B5BD6'),
     link('mall', 'Mallar', icon('template'), v === 'mall', '', '#8A8A90'),
@@ -70,7 +74,7 @@ function navHtml() {
   ].join('');
 }
 
-const TB_LABEL = { idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
+const TB_LABEL = { inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
 function drawTopbar() {
   const tb = $('#topbar'); if (!tb) return;
   const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
@@ -203,9 +207,7 @@ setDockProvider(tab => {
   }
   if (tab === 'vantar') {
     const ws = C.tasks().filter(x => x.waiting && !S.done[x.id]).sort((a, b) => C.waitedDays(b) - C.waitedDays(a));
-    const ms = waitingThreads();
-    return `<div class="dk-h">Uppgifter du väntar på</div>` + (ws.map(x => taskRow(x)).join('') || '<p class="dk-empty">Inga.</p>') +
-      `<div class="dk-h">Mejl utan svar</div>` + (ms.slice(0, 20).map(m => `<a class="dk-ev" href="${esc(m.url || m.web)}" style="--tc:var(--ink-3)"><time>${m.days} d</time><span><b>${esc(m.subject)}</b><small>${esc(m.to || m.toEmail || '')}</small></span></a>`).join('') || '<p class="dk-empty">Inga.</p>');
+    return `<div class="dk-h">Du väntar på</div>` + (ws.map(x => taskRow(x)).join('') || '<p class="dk-empty">Inget. Mejl du skickat som inte fått svar på en vecka hamnar här som uppgifter.</p>');
   }
   return '';
 });
@@ -238,8 +240,8 @@ parseRoute();
 merge();
 render();
 weather();
-refresh().then(() => { weather(); try { loadWaiting(); } catch {} emit('render'); });
+refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); });
 loadContacts();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); weather(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => loadWaiting().then(() => syncWaitingTasks())).catch(() => {}); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

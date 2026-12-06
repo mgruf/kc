@@ -1,7 +1,7 @@
 /* KC – Mejl: trådar per person och projekt, olästa idag och mejl som väntar på svar.
    Platshållare <div data-mailbox='{"emails":[…]}'> fylls i automatiskt när de dyker upp i sidan,
    så att vyer som bygger HTML-strängar kan bädda in mejl utan egen kod. */
-import { S, api, esc, ymd, hhmm, dayLabel, shortDate, relTime, sources, modeCls } from './core.js';
+import { S, api, esc, ymd, hhmm, dayLabel, shortDate, relTime, sources, modeCls, emit, refresh, firstName } from './core.js';
 
 const CACHE = {};            // nyckel → { t, threads, error, loading }
 // Senaste svaren sparas i webbläsaren så mejlen syns direkt; färska hämtas i bakgrunden.
@@ -120,4 +120,36 @@ function fill(root) {
 if (typeof MutationObserver !== 'undefined' && document.body) {
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches?.('[data-mailbox]')) fill(n.parentNode || n); else fill(n); } }))).observe(document.body, { childList: true, subtree: true });
   fill(document.body);
+}
+
+/* ---------- Obesvarade mejl blir uppgifter i Väntar (261207) ----------
+   Mathias: mejl som väntar på svar ska kunna bockas av när de är klara eller inaktuella.
+   Varje skickat mejl utan svar (minst 7 dagar, inte vidarebefordrat, inte till många) blir EN uppgift
+   i kontots Väntar-lista (annars inkorgen) med raderna Kontakt, Tråd och länken till mejlet.
+   Tråd-id:n som redan blivit uppgifter sparas i _MAILW, så en avbockad uppgift kommer inte tillbaka. */
+let syncing = false;
+export async function syncWaitingTasks() {
+  if (syncing || !S.data) return 0; syncing = true;
+  try {
+    const seen = new Set(((S.data.layouts || {})._MAILW || {}).ids || []);
+    const open = new Set();
+    [...(S.data.tasks || []), ...(S.data.doneTasks || [])].forEach(t => { const m = /^\s*Tråd:\s*(\S+)/m.exec(t.notes || ''); if (m) open.add(m[1]); });
+    const todo = (cached('mailWaiting', { days: 7 })?.threads || []).filter(needsReply).filter(t => !seen.has(t._src + ':' + t.id) && !open.has(t.id));
+    if (!todo.length) return 0;
+    const ids = [...seen, ...todo.map(t => t._src + ':' + t.id)].slice(-800);
+    (S.data.layouts ||= {})._MAILW = { ids };
+    await api('setLayout', { tag: '_MAILW', layout: { ids } }, true);
+    let n = 0;
+    for (const t of todo) {
+      const lists = (S.data.taskLists || []).filter(l => l._src === t._src);
+      const list = lists.find(l => /VÄNTAR/i.test(l.title)) || lists.find(l => /INBOX|inkorg/i.test(l.title)) || lists[0];
+      if (!list) continue;
+      const who = t.to || t.toEmail || '';
+      const title = `${firstName(who) ? 'Svar från ' + firstName(who) + ': ' : 'Svar: '}${t.subject}`.slice(0, 200);
+      const notes = [t.toEmail ? `Kontakt: ${String(who).split(',')[0].trim() || t.toEmail} <${t.toEmail}>` : '', `Tråd: ${t.id}`, `Öppna i MailPro: mailpro://thread/${t.id}`, t.web || ''].filter(Boolean).join('\n');
+      try { await api('addTask', { title, notes, due: '', listId: list.id }, true, t._src); n++; } catch {}
+    }
+    if (n) refresh();
+    return n;
+  } finally { syncing = false; }
 }

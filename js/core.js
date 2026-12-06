@@ -70,6 +70,8 @@ export function merge() {
     if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; }
   });
   out.events.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista.
+  out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '')) t.waiting = true; });
   S.data = Object.keys(S.raw).length ? out : null;
   return S.data;
 }
@@ -321,15 +323,25 @@ export function projects() {
   const weight = p => (p.cfg ? 1000 : 0) + p.tasks.length * 3 + p.notes.length + p.events.length;
   return list.sort((a, b) => weight(b) - weight(a));
 }
-export const archivedTags = () => ((S.data?.layouts || {})._ARKIV || { tags: [] }).tags || [];
-export const isArchived = tag => archivedTags().includes(tag);
+// Arkiv: projekt som Mathias arkiverat, eller som har fasen Avslutat/Arkiverad i projektregistret
+// (om han inte tagit tillbaka dem). Ett arkiverat projekt syns igen om det får öppna uppgifter.
+const ARK = () => (S.data?.layouts || {})._ARKIV || { tags: [] };
+export const archivedTags = () => ARK().tags || [];
+export const isArchived = tag => {
+  if (archivedTags().includes(tag)) return true;
+  if ((ARK().keep || []).includes(tag)) return false;
+  return /avslutat|arkiver/i.test(cfgProject(tag)?.phase || '');
+};
 export async function setArchived(tag, on) {
-  const tags = archivedTags().filter(t => t !== tag); if (on) tags.push(tag);
-  const lay = { tags, at: { ...(((S.data.layouts ||= {})._ARKIV || {}).at || {}), [tag]: on ? new Date().toISOString().slice(0, 10) : undefined } };
-  S.data.layouts._ARKIV = lay; emit('render');
+  const a = ARK();
+  const tags = (a.tags || []).filter(t => t !== tag); if (on) tags.push(tag);
+  const keep = (a.keep || []).filter(t => t !== tag); if (!on && /avslutat|arkiver/i.test(cfgProject(tag)?.phase || '')) keep.push(tag);
+  const lay = { tags, keep, at: { ...(a.at || {}), [tag]: on ? new Date().toISOString().slice(0, 10) : undefined } };
+  (S.data.layouts ||= {})._ARKIV = lay; emit('render');
   try { await api('setLayout', { tag: '_ARKIV', layout: lay }, true); } catch { toast('Kunde inte spara arkivet'); }
 }
-export const activeProjects = () => projects().filter(p => !isArchived(p.tag));
+const openTasksOf = p => p.tasks.filter(t => !S.done[t.id]).length;
+export const activeProjects = () => projects().filter(p => !isArchived(p.tag) || openTasksOf(p) > 0);
 export const knownTags = () => projects().filter(p => p.cfg || p.tasks.length).map(p => p.tag);
 
 // ---------- anteckningar som sidor ----------

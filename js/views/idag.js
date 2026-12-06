@@ -84,7 +84,7 @@ function todayTasks() {
 }
 function waitingItems() {
   const ws = tasks().filter(x => x.waiting && !S.done[x.id] && modeCls(x.mode) !== null).sort((a, b) => waitedDays(b) - waitedDays(a));
-  let mails = []; try { mails = waitingThreads(); } catch {}
+  const mails = [];
   return { ws, mails, n: ws.length + mails.length };
 }
 function brief() {
@@ -158,32 +158,27 @@ export function render(el) {
   const more = openMore();
   const moreAvail = MORE.filter(id => W[id] && (!W[id].when || W[id].when()));
   const late = tt.list.filter(isLate).length;
-  el.innerHTML = `<div class="os">
+  const nextEv = events().filter(e => !e.allDay && new Date(e.end) > now && modeCls(e.mode) !== null && !isShootDup(e)).sort((a, b) => String(a.start).localeCompare(String(b.start)))[0];
+  const fireRows = f.slice(0, 7).map(x => x.kind === 'task' ? taskRow(x.t) : x.w
+    ? `<a class="item fire" href="${esc(x.w.url || '#/projekt/' + encodeURIComponent(x.p.tag))}"><div class="glyph">${icon('flame', 16)}</div><div class="main"><div class="title">${esc(x.w.name)}</div><div class="sub">${esc(x.p.name)}</div></div></a>`
+    : x.html || '').join('');
+  const sec = (id, title, ic, n, body, extra = '', cls = '') => `<section class="mp-sec ${cls}" id="${id}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="mp-card">${body}</div></section>`;
+  const emptyLine = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
+  el.innerHTML = `<div class="os mp">
     ${cover()}
-    <div class="os-tiles">
-      <a class="tile" href="#/kalender/dag/${t}"><span class="tl-ring t-ev">${ring(evDone, evs.length)}</span><span class="tl-n">${evs.length - evDone}<small>/${evs.length}</small></span><span class="tl-l">Möten kvar</span></a>
-      <button class="tile ${f.length ? 'hot' : ''}" data-jump="os-todo"><span class="tl-ic">${icon('flame', 20)}</span><span class="tl-n">${f.length}</span><span class="tl-l">Brinner</span></button>
-      <button class="tile" data-jump="os-todo"><span class="tl-ring t-do">${ring(tt.done, tt.total)}</span><span class="tl-n">${tt.done}<small>/${tt.total}</small></span><span class="tl-l">Klart idag</span></button>
-      <button class="tile" data-jump="os-wait"><span class="tl-ic">${icon('clock', 20)}</span><span class="tl-n">${w.n}</span><span class="tl-l">Väntar på</span></button>
-    </div>
-    <div class="os-row">
-      <section class="oc" id="os-todo"><header><h3>Att göra</h3>${late ? `<span class="oc-s">${late} försenade</span>` : ''}<button class="oc-a" data-dnewtask title="Ny uppgift">${icon('plus', 16)}</button></header>
-        ${f.filter(x => x.kind !== 'task').slice(0, 3).map(x => x.kind === 'mailsum' ? `<a class="item fire" href="#/uppgifter/vantar"><div class="glyph">${icon('inbox', 16)}</div><div class="main"><div class="title">${x.threads.length} mejl utan svar</div><div class="sub">Äldst ${x.threads[0].days} dagar</div></div></a>` : x.w ? `<a class="item fire" href="${esc(x.w.url || '#/projekt/' + encodeURIComponent(x.p.tag))}"><div class="glyph">${icon('flame', 16)}</div><div class="main"><div class="title">${esc(x.w.name)}</div><div class="sub">${esc(x.p.name)}</div></div></a>` : x.html || '').join('')}
-        ${tt.list.slice(0, 8).map(x => taskRow(x)).join('') || '<p class="oc-empty">Inget att göra idag.</p>'}
-        ${tt.list.length > 8 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 8} till</a>` : ''}
-      </section>
-      <section class="oc" id="os-cal"><header><h3>Kalender</h3><a class="oc-a" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('calendar', 16)}</a></header>${agenda()}</section>
-      <section class="oc" id="os-wait"><header><h3>Väntar på</h3><a class="oc-a" href="#/uppgifter/vantar" title="Alla">${icon('out', 14)}</a></header>
-        ${w.ws.slice(0, 5).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span></div>`; }).join('')}
-        ${w.mails.slice(0, 4).map(m => `<a class="wt item" href="${esc(m.url || m.web)}"><span class="av ml">${icon('inbox', 14)}</span><div class="main"><div class="title">${esc(m.subject)}</div><div class="sub">${esc(m.to || m.toEmail || '')}${m._src === 'privat' ? ' · privat' : ''}</div></div><span class="wd ${m.days >= 7 ? 'old' : ''}">${m.days} d</span></a>`).join('')}
-        ${w.n ? '' : '<p class="oc-empty">Du väntar inte på någon.</p>'}
-      </section>
+    ${nextEv ? `<a class="mp-next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${tagColor(nextEv.tags?.[0] || 'cal:' + (nextEv.cal || ''))}"><span class="mp-nk">${new Date(nextEv.start) <= now ? 'Pågår' : 'Härnäst'}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="mp-nt">${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ' · ' + esc(nextEv.location) : ''}</span></a>` : ''}
+    <section class="mp-need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3>${f.length ? `<span class="mp-n">${f.length}</span>` : ''}<span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad tar jag först?</button><button class="qb sm" data-planday>Planera dagen</button></header>
+      ${fireRows || `<p class="mp-calm">Inget brinner. ${late ? `${late} försenade att ta ställning till nedan.` : 'Bra läge att ta det viktigaste först.'}</p>`}</section>
+    <div class="mp-grid">
+      ${sec('os-todo', 'Att göra idag', 'check', tt.list.length, (tt.list.filter(x => !isFire(x)).slice(0, 8).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (tt.list.length > 8 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 8} till</a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
+      ${sec('os-cal', 'Kalender', 'calendar', evs.length - evDone, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
+      ${sec('os-wait', 'Väntar på', 'clock', w.n, w.ws.slice(0, 6).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span><button class="check" aria-label="Klar"></button></div>`; }).join('') || emptyLine('Du väntar inte på någon', 'clock'), `<a class="qb icon sm" href="#/uppgifter/vantar" title="Alla">${icon('out', 13)}</a>`)}
+      ${hasDrive() ? sec('os-files', 'Senaste filer', 'folder', 0, `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
     </div>
     <div class="os-sec"><h3>${pc.priv ? 'Livsområden' : 'Projekt'}</h3><a href="#/projekt">Alla</a></div>
     <div class="os-proj">${pc.html}</div>
     <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
     ${upcoming()}
-    ${hasDrive() ? `<div class="os-sec"><h3>Senaste filer</h3><a href="https://drive.google.com/drive/recent" target="_blank" rel="noopener">Drive</a></div><div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>` : ''}
     <div class="os-sec"><h3>Mer</h3></div>
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
@@ -202,10 +197,10 @@ function cover() {
   const hello = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
   const eve = h >= 15;
   return `<header class="os-cover ${h < 10 ? 'morn' : eve ? 'eve' : 'day'}">
-    <div class="oc-top"><div><div class="g-hello">${hello}</div>
-      <div class="g-day">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
+    <div class="oc-top"><div><div class="g-hello">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
+      <div class="g-day">${hello}, ${esc(S.data?.me || 'Mathias')}</div>
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
-      ${S.data ? `<div class="oc-ritual"><button class="btn ${eve ? '' : 'solid'}" data-planday>${icon('spark', 15)} Planera dagen</button><button class="btn ${eve ? 'solid' : ''}" data-endday>Avsluta dagen</button></div>` : ''}</div>
+      ${S.data ? `<div class="oc-ritual">${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
     ${S.data ? widget('capture') : ''}
   </header>`;
