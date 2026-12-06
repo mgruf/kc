@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1B1A18"/><text x="256" y="318" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="190" font-weight="600" letter-spacing="-6" fill="#FAF8F3">KC</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><clipPath id="r"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#r)">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262A"/><stop offset="1" stop-color="#121214"/></linearGradient>
+  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6A85A"/><stop offset="1" stop-color="#E0622E"/></linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.6" r="0.5"><stop offset="0" stop-color="#E8833A" stop-opacity=".30"/><stop offset="1" stop-color="#E8833A" stop-opacity="0"/></radialGradient>
+  <clipPath id="above"><rect x="0" y="0" width="1024" height="600"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<ellipse cx="512" cy="540" rx="400" ry="230" fill="url(#glow)" clip-path="url(#above)"/>
+<circle cx="512" cy="600" r="222" fill="url(#sun)" clip-path="url(#above)"/>
+<rect x="150" y="592" width="724" height="22" rx="11" fill="#F4F3F0"/>
+<rect x="282" y="676" width="460" height="18" rx="9" fill="#F4F3F0" opacity=".42"/>
+<rect x="392" y="750" width="240" height="16" rx="8" fill="#F4F3F0" opacity=".2"/>
+</g></svg>
