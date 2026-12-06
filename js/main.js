@@ -1,7 +1,7 @@
 /* KC – skal: navigering, rendering, globala klick, kortkommandon, drag. */
 import {
   S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge,
-  fireCount, projects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
+  fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
 import { openPalette } from './search.js';
@@ -42,7 +42,7 @@ function navHtml() {
   const r = S.route, v = r.view;
   const n = S.data ? fireCount() : 0;
   const link = (href, label, ic, on, extra = '') => `<a href="#/${href}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span>${esc(label)}${extra}</a>`;
-  const ps = S.data ? projects().filter(visible).filter(p => p.cfg || p.tasks.length).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
+  const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
     link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span>` : ''),

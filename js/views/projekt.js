@@ -1,7 +1,7 @@
 /* PROJEKT – alla projekt och projektsidan: översikt med widgets, produktion, uppgifter, anteckningar, personer, filer, samlingar. */
 import {
   S, api, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, shortDate, dayLabel, MONTHS, DAYS, relTime,
-  projects, cfgProject, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
+  projects, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent } from '../ui.js';
 import { renderProduction, productionSummary } from './produktion.js';
@@ -10,6 +10,7 @@ import { renderScript } from './manus.js';
 import { renderTeam, teamFor, openTeamAdd } from './team.js';
 import { planTimelineHtml, embedPlan } from './plan.js';
 
+import { browse, prefixOf } from '../drive.js';
 const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['samlingar', 'Samlingar']];
 let editing = false;
 
@@ -26,7 +27,7 @@ export function render(el, args) {
 
 // ---------- alla projekt ----------
 function overview(el) {
-  const all = projects().filter(visible);
+  const every = projects().filter(visible), arch = every.filter(p => isArchived(p.tag)), all = every.filter(p => !isArchived(p.tag));
   const main = all.filter(p => p.cfg || p.tasks.length), rest = all.filter(p => !p.cfg && !p.tasks.length);
   const card = p => {
     const open = p.tasks.filter(x => !S.done[x.id]).length;
@@ -43,8 +44,10 @@ function overview(el) {
   };
   el.innerHTML = head('Projekt', `${main.length} aktiva`, `<a class="btn solid" href="#/samling/Projekt/ny">+ Nytt projekt</a><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
     `<div class="pcards">${main.map(card).join('') || empty('Inga projekt än. Lägg till ett i projektregistret, eller tagga en uppgift med #NAMN.')}</div>` +
-    (rest.length ? section('restproj', 'Övriga taggar', rest.length, `<div class="pcards small">${rest.map(card).join('')}</div>`) : '');
+    (rest.length ? section('restproj', 'Övriga taggar', rest.length, `<div class="pcards small">${rest.map(card).join('')}</div>`) : '') +
+    (arch.length ? section('arkiv', 'Arkiv', arch.length, `<div class="pcards small archived">${arch.map(card).join('')}</div>`) : '');
   if (S.closed.restproj === undefined) { S.closed.restproj = true; el.querySelector('[data-sec="restproj"]')?.classList.add('closed'); }
+  if (S.closed.arkiv === undefined) { S.closed.arkiv = true; el.querySelector('[data-sec="arkiv"]')?.classList.add('closed'); }
 }
 
 function nextMilestone(p) {
@@ -64,15 +67,20 @@ function page(el, p, tab, rest) {
   const hasProd = !!(c.hasProduction || c.shoot || c.sceneSheetUrl);
   const tabs = TABS.filter(([k]) => k !== 'produktion' || hasProd);
   const counts = { team: safeCount(() => teamFor(p.tag).length), uppgifter: p.tasks.length, anteckningar: p.notes.length, kalender: p.events.filter(e => evDay(e) >= todayStr()).length, samlingar: p.rows.length };
-  el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a></div>` +
+  const arch = isArchived(p.tag);
+  el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
     head(`<span class="ptag" style="--tc:${tagColor(p.tag)}">${esc(p.tag.slice(1))}</span>${esc(p.name)}`, [c.phase, c.client].filter(Boolean).map(esc).join(' · '),
-      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
+      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
     (tab === 'oversikt' ? statusStrip(p) : '') +
     `<nav class="ptabs">${tabs.map(([k, l]) => `<a href="#/projekt/${encodeURIComponent(p.tag)}/${k}" class="${k === tab ? 'on' : ''}">${l}${counts[k] ? `<span>${counts[k]}</span>` : ''}</a>`).join('')}</nav>
     <div class="ptab" id="ptab"></div>`;
   const box = $('#ptab', el);
   el.querySelector('[data-ptask]').onclick = () => openTask(null, { tag: p.tag });
   el.querySelector('[data-pteam]').onclick = () => openTeamAdd({ tag: p.tag });
+  el.querySelector('[data-parch]').onclick = async () => {
+    if (!arch && !confirm(`Arkivera ${p.name}? Det försvinner från sidomenyn och Idag men finns kvar under Projekt → Arkiv.`)) return;
+    await setArchived(p.tag, !arch); if (!arch) location.hash = '#/projekt';
+  };
   switch (tab) {
     case 'produktion': return renderProduction(box, p, rest[0] || 'oversikt', rest.slice(1));
     case 'manus': return renderScript(box, p, rest);
@@ -136,15 +144,11 @@ async function filesTab(box, p) {
     ...((S.data?.links || {})[p.tag] || []).map(l => [l.name, l.url, 'Egen länk']),
   ].filter(Boolean);
   const prod = S.prod[p.tag];
-  box.innerHTML = `<div class="files">${links.map(([n, u, s]) => `<a class="file" href="${esc(u)}" target="_blank" rel="noopener"><span>${esc(n)}</span><small>${esc(s || '')}</small></a>`).join('')}</div>
-    <button class="btn" data-addlink style="margin-top:10px">+ Länk</button>
-    ${section('pf_recent', 'Senast ändrat i projektmappen', null, '<div id="pfr"><p class="empty">Hämtar…</p></div>')}`;
+  box.innerHTML = `<div class="flinks">${links.map(([n, u, s]) => `<a class="flink" href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><small>${esc(s || '')}</small></a>`).join('')}<button class="flink add" data-addlink>+ Länk</button></div>
+    <div id="pfb"></div>`;
   box.querySelector('[data-addlink]').onclick = () => addLink(p.tag);
-  if (!c.driveUrl) { $('#pfr', box).innerHTML = empty('Ingen projektmapp kopplad. Lägg till den i projektets inställningar.'); return; }
-  let files = prod?.docs;
-  if (!files) { try { files = (await api('files', { folder: c.driveUrl }, false, c._src || 'jobb')).files; } catch (e) { $('#pfr', box) && ($('#pfr', box).innerHTML = empty('Kunde inte hämta: ' + esc(e.message))); return; } }
-  const el = $('#pfr', box); if (!el) return;
-  el.innerHTML = files.length ? files.map(f => `<a class="item" href="${esc(f.url)}" target="_blank" rel="noopener"><div class="glyph">${/pdf/.test(f.mime) ? '▤' : /sheet|excel/.test(f.mime) ? '▦' : /image/.test(f.mime) ? '◩' : /video/.test(f.mime) ? '▶' : '≡'}</div><div class="main"><div class="title">${esc(f.name)}</div><div class="sub">${esc(f.path || 'Projektmappen')}<i class="sep">·</i>${esc(relTime(f.updated))}</div></div></a>`).join('') : empty('Tom mapp.');
+  if (!c.driveUrl) { $('#pfb', box).innerHTML = empty('Ingen projektmapp kopplad. Lägg till den i projektets inställningar.'); return; }
+  browse($('#pfb', box), c.driveUrl, { src: c._src || 'jobb', prefix: prefixOf(p.tag), rootName: 'Projektmappen' });
 }
 
 async function addLink(tag) {

@@ -1,6 +1,7 @@
+import { recentFiles, recentCached, kindOf } from './drive.js';
 /* Sök och hoppa (⌘K): allt KC vet om, plus kommandon med ">". */
 import {
-  S, $, esc, go, store, emit, refresh, api, toast, sources, modeCls, todayStr, shortDate, dayLabel, hhmm, cleanTitle, people, projects, notes, tasks, events, contactOf,
+  S, $, esc, go, store, emit, refresh, api, toast, sources, relTime, modeCls, todayStr, shortDate, dayLabel, hhmm, cleanTitle, people, projects, notes, tasks, events, contactOf,
 } from './core.js';
 import { openTask, openEvent, openAdd, openSetup } from './ui.js';
 
@@ -86,7 +87,8 @@ function search(q) {
   }
   if (!q) {
     const recent = store.get('recent', []);
-    return [...recent.map(r => ({ ...r, go: () => (location.hash = r.hash) })), ...COMMANDS.slice(0, 4).map(([t, fn]) => ({ k: 'Kommando', t, s: '', go: fn }))];
+    const fs = recentCached(); if (!fs && sources().some(x => S.raw[x.id]?.drive)) recentFiles().then(() => { if (!$('#palette').hidden && !$('#pInput')?.value) draw(); }).catch(() => {});
+    return [...recent.map(r => ({ ...r, go: () => (location.hash = r.hash) })), ...(fs || []).slice(0, 5).map(f => ({ k: 'Fil', t: f.name, s: kindOf(f).label + ' · ' + relTime(f.updated), go: () => window.open(f.url, '_blank', 'noopener') })), ...COMMANDS.slice(0, 4).map(([t, fn]) => ({ k: 'Kommando', t, s: '', go: fn }))];
   }
   const words = norm(q).split(/\s+/).filter(Boolean);
   idx ||= index();
@@ -106,7 +108,7 @@ function draw() {
   sel = Math.min(sel, Math.max(0, items.length - 1));
   let last = null;
   $('#pResults').innerHTML = items.map((x, i) => {
-    const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
+    const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : x.k === 'Fil' ? 'Senaste filer' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
     last = x.k;
     return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
   }).join('') + (REMOTE.busy && REMOTE.q === q.trim() ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="empty" style="padding:12px">Inget hittades. Skriv &gt; för kommandon.</p>`;
@@ -117,7 +119,7 @@ function choose(i) {
   const x = items[i]; if (!x) return;
   close();
   x.go();
-  if (!['Kommando', 'Drive', 'Mejl'].includes(x.k)) setTimeout(() => {
+  if (!['Kommando', 'Drive', 'Mejl', 'Fil'].includes(x.k)) setTimeout(() => {
     const r = store.get('recent', []).filter(y => y.hash !== location.hash);
     r.unshift({ k: x.k, t: x.t, s: x.s, hash: location.hash });
     store.set('recent', r.slice(0, 6));

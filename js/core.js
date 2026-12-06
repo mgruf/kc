@@ -308,6 +308,15 @@ export function projects() {
   const weight = p => (p.cfg ? 1000 : 0) + p.tasks.length * 3 + p.notes.length + p.events.length;
   return list.sort((a, b) => weight(b) - weight(a));
 }
+export const archivedTags = () => ((S.data?.layouts || {})._ARKIV || { tags: [] }).tags || [];
+export const isArchived = tag => archivedTags().includes(tag);
+export async function setArchived(tag, on) {
+  const tags = archivedTags().filter(t => t !== tag); if (on) tags.push(tag);
+  const lay = { tags, at: { ...(((S.data.layouts ||= {})._ARKIV || {}).at || {}), [tag]: on ? new Date().toISOString().slice(0, 10) : undefined } };
+  S.data.layouts._ARKIV = lay; emit('render');
+  try { await api('setLayout', { tag: '_ARKIV', layout: lay }, true); } catch { toast('Kunde inte spara arkivet'); }
+}
+export const activeProjects = () => projects().filter(p => !isArchived(p.tag));
 export const knownTags = () => projects().filter(p => p.cfg || p.tasks.length).map(p => p.tag);
 
 // ---------- anteckningar som sidor ----------

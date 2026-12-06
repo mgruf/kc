@@ -19,7 +19,7 @@ let quickText = '';           // snabbinmatningen överlever omritningar
 
 const isDesk = () => window.innerWidth >= 900;
 function state(args) {
-  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'dag');
+  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : 'vecka';
   let date = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') ? args[1] : todayStr();
   if (mode === 'dag' && hideWE()) { const d = parseYmd(date); if (d.getDay() === 6) date = ymd(addDays(d, 2)); if (d.getDay() === 0) date = ymd(addDays(d, 1)); }
   return { mode, date };

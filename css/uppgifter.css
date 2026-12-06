@@ -54,7 +54,7 @@
 .v-uppgifter .tprow .tsn { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); min-width: 0; }
 .v-uppgifter .tprow .tsn .sn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; min-width: 0; flex: 1 1 120px; }
 .v-uppgifter .tprow .tsn .pchip { margin-left: 0; }
-.v-uppgifter .tprow .tsn .tl { color: var(--ink-3); }
+.v-uppgifter .tprow .tsn .tlist { color: var(--ink-3); }
 .v-uppgifter .tprow .meta { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 1px; }
 .v-uppgifter .tprow .ico { font-size: 12.5px; color: var(--ink-3); line-height: 1; }
 .v-uppgifter .tprow a.ico:hover { color: var(--ink); }
@@ -112,7 +112,7 @@
 .v-uppgifter .tpboard .tprow.item { flex-wrap: nowrap; }
 .v-uppgifter .tpboard .tprow .meta { width: auto; margin: 0; align-self: flex-end; gap: 6px; }
 .v-uppgifter .tpboard .tprow .tdate { min-width: 0; }
-.v-uppgifter .tpboard .tprow .tsn .tl { display: none; }
+.v-uppgifter .tpboard .tprow .tsn .tlist { display: none; }
 /* kompakta rader (som TasksPro) */
 .tp.compact .item { padding-top: 4px; padding-bottom: 4px; min-height: 0; }
 .tp.compact .item .sub { display: none; }

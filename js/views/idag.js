@@ -1,8 +1,9 @@
 /* IDAG – dashboarden. Widgets i ett rutnät som man väljer, flyttar och storleksändrar själv (Anpassa).
    Layouten sparas i Apps Script under '_IDAG' och följer med mellan dator och telefon. */
+import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
-  S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime,
-  tasks, events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
+  S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
+  tasks, events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
   cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName,
 } from '../core.js';
 import { waitingThreads } from '../mejl.js';
@@ -107,7 +108,7 @@ function brief() {
 }
 function projCards() {
   const priv = S.mode === 'privat';
-  const ps = projects().filter(p => (p.cfg || p.tasks.length) && (priv ? p.mode === 'privat' : p.mode !== 'privat')).slice(0, 8);
+  const ps = activeProjects().filter(p => (p.cfg || p.tasks.length) && (priv ? p.mode === 'privat' : p.mode !== 'privat')).slice(0, 8);
   const t = todayStr();
   const card = p => {
     const c = p.cfg || {}, sd = c.shootDays || [], ph = c.phases || [];
@@ -182,11 +183,18 @@ export function render(el) {
     <div class="os-proj">${pc.html}</div>
     <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
     ${upcoming()}
+    ${hasDrive() ? `<div class="os-sec"><h3>Senaste filer</h3><a href="https://drive.google.com/drive/recent" target="_blank" rel="noopener">Drive</a></div><div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>` : ''}
     <div class="os-sec"><h3>Mer</h3></div>
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
   </div>`;
   bind(el);
+  if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
+}
+const hasDrive = () => sources().some(s => S.raw[s.id]?.drive);
+function filesStrip(fs) {
+  if (!fs) return '<p class="oc-empty">Hämtar …</p>';
+  return fs.slice(0, 10).map(f => { const k = kindOf(f); return `<a class="fcard2" href="${esc(f.url)}" target="_blank" rel="noopener" style="--fc:${k.color}">${fileGlyph(f)}<b>${esc(f.name.replace(/\.[a-z0-9]{2,5}$/i, ''))}</b><small>${esc(k.label)} · ${esc(relTime(f.updated))}</small></a>`; }).join('') || '<p class="oc-empty">Inga ändrade filer de senaste veckorna.</p>';
 }
 function cover() {
   const now = new Date(), t = todayStr(), w = S.weather, h = now.getHours();
@@ -271,7 +279,7 @@ function widget(id, size) {
     }
     case 'week': return weekStrip();
     case 'projects': {
-      const ps = projects().filter(visible).filter(p => p.cfg || p.tasks.length).slice(0, 8);
+      const ps = activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length).slice(0, 8);
       return `<div class="dproj">${ps.map(p => {
         const sh = p.cfg?.shoot, open = p.tasks.length;
         const next = nextMs(p);

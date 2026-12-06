@@ -110,53 +110,63 @@ let SEL = null, CUR = null, ORDER = [];
 const showDone = () => pref('t2_done', false);
 
 // ---------- rendering ----------
+let POPOPEN = false;
 export function render(el, args) {
+  const home = !args[0];
   const v = parseView(args[0]);
-  CUR = v; setPref('t2_last', v.raw);
+  CUR = v; if (!home) setPref('t2_last', v.raw);
   const layout = v.kind === 'klart' ? 'lista' : pref('t2_view', 'lista');
   const q = pref('t2_q', '');
   let items = viewTasks(v);
   if (q) { const s = q.toLowerCase(); items = items.filter(t => (t.title + ' ' + (t.notes || '') + ' ' + t.list).toLowerCase().includes(s)); }
-  const totalOpen = allOpen().length;
-  const sub = v.kind === 'klart' ? `${items.length} avklarade senaste 14 dagarna` : `${items.length} öppna av ${totalOpen}`;
-  const acts = `${v.kind !== 'klart' ? seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout) : ''}
-    <button class="btn icon ${pref('t2_compact', false) ? 'on' : ''}" data-tcompact title="Kompakta rader">≡</button>
-    <button class="btn ${showDone() ? 'on' : ''}" data-tdone title="Visa/dölj avklarade (h)">${showDone() ? 'Dölj klara' : 'Visa klara'}</button>
-    <button class="btn solid" data-tquick title="Snabbtillägg (a)">+ Ny</button>`;
+  const color = v.kind === 'lista' ? listColor((S.data?.taskLists || []).find(l => l.id === v.val)) : (TILES.find(x => x[0] === v.kind) || [])[3] || 'var(--ink)';
+  const n = v.kind === 'klart' ? items.length : items.length;
+  const canAdd = v.kind !== 'klart' && layout === 'lista';
+  const menu = `<details class="tpopts" ${POPOPEN ? 'open' : ''}><summary class="btn icon" title="Visa och sortera">⋯</summary><div class="tpop">
+      <label class="tpop-r">Sök<input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök i listan"></label>
+      ${v.kind !== 'klart' ? `<div class="tpop-r">Visa ${seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout)}</div>` : ''}
+      ${layout === 'lista' && v.kind !== 'lista' && v.kind !== 'klart' ? `<label class="tpop-r">Gruppera <select data-t2group>${[['datum', 'Datum'], ['lista', 'Lista'], ['projekt', 'Projekt'], ['person', 'Person'], ['ingen', 'Ingen']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_group', defGroup(v)) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${layout === 'lista' && v.kind !== 'klart' ? `<label class="tpop-r">Sortera <select data-t2sort>${[['datum', 'Datum'], ['titel', 'Titel'], ['andrad', 'Ändrad'], ['lista', 'Lista']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_sort', 'datum') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      <button class="tpop-b" data-tdone>${showDone() ? 'Dölj klara' : 'Visa klara'}</button>
+      <button class="tpop-b" data-tcompact>${pref('t2_compact', false) ? 'Luftiga rader' : 'Kompakta rader'}</button>
+      ${v.kind === 'lista' ? `<button class="tpop-b" data-addsec>Ny sektion</button>` : ''}
+      ${v.kind === 'smart' ? `<button class="tpop-b" data-editsmart="${esc(v.val)}">Redigera smart lista</button>` : ''}
+      <button class="tpop-b" data-tquick>Klistra in flera …</button>
+    </div></details>`;
   const body = !S.data ? empty('Ingen data än.') : layout === 'tavla' ? board(v, items) : listBody(v, items);
-  el.innerHTML = `<div class="tp ${pref('t2_compact', false) ? 'compact' : ''}">
-    <aside class="tpside">${sideHtml(v)}</aside>
-    <div class="tpmain">
-      <div class="tpmob">${mobSelect(v)}</div>
-      ${head(esc(viewTitle(v)), sub, acts)}
-      <div class="toolbar">
-        <input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök…">
-        ${layout === 'lista' && v.kind !== 'lista' && v.kind !== 'klart' ? `<label class="tsel">Gruppera <select data-t2group>${[['datum', 'Datum'], ['lista', 'Lista'], ['projekt', 'Projekt'], ['person', 'Person'], ['ingen', 'Ingen']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_group', defGroup(v)) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-        ${layout === 'lista' && v.kind !== 'klart' ? `<label class="tsel">Sortera <select data-t2sort>${[['datum', 'Datum'], ['titel', 'Titel'], ['andrad', 'Ändrad'], ['lista', 'Lista']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_sort', 'datum') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-        ${v.kind === 'lista' ? `<button class="btn" data-addsec>+ Sektion</button>` : ''}
-        ${v.kind === 'smart' ? `<button class="btn" data-editsmart="${esc(v.val)}">Redigera smart lista</button>` : ''}
-      </div>
-      <div class="tpbody">${body}</div>
+  const addRow = canAdd ? `<form class="tpadd" data-tpadd><span class="tpadd-c" style="--tc:${color}"></span><input placeholder="${v.kind === 'lista' ? 'Ny påminnelse' : 'Ny påminnelse' + (v.kind === 'idag' ? ' för idag' : '')}" autocomplete="off" aria-label="Ny påminnelse"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
+  el.innerHTML = `<div class="tp ${home ? 'home' : ''} ${pref('t2_compact', false) ? 'compact' : ''}">
+    <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
+    <div class="tpmain" style="--lc:${color}">
+      <a class="tpback" href="#/uppgifter">‹ Listor</a>
+      <header class="tphead"><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
+      <div class="tpbody">${body}${addRow}</div>
     </div></div>`;
   bind(el, v);
 }
 
 const defGroup = v => v.kind === 'alla' || v.kind === 'tagg' || v.kind === 'smart' ? 'datum' : 'ingen';
 
+const TILES = [
+  ['idag', 'Idag', 'sun', '#3A78D6'], ['vecka', 'Veckan', 'calendar', '#D4497E'], ['alla', 'Alla', 'all', '#5E584E'],
+  ['vantar', 'Väntar på', 'clock', '#D98A1F'], ['forsenade', 'Försenade', 'flame', '#D5352B'], ['klart', 'Avklarade', 'done', '#11A27F'],
+];
 function sideHtml(v) {
   const all = allOpen();
   const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
-  const a = (raw, label, icon, n, extra = '') => `<a href="#/uppgifter/${encodeURIComponent(raw)}" class="${v.raw === raw ? 'on' : ''}" ${extra}><span class="ic">${icon}</span><span class="lb">${esc(label)}</span>${n ? `<span class="cnt ${raw === 'forsenade' ? 'red' : ''}">${n}</span>` : ''}</a>`;
+  const a = (raw, label, icon, n, extra = '') => `<a href="#/uppgifter/${encodeURIComponent(raw)}" class="${v.raw === raw ? 'on' : ''}" ${extra}><span class="ic">${icon}</span><span class="lb">${esc(label)}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`;
   const ls = lists();
   const tags = allTags();
   const smart = cfg().smart || [];
   return `<nav class="tpnav">
-    ${BUILTIN.map(([k, l, i]) => a(k, l, i, cnt(k))).join('')}
-    <div class="grp"><span>Listor</span></div>
-    ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="sw" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
-    ${tags.length ? `<div class="grp"><span>Etiketter</span></div>${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}` : ''}
-    <div class="grp"><span>Smarta listor</span><button data-newsmart title="Ny smart lista">+</button></div>
-    ${smart.map(s => a('smart:' + s.id, s.name, '◇', viewTasks({ kind: 'smart', val: s.id }).length)).join('') || '<p class="tpempty">Bygg filter på etikett, lista, datum och status.</p>'}
+    <div class="rtiles">${TILES.map(([k, l, ic, c]) => `<a class="rtile ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--tc:${c}"><span class="rt-ic">${icon(ic, 16)}</span><b>${cnt(k)}</b><span class="rt-l">${l}</span></a>`).join('')}</div>
+    <div class="grp"><span>Mina listor</span></div>
+    ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="rl-ic" style="--tc:${listColor(l)}">${icon('all', 12)}</i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
+    <details class="tpmore" ${v.kind === 'tagg' || v.kind === 'smart' ? 'open' : ''}><summary>Etiketter och smarta listor</summary>
+      ${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}
+      <div class="grp"><span>Smarta listor</span><button data-newsmart title="Ny smart lista">+</button></div>
+      ${smart.map(s => a('smart:' + s.id, s.name, '◇', viewTasks({ kind: 'smart', val: s.id }).length)).join('') || '<p class="tpempty">Bygg filter på etikett, lista, datum och status.</p>'}
+    </details>
   </nav>`;
 }
 function mobSelect(v) {
@@ -191,7 +201,7 @@ function row(t, opt = {}) {
     <button class="check" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
     <div class="main">
       <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
-      ${sn || p || opt.showList ? `<div class="tsn">${opt.showList ? `<span class="tl">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      ${sn || p || opt.showList ? `<div class="tsn">${opt.showList ? `<span class="tlist">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
     </div>
     <div class="meta">
       ${rec ? `<span class="ico" title="Upprepas ${esc(rec)}">↻</span>` : ''}
@@ -298,14 +308,45 @@ function board(v, items) {
 // ---------- händelser ----------
 function bind(el, v) {
   el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view', b.dataset.seg); emit('render'); });
-  el.querySelector('[data-tdone]').onclick = () => { setPref('t2_done', !showDone()); emit('render'); };
-  el.querySelector('[data-tcompact]').onclick = () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); };
-  el.querySelector('[data-tquick]').onclick = () => openQuick();
+  const po = el.querySelector('.tpopts');
+  if (po) {
+    po.addEventListener('toggle', () => { POPOPEN = po.open; });
+    if (!window._tpopClose) { window._tpopClose = true; document.addEventListener('click', e => { const d = document.querySelector('.tpopts[open]'); if (d && !d.contains(e.target)) { d.open = false; POPOPEN = false; } }); }
+  }
+  const af = el.querySelector('[data-tpadd]');
+  if (af) {
+    const inp = af.querySelector('input'), prev = el.querySelector('[data-tpaddprev]');
+    parser();
+    inp.oninput = async () => { await parser(); const r = quickParse(inp.value); prev.innerHTML = inp.value.trim() ? [r.date && `<span class="pv">${esc(dayLabel(r.date))}</span>`, r.pc.person && `<span class="pv">@ ${esc(r.pc.person.name)}</span>`, r.pc.deadline && `<span class="pv">Deadline ${esc(dayLabel(r.pc.deadline))}</span>`, ...(r.tags || []).map(t => `<span class="tag" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`)].filter(Boolean).join('') : ''; };
+    af.onsubmit = async e => {
+      e.preventDefault();
+      const raw = inp.value.trim(); if (!raw) return;
+      await parser(); const r = quickParse(raw);
+      const title = [String(r.title || raw).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim(), ...(r.tags || [])].join(' ').trim();
+      const inbox = (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title) && l.mode === S.mode) || (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
+      const list = v.kind === 'lista' ? (S.data.taskLists || []).find(l => l.id === v.val) : inbox;
+      const due = r.date || (v.kind === 'idag' ? today() : '');
+      const recur = r.recur ? normRule(r.recur) : null;
+      const notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');
+      inp.value = ''; prev.innerHTML = '';
+      const tmp = { id: 'tmp' + Date.now(), title, notes, due: due || recur && today() || null, listId: list?.id, list: list?.title || '', _src: list?._src || 'jobb', mode: list?.mode || S.mode, tags: r.tags || [], pending: true, updated: new Date().toISOString() };
+      S.data.tasks.push(tmp); emit('render');
+      setTimeout(() => document.querySelector('[data-tpadd] input')?.focus(), 30);
+      try { await api('addTask', { title, notes, due: tmp.due || '', listId: list?.id || '' }, true, tmp._src); refresh(); }
+      catch (err) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; inp.blur(); } e.stopPropagation(); });
+  }
+  el.querySelector('[data-tdone]')?.addEventListener('click', () => { setPref('t2_done', !showDone()); emit('render'); });
+  if (0) el.querySelector('[data-tdone]').onclick = () => { setPref('t2_done', !showDone()); emit('render'); };
+  el.querySelector('[data-tcompact]')?.addEventListener('click', () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); });
+  if (0) el.querySelector('[data-tcompact]').onclick = () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); };
+  el.querySelector('[data-tquick]')?.addEventListener('click', () => openQuick());
   el.querySelector('[data-t2group]')?.addEventListener('change', e => { setPref('t2_group', e.target.value); emit('render'); });
   el.querySelector('[data-t2sort]')?.addEventListener('change', e => { setPref('t2_sort', e.target.value); emit('render'); });
   el.querySelector('[data-t2view]')?.addEventListener('change', e => go('uppgifter/' + encodeURIComponent(e.target.value)));
   const s = el.querySelector('[data-t2q]');
-  s.oninput = () => { setPref('t2_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-t2q]'); n.focus(); n.setSelectionRange(p, p); }, 220); };
+  if (s) s.oninput = () => { setPref('t2_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-t2q]'); n.focus(); n.setSelectionRange(p, p); }, 220); };
   el.querySelectorAll('[data-addsec]').forEach(b => b.onclick = () => addSection(v.val));
   el.querySelector('[data-newsmart]')?.addEventListener('click', () => editSmart(null));
   el.querySelector('[data-editsmart]')?.addEventListener('click', e => editSmart(e.target.dataset.editsmart));
@@ -660,7 +701,7 @@ export function key(e) {
   if (k === 'h') { setPref('t2_done', !showDone()); return emit('render'); }
   if (k === 'l') { setPref('t2_view', 'lista'); return emit('render'); }
   if (k === 'b') { setPref('t2_view', 'tavla'); return emit('render'); }
-  if (k === 's') { e.preventDefault(); return document.querySelector('[data-t2q]')?.focus(); }
+  if (k === 's') { e.preventDefault(); const d = document.querySelector('.tpopts'); if (d) { d.open = true; POPOPEN = true; } return document.querySelector('[data-t2q]')?.focus(); }
   if (!SEL) return;
   const t = findOpen(SEL);
   if (k === ' ') { e.preventDefault(); if (!t) return reopen(SEL); return recurOf(t) ? completeRecurring(SEL) : import('../ui.js').then(m => m.toggleDone(SEL)); }

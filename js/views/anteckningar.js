@@ -21,9 +21,10 @@ function list(el) {
   if (q) { const s = q.toLowerCase(); ns = ns.filter(n => (n.title + ' ' + n.excerpt + ' ' + (n.tags || []).join(' ')).toLowerCase().includes(s)); }
   ns = ns.slice().sort((a, b) => String(b.modified).localeCompare(String(a.modified)));
   const fl = Object.keys(folders).sort((a, b) => a.localeCompare(b, 'sv'));
+  if (!folder && !q && pref('n_all', false) !== true) return overview(el, all, folders);
   el.innerHTML = head('Anteckningar', `${all.length} i Notes · skrivs i Notes, kopplas här`, `<button class="btn" data-newnote>+ Ny anteckning</button>`) +
     `<div class="notes-wrap">
-      <aside class="folders"><button class="${!folder ? 'on' : ''}" data-folder="">Alla <span>${all.length}</span></button>${fl.map(f => `<button class="${f === folder ? 'on' : ''}" data-folder="${esc(f)}">${esc(cleanName(f))} <span>${folders[f]}</span></button>`).join('')}</aside>
+      <aside class="folders"><button class="nback" data-nover>‹ Översikt</button><button class="${!folder ? 'on' : ''}" data-folder="">Alla <span>${all.length}</span></button>${fl.map(f => `<button class="${f === folder ? 'on' : ''}" data-folder="${esc(f)}">${esc(cleanName(f))} <span>${folders[f]}</span></button>`).join('')}</aside>
       <div class="nlist">
         <input class="tsearch wide" data-nq value="${esc(q)}" placeholder="Sök i titlar och text…">
         ${ns.length ? ns.slice(0, 200).map(n => `<a class="ncard ${modeCls(n.mode)}" href="#/anteckning/${encodeURIComponent(n.id)}">
@@ -32,9 +33,28 @@ function list(el) {
             <div class="sub"><span>${esc(cleanName(n.folder))}</span><i class="sep">·</i><span>${n.modified ? esc(relTime(n.modified)) : ''}</span>${(n.links || []).length ? `<i class="sep">·</i><span>${n.links.length} länkar</span>` : ''}${backlinks(n).length ? `<i class="sep">·</i><span>${backlinks(n).length} bakåt</span>` : ''}</div></a>`).join('') : empty('Inga anteckningar här.')}
         ${ns.length > 200 ? `<p class="empty">Visar 200 av ${ns.length}. Sök för att hitta fler.</p>` : ''}
       </div></div>`;
-  el.querySelectorAll('[data-folder]').forEach(b => b.onclick = () => { setPref('n_folder', b.dataset.folder); emit('render'); });
+  el.querySelectorAll('[data-folder]').forEach(b => b.onclick = () => { setPref('n_folder', b.dataset.folder); setPref('n_all', !b.dataset.folder); emit('render'); });
+  el.querySelector('[data-nover]').onclick = () => { setPref('n_folder', ''); setPref('n_q', ''); setPref('n_all', false); emit('render'); };
   const s = el.querySelector('[data-nq]');
   s.oninput = () => { setPref('n_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-nq]'); n.focus(); n.setSelectionRange(p, p); }, 200); };
+  el.querySelector('[data-newnote]').onclick = () => import('../ui.js').then(m => m.openAdd('note'));
+}
+
+const lastMod = (all, f) => all.filter(n => n.folder === f).reduce((a, n) => String(n.modified) > a ? String(n.modified) : a, '');
+function overview(el, all, folders) {
+  const recent = all.slice().sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 8);
+  const fl = Object.keys(folders).map(f => ({ f, n: folders[f], m: lastMod(all, f) })).sort((a, b) => b.m.localeCompare(a.m));
+  const body = n => esc(String(n.excerpt || '').replace(/^.*\n/, '').replace(/\s+/g, ' ').slice(0, 220));
+  el.innerHTML = head('Anteckningar', `${all.length} i Notes · skrivs i Notes, kopplas här`, `<button class="btn" data-newnote>+ Ny anteckning</button>`) +
+    `<input class="tsearch wide nsearch" data-nq placeholder="Sök i ${all.length} anteckningar …">
+    <div class="os-sec"><h3>Senast ändrade</h3><button class="lnk" data-nall>Alla anteckningar</button></div>
+    <div class="ngrid">${recent.map(n => `<a class="ntile" href="#/anteckning/${encodeURIComponent(n.id)}" style="--tc:${tagColor(n.folder)}"><span class="nt-f">${esc(cleanName(n.folder))}</span><b>${esc(n.title)}</b><p>${body(n)}</p><small>${n.modified ? esc(relTime(n.modified)) : ''}</small></a>`).join('')}</div>
+    <div class="os-sec"><h3>Mappar</h3></div>
+    <div class="nfolders">${fl.map(x => `<button class="nfold" data-folder="${esc(x.f)}" style="--tc:${tagColor(x.f)}"><i></i><b>${esc(cleanName(x.f))}</b><small>${x.n} · ${x.m ? esc(relTime(x.m)) : ''}</small></button>`).join('')}</div>`;
+  el.querySelectorAll('[data-folder]').forEach(b => b.onclick = () => { setPref('n_folder', b.dataset.folder); emit('render'); });
+  el.querySelector('[data-nall]').onclick = () => { setPref('n_all', true); emit('render'); };
+  const s = el.querySelector('[data-nq]');
+  s.oninput = () => { if (!s.value.trim()) return; setPref('n_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { emit('render'); const n = document.querySelector('[data-nq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); };
   el.querySelector('[data-newnote]').onclick = () => import('../ui.js').then(m => m.openAdd('note'));
 }
 

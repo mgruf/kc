@@ -5,9 +5,10 @@ import {
   S, api, emit, $, esc, toast, ymd, shortDate, dayLabel, hhmm, cleanTitle, tagColor, isDateTag, tagDate,
   contactOf, mailHref, threadOf, personByKey, people, projects, notes, noteByTitle, backlinks, initials,
 } from './core.js';
+import { searchDrive, recentFiles, recentCached, kindOf, fileGlyph } from './drive.js';
 
 // ---------- referenser ----------
-const TYPE_LABEL = { task: 'Uppgift', event: 'Händelse', note: 'Anteckning', person: 'Person', project: 'Projekt', row: 'Rad', scene: 'Scen', doc: 'Dokument', mail: 'Mejl' };
+const TYPE_LABEL = { task: 'Uppgift', event: 'Händelse', note: 'Anteckning', person: 'Person', project: 'Projekt', row: 'Rad', scene: 'Scen', doc: 'Fil', mail: 'Mejl' };
 const allEvents = () => [...(S.data?.events || []), ...(S.extraEvents || [])];
 /** Nyckel för en händelse: id + start (återkommande förekomster har samma id). */
 export const eventKey = e => e.id + '|' + e.start;
@@ -108,7 +109,7 @@ function itemHtml(ref, opt = {}) {
   const r = resolve(ref);
   const tag = r.attrs ? 'div' : 'a';
   const href = r.href ? ` href="${esc(r.href)}"${r.ext ? ' target="_blank" rel="noopener"' : ''}` : '';
-  const sw = ref.type === 'project' ? `<i class="kp-sw" style="--tc:${tagColor(ref.id)}"></i>` : ref.type === 'person' ? `<i class="kp-av">${esc(initials(r.title))}</i>` : `<i class="kp-k">${esc(r.kind.slice(0, 1))}</i>`;
+  const sw = ref.type === 'project' ? `<i class="kp-sw" style="--tc:${tagColor(ref.id)}"></i>` : ref.type === 'person' ? `<i class="kp-av">${esc(initials(r.title))}</i>` : ref.type === 'doc' ? fileGlyph({ name: r.title, mime: '' }) : `<i class="kp-k">${esc(r.kind.slice(0, 1))}</i>`;
   return `<${tag} class="kp-it ${r.gone ? 'gone' : ''} ${r.attrs ? 'item' : ''}"${href} ${r.attrs || ''}>${sw}<span class="kp-t"><b>${esc(r.title)}</b><small>${esc([r.kind, r.sub, opt.why].filter(Boolean).join(' · '))}</small></span>${opt.relId ? `<button class="kp-x" data-unlink="${esc(opt.relId)}" title="Ta bort kopplingen" aria-label="Ta bort kopplingen">×</button>` : ''}</${tag}>`;
 }
 
@@ -145,7 +146,7 @@ export function openLinkPicker(type, id, title = '') {
   let d = $('#kpDlg');
   if (!d) {
     document.body.insertAdjacentHTML('beforeend', `<dialog id="kpDlg" class="sheet kp-dlg"><h2>Koppla till …</h2><p class="hint" id="kpWhat"></p>
-      <input id="kpIn" placeholder="Sök uppgift, möte, anteckning, person, projekt, rad, scen – eller klistra in en länk" autocomplete="off">
+      <input id="kpIn" placeholder="Sök uppgift, möte, person, projekt, fil i Drive – eller klistra in en länk" autocomplete="off">
       <div class="kp-res" id="kpRes"></div><div class="actions"><span class="spacer"></span><button class="ghost" id="kpClose">Stäng</button></div></dialog>`);
     d = $('#kpDlg');
     $('#kpClose').onclick = () => d.close();
@@ -166,7 +167,7 @@ export function openLinkPicker(type, id, title = '') {
 function draw() {
   const q = $('#kpIn').value.trim();
   if (/^https?:\/\//.test(q)) items = [{ ref: { type: 'doc', id: q, title: q.replace(/^https?:\/\//, '').slice(0, 60) }, t: q, s: 'Länk' }];
-  else if (!q) items = [];
+  else if (!q) items = (recentCached() || []).slice(0, 8).map(f => ({ ref: { type: 'doc', id: f.url, title: f.name }, t: f.name, s: 'Senaste filer · ' + kindOf(f).label }));
   else {
     idx ||= index();
     const w = norm(q).split(/\s+/).filter(Boolean), self = PICK.type + '|' + PICK.id;
@@ -176,10 +177,20 @@ function draw() {
       return { ...x, sc: x.w + (T.startsWith(w[0]) ? 10 : T.includes(' ' + w[0]) ? 6 : 3) };
     }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 30);
   }
+  if (q && !/^https?:\/\//.test(q) && q.length >= 3) { if (DQ.q === q) items = items.concat(DQ.items); else driveQ(q); }
+  if (!q && !recentCached()) recentFiles().then(() => { if ($('#kpDlg')?.open && !$('#kpIn').value) draw(); }).catch(() => {});
   sel = Math.min(sel, Math.max(0, items.length - 1));
   $('#kpRes').innerHTML = items.map((x, i) => `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${esc(TYPE_LABEL[x.ref.type] || x.ref.type)}</span><span class="t">${esc(x.t)}</span><span class="s">${esc(x.s || '')}</span></div>`).join('')
     || `<p class="empty" style="padding:10px 4px">${q ? 'Inget hittades.' : 'Skriv för att söka.'}</p>`;
   $('#kpRes').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+const DQ = { q: '', items: [] }; let dqT;
+function driveQ(q) {
+  clearTimeout(dqT);
+  dqT = setTimeout(async () => {
+    try { const fs = await searchDrive(q, 8); DQ.q = q; DQ.items = fs.map(f => ({ ref: { type: 'doc', id: f.url, title: f.name }, t: f.name, s: 'Drive · ' + kindOf(f).label })); } catch { DQ.q = q; DQ.items = []; }
+    if ($('#kpDlg')?.open && $('#kpIn').value.trim() === q) draw();
+  }, 350);
 }
 async function choose(i) {
   const x = items[i]; if (!x || !PICK) return;

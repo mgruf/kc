@@ -25,17 +25,37 @@ function list(el) {
   const groups = {};
   ps.forEach(p => { const L = (p.name || '?')[0].toUpperCase(); (groups[L] ||= []).push(p); });
   const err = S.contacts?.error;
+  if (!q && !lab && !pref('p_all', false) && S.contacts && !err) return overview(el, people(), labels, withTasks);
   el.innerHTML = head('Personer', S.contacts ? `${people().length} personer${S.contacts.list?.length ? ' · Google Kontakter' : ''}` : 'Hämtar kontakter…', `<button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
     (err ? `<div class="notice">Kontakterna kunde inte hämtas (${esc(err)}). Lägg till tjänsten <b>People API</b> i Apps Script, kör setup och gör en ny version. Personer från uppgifternas kontaktrader visas ändå.</div>` : '') +
-    `<div class="toolbar"><input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök namn, e-post, företag, roll…"></div>
+    `<div class="toolbar"><button class="btn" data-pover>‹ Översikt</button><input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök namn, e-post, företag, roll…"></div>
      ${labels.length ? `<div class="chips filters"><button class="chip ${!lab ? 'on' : ''}" data-pl="">Alla</button>${labels.map(l => `<button class="chip ${l === lab ? 'on' : ''}" data-pl="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}
      <div class="plist">${Object.keys(groups).sort((a, b) => a.localeCompare(b, 'sv')).map(L => `<div class="pletter">${esc(L)}</div>` + groups[L].slice(0, 300).map(p => `
        <a class="prow" href="#/person/${encodeURIComponent(p.key)}">${av(p)}<div class="main"><div class="title">${esc(p.name || p.email)}${withTasks.has(p.email) ? '<span class="dotmark" title="Har öppna uppgifter"></span>' : ''}</div>
          <div class="sub">${[p.title, p.org].filter(Boolean).map(esc).join(', ') || esc(p.email || '')}${(p.labels || []).length ? `<span class="tags">${p.labels.slice(0, 4).map(l => `<span class="tag" style="--tc:${tagColor(l.split(' ')[0])}">${esc(l)}</span>`).join('')}</span>` : ''}</div></div></a>`).join('')).join('') || empty(S.contacts ? 'Inga personer matchar.' : 'Hämtar kontakter från Google …')}</div>`;
   const s = el.querySelector('[data-pq]');
   s.oninput = () => { setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-pq]'); n.focus(); n.setSelectionRange(p, p); }, 200); };
-  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); emit('render'); });
+  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); setPref('p_all', !b.dataset.pl); emit('render'); });
   el.querySelector('[data-newperson]').onclick = () => editContact(null);
+  el.querySelector('[data-pover]')?.addEventListener('click', () => { setPref('p_q', ''); setPref('p_label', ''); setPref('p_all', false); emit('render'); });
+}
+
+const stack = ps => { const w = ps.filter(p => p.photo).concat(ps.filter(p => !p.photo)).slice(0, 5); return `<span class="pstack">${w.map(p => av(p, 30)).join('')}</span>`; };
+function overview(el, all, labels, withTasks) {
+  const cnt = {}; (S.data?.tasks || []).forEach(t => { const m = /Kontakt:\s*.*<([^>]+)>/.exec(t.notes || ''); if (m) cnt[m[1].toLowerCase()] = (cnt[m[1].toLowerCase()] || 0) + 1; });
+  const active = all.filter(p => cnt[String(p.email || '').toLowerCase()]).sort((a, b) => cnt[b.email.toLowerCase()] - cnt[a.email.toLowerCase()]).slice(0, 12);
+  const groups = labels.map(l => ({ l, ps: all.filter(p => (p.labels || []).includes(l)) })).filter(g => g.ps.length).sort((a, b) => b.ps.length - a.ps.length);
+  el.innerHTML = head('Personer', `${all.length} personer · Google Kontakter`, `<button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
+    `<input class="tsearch wide nsearch" data-pq placeholder="Sök bland ${all.length} personer – namn, e-post, företag, roll …">
+    ${active.length ? `<div class="os-sec"><h3>Aktuella just nu</h3><span class="oc-s">har öppna uppgifter</span></div>
+      <div class="pfaces">${active.map(p => `<a class="pface" href="#/person/${encodeURIComponent(p.key)}">${av(p, 56)}<b>${esc(firstName(p.name || p.email))}</b><small>${cnt[p.email.toLowerCase()]} ${cnt[p.email.toLowerCase()] === 1 ? 'uppgift' : 'uppgifter'}</small></a>`).join('')}</div>` : ''}
+    <div class="os-sec"><h3>Grupper</h3><button class="lnk" data-pall>Alla ${all.length} personer</button></div>
+    <div class="pgroups">${groups.map(g => `<button class="pgroup" data-pl="${esc(g.l)}" style="--tc:${tagColor(g.l.split(' ')[0])}"><b>${esc(g.l)}</b><small>${g.ps.length} ${g.ps.length === 1 ? 'person' : 'personer'}</small>${stack(g.ps)}</button>`).join('')}</div>`;
+  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); emit('render'); });
+  el.querySelector('[data-pall]').onclick = () => { setPref('p_all', true); emit('render'); };
+  el.querySelector('[data-newperson]').onclick = () => editContact(null);
+  const s = el.querySelector('[data-pq]');
+  s.oninput = () => { if (!s.value.trim()) return; setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { emit('render'); const n = document.querySelector('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); };
 }
 
 function page(el, key) {
