@@ -170,3 +170,65 @@ input.tsearch, .tsearch.wide, .nsearch { border: 0; border-radius: 999px; backgr
 .cl header .dk-tabs button.on { color: var(--ink); }
 .cl header .dk-tabs button.on.cl-t { color: var(--claude); }
 .cl header .dk-tabs button:hover { background: transparent; color: var(--ink); }
+
+/* ===== Rum, runda 2 (261206 natt) ===== */
+/* Rubriker och sektioner: samma överallt */
+.vhead { padding-top: 6px; }
+.vhead .vsub, .vsub { color: var(--ink-3); font-size: 13.5px; }
+.sec > h2, .dw h4, .oc > header h3 { font-size: 13px; font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
+.empty, p.empty, .oc-empty { color: var(--ink-3); font-size: 13px; }
+.crumb { font-size: 12.5px; color: var(--ink-3); }
+.crumb a { color: var(--ink-3); }
+
+/* Flikar som MailPros rumsväxlare: grå kapsel, vald flik som vitt kort */
+.ptabs { display: inline-flex; gap: 2px; padding: 3px; margin: 4px 0 18px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); max-width: 100%; }
+.ptabs a { padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.ptabs a:hover { background: transparent; color: var(--ink); }
+.ptabs a.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 1.5px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+.ptabs a.on span { opacity: 1; color: var(--ink-3); }
+@media (prefers-color-scheme: dark) { .ptabs a.on { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); } }
+
+/* Projektsidan: projektets färg som ett svagt ljus överst */
+.v-projekt.view { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--pc, transparent) 10%, transparent), transparent 260px); background-repeat: no-repeat; }
+.v-projekt .vhead h1 { font-size: 30px; }
+.ptag { border-radius: 6px; }
+.pstrip { gap: 10px; }
+.ps-i { background: var(--card); box-shadow: var(--emb); border-radius: 12px; padding: 10px 14px; }
+.ps-i small { text-transform: none; letter-spacing: 0; font-size: 11.5px; }
+.ps-i b { font-size: 15px; font-weight: 650; }
+.ps-bar { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ps-bar i, .bar i { background: var(--pc, var(--ink)); }
+.pcard { border-radius: 14px; position: relative; overflow: hidden; }
+.pcard::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--tc); }
+.pcard .bar i { background: var(--tc); }
+
+/* Personsidan */
+.phero { padding: 14px 0 10px; }
+.phero h1 { font-size: 30px; font-weight: 700; }
+.phero .avatar { box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--line), 0 8px 18px -8px rgba(0,0,0,.25); }
+.pmeta a { color: var(--ink-2); }
+.chip.lab { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+
+/* Kalendern: tydligare händelser som i MailPros kalenderspalt */
+.v-kalender .kev.item { border-radius: 7px; background: color-mix(in srgb, var(--tc) 20%, var(--surface)); box-shadow: inset 3px 0 0 var(--tc); }
+.v-kalender .kev .kt { color: color-mix(in srgb, var(--ink) 82%, var(--tc)); font-weight: 600; }
+.v-kalender .kev:hover { background: color-mix(in srgb, var(--tc) 28%, var(--surface)); }
+@media (prefers-color-scheme: dark) { .v-kalender .kev.item { background: color-mix(in srgb, var(--tc) 26%, var(--surface)); } .v-kalender .kev .kt { color: color-mix(in srgb, #fff 88%, var(--tc)); } }
+
+/* Tomma lägen: lugn text, ingen ram */
+.empty { padding: 10px 2px; }
+
+/* Mobil: flikrad med ikoner som MailPro på iPhone */
+@media (max-width: 899px) {
+  .tabs > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 550; padding-top: 4px; }
+  .tabs .tic { display: grid; height: 24px; place-items: center; }
+  .tabs > .on { color: var(--ink); } .tabs > .on .tic { color: var(--ic); }
+  .tabs .badge { top: 3px; left: calc(50% + 8px); }
+  .vhead h1 { font-size: 28px; }
+}
+@media (max-width: 899px) {
+  .pstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--gutter, 16px)); padding: 2px 2px 6px; }
+  .pstrip .ps-i { flex: none; }
+  .ptabs { overflow-x: auto; scrollbar-width: none; display: flex; }
+  .ptabs a { flex: none; }
+}

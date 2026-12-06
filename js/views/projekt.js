@@ -22,6 +22,7 @@ export function render(el, args) {
     ctx.hideTag = p.tag;
     try { return page(el, p, args[1] || 'oversikt', args.slice(2)); } finally { ctx.hideTag = null; }
   }
+  el.style.removeProperty('--pc');
   overview(el);
 }
 
@@ -68,6 +69,7 @@ function page(el, p, tab, rest) {
   const tabs = TABS.filter(([k]) => k !== 'produktion' || hasProd);
   const counts = { team: safeCount(() => teamFor(p.tag).length), uppgifter: p.tasks.length, anteckningar: p.notes.length, kalender: p.events.filter(e => evDay(e) >= todayStr()).length, samlingar: p.rows.length };
   const arch = isArchived(p.tag);
+  el.style.setProperty('--pc', tagColor(p.tag));
   el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
     head(`<span class="ptag" style="--tc:${tagColor(p.tag)}">${esc(p.tag.slice(1))}</span>${esc(p.name)}`, [c.phase, c.client].filter(Boolean).map(esc).join(' · '),
       `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +

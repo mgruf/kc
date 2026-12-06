@@ -211,6 +211,7 @@ setDockProvider(tab => {
 });
 document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
+(() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], projekt: ['folder', '#A0703C'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
 document.getElementById('railFoot').innerHTML = `<button data-railmore data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button>`;
 if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
