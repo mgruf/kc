@@ -1,0 +1,50 @@
+/* KC – Produktionsplanen i KC:s formspråk 2027 (laddas efter plan-app.css). Samma ytor, färger och former som skin.css. */
+:root {
+  --bg: #FBF9F5; --surface: #FFFFFF; --surface-2: #F4F0E8; --ink: #1E1B16; --muted: #9C958A;
+  --line: #EEE9DF; --line-soft: #F4F0E8; --accent: #D5352B; --focus: #C96442;
+  --weekend: rgba(60, 45, 20, .03); --sel: rgba(60, 45, 20, .055);
+  --shadow-1: 0 1px 2px rgba(60, 45, 20, .05), 0 4px 16px rgba(60, 45, 20, .045);
+  --shadow-2: 0 2px 6px rgba(60, 45, 20, .06), 0 18px 48px rgba(60, 45, 20, .14);
+  --f-mono: var(--f-body);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #171614; --surface: #201F1C; --surface-2: #1C1B19; --ink: #EFECE6; --muted: #746F66; --line: #2B2926; --line-soft: #232220; --accent: #FF6A5E; --focus: #E08A68;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 18px 48px rgba(0, 0, 0, .5); }
+}
+:root[data-theme="dark"] { --bg: #171614; --surface: #201F1C; --surface-2: #1C1B19; --ink: #EFECE6; --muted: #746F66; --line: #2B2926; --line-soft: #232220; --accent: #FF6A5E; --focus: #E08A68; }
+body.v-plan { font-size: 14px; }
+body.v-plan, .v-plan .mono, .v-plan .delta, .key .line .d { font-variant-numeric: tabular-nums; }
+.eyebrow,
+.key h3,
+.tlabel,
+.scen-body h4,
+.hdr .corner,
+.scale .m,
+.row.group .name,
+.field label,
+.help summary,
+details.adv summary,
+.pf-clashes .pf-h,
+.kc-mh { text-transform: none !important; letter-spacing: 0 !important; }
+.eyebrow, .key h3, .tlabel, .scen-body h4, .pf-clashes .pf-h, .kc-mh { font-size: 13px !important; font-weight: 600 !important; color: var(--muted); }
+h1 { letter-spacing: -.028em; font-weight: 700; }
+.btn { border: 0; background: var(--surface); box-shadow: var(--shadow-1); border-radius: 10px; font-weight: 500; font-size: 13.5px; padding: 7px 13px; }
+.btn:hover { box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.btn.primary, .btn.solid, .btn[data-primary] { background: var(--ink); color: var(--bg); }
+select, input[type=text], input[type=date], input[type=number], input:not([type]), textarea { border-radius: 9px !important; border: 1px solid transparent !important; background: var(--surface-2) !important; }
+select:focus, input:focus, textarea:focus { border-color: var(--line) !important; background: var(--surface) !important; outline: 0; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--focus) 60%, transparent); outline-offset: 2px; }
+.seg, .scale { border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 0 !important; padding: 2px; gap: 0; }
+.seg button, .scale button { border: 0 !important; border-radius: 8px; background: none; font-weight: 500; }
+.seg button.on, .seg button[aria-pressed="true"], .scale button.on, .scale button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.panel, .card, .box, .toolbar, .pf-bar, .tools, .gwrap, .grid-wrap { border-radius: 18px; }
+dialog { border: 0; border-radius: 22px; box-shadow: var(--shadow-2); }
+dialog::backdrop { background: rgba(30, 24, 14, .22); backdrop-filter: blur(3px); }
+.toast { border-radius: 12px; box-shadow: var(--shadow-2); }
+.row.group .name { font-weight: 650 !important; font-size: 13px; }
+.hdr .corner { font-size: 12px !important; font-weight: 600; color: var(--muted); }
+.delta { border-radius: 999px; }
+.alert, .warn, .pf-note { border-radius: 14px; border-left: 0 !important; }
+.seg button[aria-pressed="true"], .v-plan .seg button[aria-pressed="true"] { background: var(--surface) !important; color: var(--ink) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.seg button + button { border-left: 0 !important; }
+.seg button { color: var(--muted); padding: 5px 11px; }

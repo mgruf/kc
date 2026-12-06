@@ -328,3 +328,28 @@ details#tBlock { border: 0; background: var(--sunk); border-radius: 12px; }
 .notes-wrap { grid-template-columns: minmax(0, 1fr); } @media (min-width: 900px) { .notes-wrap { grid-template-columns: 200px minmax(0, 1fr); } }
 .v-kalender .kdh a { flex: none; } .v-kalender .kdh .wx { margin-left: auto; min-width: 0; overflow: hidden; }
 .links > :not(a):not(button) { flex: 1 1 100%; }
+
+/* ---------- dialoger som sidor: egenskapsrader (Notion) ---------- */
+dialog .props { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 4px; }
+dialog .prop { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: start; gap: 10px; min-height: 36px; }
+dialog .prop .pk { font-size: 13.5px; color: var(--ink-3); padding-top: 8px; }
+dialog .prop .pval { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+dialog .prop .pval > input, dialog .prop .pval > select, dialog .prop .row.when input { background: transparent !important; border: 1px solid transparent !important; border-radius: 8px !important; padding: 6px 8px !important; width: auto; min-width: 0; font-size: 14.5px; }
+dialog .prop .pval > input:hover, dialog .prop .pval > select:hover, dialog .prop .row.when input:hover { background: var(--sel) !important; }
+dialog .prop .pval > input:focus, dialog .prop .pval > select:focus, dialog .prop .row.when input:focus { background: var(--surface) !important; border-color: var(--line-2) !important; }
+dialog .prop .pval > #tContact, dialog .prop .pval > #eLoc { flex: 1 1 100%; }
+dialog .prop .pval > select { appearance: none; -webkit-appearance: none; padding-right: 8px !important; cursor: pointer; }
+dialog .prop .quick { margin: 0; flex: 1 1 100%; padding: 0 0 4px 6px; }
+dialog .prop .quick button { font-size: 12px; padding: 4px 9px; }
+dialog .prop .row.when { gap: 2px; flex-wrap: wrap; align-items: center; }
+dialog .prop .row.when input[type=date], dialog .prop .row.when input[type=time] { flex: 0 0 auto; }
+dialog .prop label.inline { font-size: 13.5px; color: var(--ink-2); padding: 0 8px; }
+dialog .prop .tagpick { padding: 4px 0 0 6px; }
+dialog .prop .tagpick:empty { display: block; }
+dialog .prop .tagpick:empty::before { content: "Inga projekt"; color: var(--ink-3); font-size: 14px; }
+dialog .prop:has(> .pval > select[hidden]:only-child), dialog .prop:has(> .pval > input[hidden]:only-child) { display: none; }
+dialog textarea#tNotes, dialog textarea#eDesc { background: transparent !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; padding: 12px 0 !important; min-height: 90px; resize: vertical; }
+dialog textarea#tNotes:focus, dialog textarea#eDesc:focus { background: transparent !important; }
+@media (max-width: 480px) { dialog .prop { grid-template-columns: 74px minmax(0, 1fr); } }
+dialog:focus { outline: 0; }
+dialog textarea.big-input { resize: none; overflow: hidden; line-height: 1.25; min-height: 0; display: block; width: 100%; }

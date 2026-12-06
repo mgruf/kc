@@ -49,17 +49,25 @@ export function section(id, title, n, body, extra = '', action = '') {
 }
 export const empty = s => `<p class="empty">${s}</p>`;
 
+// Befintlig sak: fokus på själva rutan i stället för titeln (ingen markör i titeln, inget tangentbord på mobilen).
+// Titlar som textrutor som växer (radbryts på mobilen); Enter sparar.
+const growTitle = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+document.addEventListener('input', e => { if (e.target.matches?.('textarea.grow')) growTitle(e.target); });
+document.addEventListener('keydown', e => { if (e.target.matches?.('textarea.grow') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form?.requestSubmit(); } });
+const calmFocus = d => { d.setAttribute('tabindex', '-1'); document.activeElement?.blur(); d.focus({ preventScroll: true }); d.querySelectorAll('textarea.grow').forEach(growTitle); };
+
 // ---------- ark (dialoger) ----------
 const DIALOGS = `
 <dialog id="taskDlg" class="sheet">
   <form id="taskForm">
-    <input id="tTitle" class="big-input" placeholder="Uppgift" autocomplete="off" required>
-    <div class="row"><input type="date" id="tDue" aria-label="Datum"><select id="tList" aria-label="Lista"></select></div>
-    <div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div>
-    <input id="tContact" placeholder="Kontakt – namn &lt;adress&gt;" list="contactList" autocomplete="off">
-    <datalist id="contactList"></datalist>
-    <div class="tagpick" id="tTags"></div>
-    <textarea id="tNotes" rows="5" placeholder="Anteckning"></textarea>
+    <textarea id="tTitle" class="big-input grow" placeholder="Uppgift" rows="1" required></textarea>
+    <div class="props">
+      <div class="prop"><span class="pk">Datum</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
+      <div class="prop"><span class="pk">Lista</span><div class="pval"><select id="tList" aria-label="Lista"></select></div></div>
+      <div class="prop"><span class="pk">Kontakt</span><div class="pval"><input id="tContact" placeholder="Tom – skriv ett namn" list="contactList" autocomplete="off"><datalist id="contactList"></datalist></div></div>
+      <div class="prop"><span class="pk">Projekt</span><div class="pval"><div class="tagpick" id="tTags"></div></div></div>
+    </div>
+    <textarea id="tNotes" rows="5" placeholder="Anteckning, steg eller länkar …"></textarea>
     <details id="tBlock"><summary>Boka tid i kalendern</summary>
       <div class="row"><input type="date" id="tbDate"><input type="time" id="tbTime" step="900">
         <select id="tbLen"><option value="30">30 min</option><option value="60" selected>1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option><option value="180">3 tim</option><option value="240">4 tim</option></select></div>
@@ -71,11 +79,12 @@ const DIALOGS = `
 </dialog>
 <dialog id="evDlg" class="sheet">
   <form id="evForm">
-    <input id="eTitle" class="big-input" placeholder="Händelse" autocomplete="off" required>
-    <div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="900" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="900" aria-label="Slut"><input type="date" id="eEndDate" aria-label="Sista dag" hidden></div>
-    <label class="inline"><input type="checkbox" id="eAllDay"> Heldag</label>
-    <select id="eCal" aria-label="Kalender"></select>
-    <input id="eLoc" placeholder="Plats" autocomplete="off">
+    <textarea id="eTitle" class="big-input grow" placeholder="Händelse" rows="1" required></textarea>
+    <div class="props">
+      <div class="prop"><span class="pk">Tid</span><div class="pval"><div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="900" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="900" aria-label="Slut"><input type="date" id="eEndDate" aria-label="Sista dag" hidden></div><label class="inline"><input type="checkbox" id="eAllDay"> Heldag</label></div></div>
+      <div class="prop"><span class="pk">Kalender</span><div class="pval"><select id="eCal" aria-label="Kalender"></select></div></div>
+      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Tom" autocomplete="off"></div></div>
+    </div>
     <textarea id="eDesc" rows="4" placeholder="Beskrivning"></textarea>
     <div class="escope" id="eScope" hidden><span>Återkommande:</span><label><input type="radio" name="eScope" value="one" checked> Bara den här</label><label><input type="radio" name="eScope" value="all"> Hela serien</label><small id="eScopeHint"></small></div>
     <div class="emore" id="eMore"></div>
@@ -157,7 +166,7 @@ export function openTask(id, preset = {}) {
     t.link && `<a href="${esc(t.link)}" target="_blank" rel="noopener">Öppna i Tasks</a>`,
     `<a href="#" data-delegate>Delegera…</a>`,
   ].filter(Boolean).join('') + (t ? `<div class="dlg-rel">${safeRel(() => relatedHtml('task', t.id, cleanTitle(t.title), { compact: true }))}</div>` : '');
-  $('#taskDlg').showModal();
+  $('#taskDlg').showModal(); $$('#taskDlg textarea.grow').forEach(growTitle); if (t) calmFocus($('#taskDlg'));
   if (!t) setTimeout(() => $('#tTitle').focus(), 30);
 }
 function drawTagPick() {
@@ -290,7 +299,7 @@ export function openEvent(id, start, preset = {}) {
     e.calId && `<a href="${esc(gcalLink(e))}" target="_blank" rel="noopener">Öppna i Google Kalender</a>`,
     `<a href="${claudeUrl('Kalenderhändelse: ' + e.title + ' ' + (e.allDay ? e.start : new Date(e.start).toLocaleString('sv-SE')) + (e.location ? ', ' + e.location : '') + (e.description ? '\n' + e.description : ''))}" target="_blank" rel="noopener">Fråga Claude</a>`,
   ].filter(Boolean).join('') + (isNew ? '' : `<div class="dlg-rel">${safeRel(() => relatedHtml('event', eventKey(e), e.title, { compact: true }))}</div>`);
-  $('#evDlg').showModal();
+  $('#evDlg').showModal(); $$('#evDlg textarea.grow').forEach(growTitle); if (!isNew) calmFocus($('#evDlg'));
   if (isNew) setTimeout(() => { const i = $('#eTitle'); i.focus(); i.setSelectionRange(0, 0); }, 30);
 }
 // ---------- deltagare, svar, Meet (Kalender 2) ----------

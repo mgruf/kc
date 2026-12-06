@@ -21,7 +21,11 @@ export function render(el, args) {
   el.innerHTML = `<div class="v-plan-host">${head(title, '', act)}<div class="v-plan-tabs"></div>
     <iframe class="v-plan-frame" data-key="${esc(key)}" title="${esc(title)}" src="plan.html?src=${encodeURIComponent(src)}#${encodeURIComponent(tag || 'pf')}"></iframe></div>`;
   el.querySelector('.v-plan-tabs').replaceWith(tabsEl(tag));
+  // Planytan tar fokus när den laddats och drar då sidan nedåt – håll sidan överst om ingen har scrollat själv.
+  const t0 = Date.now(), fr = el.querySelector('iframe.v-plan-frame');
+  fr.addEventListener('load', () => { const keep = () => { if (Date.now() - t0 < 8000 && window.scrollY > 0 && !window._userScrolled) window.scrollTo(0, 0); }; keep(); setTimeout(keep, 300); setTimeout(keep, 1200); });
 }
+['wheel', 'touchmove', 'keydown'].forEach(ev => window.addEventListener(ev, () => { window._userScrolled = true; clearTimeout(window._usT); window._usT = setTimeout(() => { window._userScrolled = false; }, 4000); }, { passive: true }));
 
 /** Planen inbäddad i projektsidans flik Plan (samma yta, utan egen rubrik). */
 export function embedPlan(box, tag) {
