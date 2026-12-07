@@ -87,7 +87,10 @@ export function merge() {
     out.taskLists = out.taskLists.filter(l => !dupLists.has(l.id));
     out.tasks = out.tasks.filter(t => !dupLists.has(t.listId)); out.doneTasks = out.doneTasks.filter(t => !dupLists.has(t.listId));
     const ac = new Set(out.calendars.filter(c => c._src === 'apple').map(c => nm(c.name)));
-    const dupCals = new Set(out.calendars.filter(c => c._src !== 'apple' && /import\.calendar\.google\.com/.test(c.id) && ac.has(nm(c.name))).map(c => c.id));
+    const imp = (id, name) => /import\.calendar\.google\.com/.test(id || '') || /\(icloud\)/i.test(name || '');
+    const dupCals = new Set(out.calendars.filter(c => c._src !== 'apple' && imp(c.id, c.name) && ac.has(nm(c.name))).map(c => c.id));
+    // Importerade kalendrar som bara syns via sina händelser (inte i kalenderlistan) räknas också.
+    out.events.forEach(e => { if (e._src !== 'apple' && e.calId && imp(e.calId, e.cal) && ac.has(nm(e.cal))) dupCals.add(e.calId); });
     out.calendars = out.calendars.filter(c => !dupCals.has(c.id)); out.events = out.events.filter(e => !dupCals.has(e.calId));
   }
   out.events.sort((a, b) => String(a.start).localeCompare(String(b.start)));
