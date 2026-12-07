@@ -124,6 +124,10 @@ const DIALOGS = `
     <div id="setupApple" hidden><label class="lbl">Apple på den här enheten</label>
       <label class="inline"><input type="checkbox" id="setupAppleOn"> Visa Apple Kalender, Påminnelser och Kontakter (privat)</label>
       <p class="hint" id="setupAppleHint"></p></div>
+    <div id="setupNotif" hidden><label class="lbl">Notiser på den här enheten</label>
+      <label class="inline"><input type="checkbox" id="setupNotifOn"> Avisera klockslag på uppgifter, deadlines och morgonläget</label>
+      <label class="inline">Morgonläget kl <input type="time" id="setupNotifTime" style="width:auto"></label>
+      <p class="hint" id="setupNotifHint">Notiserna schemaläggs på enheten när KC hämtar nytt. Inget skickas någon annanstans.</p></div>
     <label class="lbl">Claude i KC (valfritt)</label>
     <input id="setupClaude" type="password" autocomplete="off" placeholder="API-nyckel från console.anthropic.com (sk-ant-…)">
     <p class="hint" id="setupClaudeHint">Nyckeln sparas i ditt Apps Script, inte i webbläsaren. Lämna tomt för att behålla den som finns.</p>
@@ -498,6 +502,9 @@ export function openSetup() {
   $('#setupUrl').value = s[0]?.url || ''; $('#setupKey').value = s[0]?.key || '';
   const pv = s.find(x => x.id === 'privat'); $('#setupUrl2').value = pv?.url || ''; $('#setupKey2').value = pv?.key || '';
   $('#setupApple').hidden = !hasApple();
+  $('#setupNotif').hidden = !hasApple();
+  if (hasApple()) { $('#setupNotifOn').checked = store.get('pref_notif', true) !== false; $('#setupNotifTime').value = store.get('pref_notif_morning', '07:30');
+    native('notifyStatus').then(r => { if (r.notify === 'nej') $('#setupNotifHint').textContent = 'Notiser är avstängda för KC i Systeminställningar. Slå på dem där.'; }).catch(() => {}); }
   if (hasApple()) {
     $('#setupAppleOn').checked = store.get('apple', true) !== false;
     native('status').then(r => { $('#setupAppleHint').textContent = `Kalender: ${r.calendar} · Påminnelser: ${r.reminders} · Kontakter: ${r.contacts}. Bara iCloud-kalendrar och -kontakter visas här; Bigster kommer från Google. Påminnelselistor som speglar en Google Tasks-lista visas en gång.`; }).catch(() => {});
@@ -514,6 +521,7 @@ function bindSetup() {
     const list = [{ id: 'jobb', label: 'Jobb', url: $('#setupUrl').value.trim(), key: $('#setupKey').value.trim() }];
     if ($('#setupUrl2').value.trim() && $('#setupKey2').value.trim()) list.push({ id: 'privat', label: 'Privat', url: $('#setupUrl2').value.trim(), key: $('#setupKey2').value.trim() });
     setSources(list);
+    if (hasApple()) { store.set('pref_notif', $('#setupNotifOn').checked); store.set('pref_notif_morning', $('#setupNotifTime').value || '07:30'); }
     if (hasApple()) { const on = $('#setupAppleOn').checked; store.set('apple', on); if (on) native('access').catch(() => {}); else delete S.raw.apple; }
     const ck = $('#setupClaude').value.trim(); $('#setupClaude').value = '';
     if (ck) api('claudeKey', { claudeKey: ck }, true).then(() => { toast('Claude är kopplad'); refresh(); }).catch(e => toast('Claude-nyckeln sparades inte – ' + e.message));

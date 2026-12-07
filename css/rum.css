@@ -765,3 +765,37 @@ a.tav:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, transparen
 @media (max-width: 1000px) { .v-anteckning .npage { grid-template-columns: minmax(0, 1fr); } .v-anteckning .nside { position: static; } }
 .natt { margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 13px; color: var(--ink-2); max-width: 720px; }
 .v-uppgifter .tprow .flg .ico { color: #E8833A; } .v-uppgifter .tprow .tdl .ico { color: inherit; }
+
+/* ===== Vanor (261207 kväll) ===== */
+.vn { padding: 2px 0; }
+.vn-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; box-shadow: 0 -1px 0 var(--line); }
+.vn-row:first-child { box-shadow: none; }
+.vn-check { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.6px color-mix(in srgb, var(--tc) 55%, var(--line-2)); transition: background .15s, transform .15s; }
+.vn-check:hover { background: color-mix(in srgb, var(--tc) 14%, transparent); color: color-mix(in srgb, var(--tc) 60%, transparent); }
+.vn-check.on { background: var(--tc); color: #fff; box-shadow: none; }
+.vn-check:active { transform: scale(.9); }
+.vn-name { flex: 1; min-width: 0; text-align: left; font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.vn-week { display: flex; gap: 3px; flex: none; }
+.vn-week button { width: 20px; height: 20px; border-radius: 50%; font-size: 9.5px; font-weight: 650; color: var(--ink-3); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.vn-week button.on { background: color-mix(in srgb, var(--tc) 78%, var(--surface)); color: #fff; }
+.vn-week button.today { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px color-mix(in srgb, var(--tc) 55%, transparent); }
+.vn-week button.future { opacity: .4; }
+.vn-streak { width: 34px; text-align: right; font-size: 11.5px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
+.vn-streak.hot { color: #E8833A; }
+.vn-empty { margin: 6px 0 2px; font-size: 13.5px; color: var(--ink-3); }
+.vn-add { display: flex; gap: 6px; padding: 8px 0 4px; box-shadow: 0 -1px 0 var(--line); margin-top: 2px; }
+.vn-add input { flex: 1; min-width: 0; height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--ink) 5%, transparent); box-shadow: none; font-size: 13px; }
+.vn-add input:focus { background: var(--surface); box-shadow: 0 0 0 1px var(--line-2); outline: 0; }
+.vn-add .qb { height: 28px; }
+
+/* ---------- mötesuppföljning (Idag) ---------- */
+.mf{border:1px solid var(--line);border-left:3px solid var(--tc,var(--ink));border-radius:14px;padding:14px 16px;margin:0 0 18px;background:var(--card,var(--bg))}
+.mf header{display:flex;align-items:center;gap:10px}
+.mf .mf-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.mf .mf-t small{color:var(--mute);font-size:12px}
+.mf .mf-t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mf textarea{width:100%;margin:12px 0 10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:transparent;color:inherit;resize:none;min-height:56px}
+.mf textarea:focus{outline:none;border-color:var(--ink)}
+.mf footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mf .mf-hint{color:var(--mute);font-size:12px;margin-left:auto}
+@media (max-width:640px){.mf .mf-hint{margin-left:0;width:100%}}

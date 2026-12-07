@@ -1,4 +1,5 @@
 /* KC – skal: navigering, rendering, globala klick, kortkommandon, drag. */
+import { syncNative, nativeReady } from './notify.js';
 import {
   S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge, api,
   fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
@@ -303,6 +304,8 @@ window.kcSummary = () => {
 let lastBadge = -1;
 const postBadge = () => { if (!NATIVE || !S.data) return; const n = fireCount(); if (n !== lastBadge) { lastBadge = n; try { window.webkit.messageHandlers.kc.postMessage({ badge: n }); } catch {} } };
 
+on('render', () => syncNative(window.kcSummary));
+nativeReady();
 handleShareRoute();
 parseRoute();
 merge();

@@ -1,8 +1,9 @@
 /* IDAG – dashboarden. Widgets i ett rutnät som man väljer, flyttar och storleksändrar själv (Anpassa).
    Layouten sparas i Apps Script under '_IDAG' och följer med mellan dator och telefon. */
+import { vanor, vanorHtml, bindVanor, doneOn } from '../vanor.js';
 import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
-  S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
+  S, store, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
   tasks, eventsOnce as events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
   cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor,
 } from '../core.js';
@@ -169,6 +170,7 @@ export function render(el) {
     ${cover(dayline())}
     <div class="id-cols">
       <div class="id-main">
+        ${followUpHtml()}
         <section class="mp-need ${fireRows ? '' : 'quiet'}"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3>${f.length ? `<span class="mp-n">${f.length}</span>` : `<span class="mp-calm">${late ? `Lugnt, ${late} försenade` : 'Inget brinner'}</span>`}${f.length ? '<span class="sp"></span>' : ''}<button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad tar jag först?</button><button class="qb sm" data-planday>Planera dagen</button></header>
           ${fireRows}</section>
         ${sec('os-todo', 'Att göra idag', 'check', tt.list.length, (tt.list.filter(x => !isFire(x)).slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (tt.list.length > 9 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 9} till</a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
@@ -177,6 +179,7 @@ export function render(el) {
       <aside class="id-side">
         ${nextEv ? `<a class="mp-next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="mp-nk">${new Date(nextEv.start) <= now ? 'Pågår' : 'Härnäst'}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="mp-nt">${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ' · ' + esc(nextEv.location) : ''}</span></a>` : ''}
         ${sec('os-cal', 'Kalender', 'calendar', dayItems(t).timed.filter(e => new Date(e.end) > now && modeCls(e.mode) === '').length, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
+        ${modeCls('privat') === null ? '' : `<div class="${modeCls('privat')}">${sec('os-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml(), '', 'vn-sec')}</div>`}
         ${hasDrive() ? sec('os-files', 'Senaste filer', 'folder', 0, `<div class="os-files list" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
       </aside>
     </div>
@@ -188,7 +191,7 @@ export function render(el) {
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
   </div>`;
-  bind(el);
+  bind(el); bindVanor(el); bindFollowUp(el);
   if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
 }
 const hasDrive = () => sources().some(s => S.raw[s.id]?.drive);
@@ -210,6 +213,46 @@ function cover(mid = '') {
     ${mid}
     ${S.data ? widget('capture') : ''}
   </header>`;
+}
+// ---------- mötesuppföljning: när ett möte är slut frågar KC vad som blev bestämt ----------
+const MF_PROMPT = `Jag har precis haft det här mötet. Gör om mina anteckningar till:
+1. **Uppgifter** som kc-uppgifter – en per åtagande. Ange vem det gäller (@namn om det är någon annan än jag), datum om det nämns, och projektets tagg om mötet hör till ett projekt.
+2. **Beslut** – korta punkter med det som blev bestämt.
+3. **Öppna frågor** – det som inte blev avgjort.
+Hitta inte på något som inte står i anteckningarna. Svenska, kort.`;
+const mfDone = () => store.get('mf_done', []);
+const mfKey = e => `${e.id}|${e.start}`;
+/** Senaste mötet som slutat de senaste fyra timmarna och inte följts upp (eget läge, minst en kvart långt). */
+function meetingToFollowUp() {
+  const now = new Date(), t = todayStr(), done = new Set(mfDone());
+  return dayItems(t).timed.filter(e => modeCls(e.mode) === '' && new Date(e.end) <= now && now - new Date(e.end) < 4 * 3600e3 && new Date(e.end) - new Date(e.start) >= 15 * 60e3 && !done.has(mfKey(e)))
+    .sort((a, b) => String(b.end).localeCompare(String(a.end)))[0] || null;
+}
+function followUpHtml() {
+  const e = meetingToFollowUp(); if (!e) return '';
+  return `<section class="mf" data-mf="${esc(mfKey(e))}" style="--tc:${evColor(e)}">
+    <header><span class="mp-ic">${icon('calendar', 15)}</span><div class="mf-t"><small>Mötet är slut, ${hhmm(e.start)}–${hhmm(e.end)}</small><b>${esc(cleanTitle(e.title))}</b></div><button class="qb sm" data-mfskip>Inget att följa upp</button></header>
+    <textarea data-mftext rows="2" placeholder="Vad blev bestämt? Skriv eller diktera några rader."></textarea>
+    <footer><button class="qb sm solid" data-mfgo>${icon('spark', 13)}Gör förslag</button><a class="qb sm" href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}">Öppna mötet</a><span class="mf-hint">Du godkänner varje förslag innan något sparas.</span></footer>
+  </section>`;
+}
+function bindFollowUp(el) {
+  const box = el.querySelector('.mf'); if (!box) return;
+  const key = box.dataset.mf, mark = () => { store.set('mf_done', [...mfDone().slice(-60), key]); emit('render'); };
+  box.querySelector('[data-mfskip]').onclick = mark;
+  const ta = box.querySelector('[data-mftext]');
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(280, ta.scrollHeight + 2) + 'px'; });
+  box.querySelector('[data-mfgo]').onclick = () => {
+    const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+    const e = dayItems(todayStr()).timed.find(x => mfKey(x) === key); if (!e) return mark();
+    const who = (e.attendees || []).map(a => a.name || a.email).filter(Boolean).slice(0, 12).join(', ');
+    const tag = (e.tags || []).find(g => !/^#\d{6}$/.test(g)) || '';
+    import('../claude.js').then(c => {
+      c.open({ label: cleanTitle(e.title), text: `Möte: ${cleanTitle(e.title)}\nTid: ${e.start} – ${e.end}${who ? '\nDeltagare: ' + who : ''}${tag ? '\nProjekt: ' + tag : ''}\n\nMina anteckningar från mötet:\n${text}` });
+      c.ask(MF_PROMPT, 'Följ upp mötet');
+    });
+    ta.blur(); mark();
+  };
 }
 /** Dagslinjen: hela dagen som en horisont. Möten som staplar, solen står där klockan är, luckorna syns direkt. */
 function dayline() {
