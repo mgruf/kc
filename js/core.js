@@ -109,7 +109,7 @@ export async function refresh() {
     if (!list.length) { emit('setup'); setSync(''); return; }
     // Varje källa ritas så fort den svarar – den snabbaste (Apple, sedan privat) väntar inte på den långsammaste.
     let got = 0;
-    const results = await Promise.allSettled(list.map(s => api('data', { days: 15 }, false, s.id).then(d => { S.raw[s.id] = d; if (++got < list.length && S.data) { merge(); emit('render'); } return d; })));
+    const results = await Promise.allSettled(list.map(s => { const old = S.raw[s.id], nv = old?.notes && old.notesUpdated ? { nv: old.notesUpdated } : {}; return api('data', { days: 15, ...nv }, false, s.id).then(d => { if (d.notesSame && old?.notes) d.notes = old.notes; else if (!Array.isArray(d.notes)) d.notes = []; S.raw[s.id] = d; if (++got < list.length && S.data) { merge(); emit('render'); } return d; }); }));
     const failed = results.filter(r => r.status === 'rejected');
     if (failed.length === results.length) {
       const msg = failed[0].reason?.message;
