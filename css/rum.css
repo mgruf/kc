@@ -446,3 +446,119 @@ input.tsearch, .tsearch.wide, .nsearch { border: 0; border-radius: 999px; backgr
 @media (max-width: 899px) { .mp-need .mp-h .mp-calm { order: 5; flex: 1 1 100%; margin: 2px 0 0; } }
 .dl-ev.item.ghost { top: calc(var(--lanes) * var(--rowh) - 2px); height: 5px; min-width: 3px; padding: 0; border-radius: 3px; box-shadow: none; background: color-mix(in srgb, var(--tc) 55%, var(--surface)); opacity: .7; }
 .dl-ev.item.ghost:hover { opacity: 1; background: var(--tc); }
+
+/* ===== Uppgifter 4: täta rader där all metadata syns, kanban som kort (261207 natt) ===== */
+.rtiles { grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+.v-uppgifter .tpnav a.rtile { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; border-radius: 10px; grid-template: none; }
+.v-uppgifter .tpnav a.rtile .rt-ic { width: 22px; height: 22px; flex: none; }
+.v-uppgifter .tpnav a.rtile .rt-ic .ico { width: 13px; height: 13px; }
+.v-uppgifter .tpnav a.rtile .rt-l { order: 2; flex: 1; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-uppgifter .tpnav a.rtile b { order: 3; font-size: 14px; font-weight: 700; }
+.v-uppgifter .tpnav a { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+.v-uppgifter .tpnav .grp { margin-top: 12px; }
+@media (min-width: 900px) {
+  .v-uppgifter .tp, .v-uppgifter .tp.home { grid-template-columns: 228px minmax(0, 1fr); }
+  .v-uppgifter .tpmain { padding: 0 28px 80px; }
+  .v-uppgifter .tphead { padding-top: 16px; padding-bottom: 6px; }
+  .v-uppgifter .tphead h1 { font-size: 24px; }
+  .v-uppgifter .tpbody { max-width: 1040px; }
+}
+.v-uppgifter .tprow.item { padding: 7px 4px 7px 14px; gap: 10px; align-items: flex-start; }
+.v-uppgifter .tprow .rib { top: 9px; bottom: 9px; }
+.v-uppgifter .tprow .main { min-width: 0; flex: 1; }
+.v-uppgifter .tprow .main .title { font-size: 14.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v-uppgifter .tprow .tsn { gap: 4px 6px; margin-top: 3px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
+.v-uppgifter .tprow .tsn > * { flex: none; }
+.v-uppgifter .tprow .tsn .sn { flex: 1 1 0; min-width: 40px; font-size: 12.5px; color: var(--ink-3); }
+.mc { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 5%, transparent); white-space: nowrap; text-decoration: none; }
+.mc .ico { opacity: .75; }
+.mc.ls { background: color-mix(in srgb, var(--lc) 12%, transparent); color: color-mix(in srgb, var(--lc) 55%, var(--ink)); }
+.mc.ls i { width: 6px; height: 6px; border-radius: 50%; background: var(--lc); }
+.mc.dl { background: color-mix(in srgb, var(--warn, #D98A1F) 14%, transparent); color: color-mix(in srgb, #D98A1F 70%, var(--ink)); }
+.mc.dl.red { background: color-mix(in srgb, var(--fire) 13%, transparent); color: var(--fire); }
+a.mc.lk:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.v-uppgifter .tprow .tsn .pchip, .v-uppgifter .tprow .tsn .cxc { height: 19px; font-size: 11.5px; }
+.v-uppgifter .tprow .tsn .tags { display: inline-flex; gap: 4px; margin: 0; }
+.v-uppgifter .tprow .meta { padding-top: 1px; gap: 4px; }
+.v-uppgifter .tprow .tdate { font-size: 12.5px; font-weight: 500; }
+.v-uppgifter .tp.compact .tprow.item { padding-top: 4px; padding-bottom: 4px; }
+.v-uppgifter .tp.compact .tprow .main { display: flex; align-items: center; gap: 10px; }
+.v-uppgifter .tp.compact .tprow .main .title { flex: 0 1 auto; -webkit-line-clamp: 1; }
+.v-uppgifter .tp.compact .tprow .tsn { margin: 0; flex: 1 1 0; min-width: 0; }
+.v-uppgifter .tpsec { margin-top: 14px; }
+/* kanban: kolumner på duken, uppgifter som kort */
+.v-uppgifter .tpboard { gap: 12px; padding-top: 10px; }
+.v-uppgifter .tpboard .kcol { flex: 0 0 300px; background: var(--canvas); border-radius: 14px; padding: 10px 8px 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.v-uppgifter .tpboard .kh { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 650; color: var(--ink); padding: 2px 6px 10px; }
+.v-uppgifter .tpboard .kh .n { font-size: 11.5px; font-weight: 600; color: var(--ink-2); padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.v-uppgifter .tpboard .kh .sw { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+.v-uppgifter .tpboard .kbody { gap: 8px; padding: 1px 1px 2px; }
+.v-uppgifter .tpboard .tprow.item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 9px; padding: 11px 12px 9px; border: 0; border-radius: 11px; background: var(--card); box-shadow: var(--emb); cursor: grab; }
+.v-uppgifter .tpboard .tprow.item:hover { box-shadow: var(--emb-h); background: var(--card); }
+.v-uppgifter .tpboard .tprow .rib { left: 0; top: 0; bottom: auto; width: 100%; height: 3px; border-radius: 11px 11px 0 0; opacity: 1; }
+.v-uppgifter .tpboard .tprow .main { grid-column: 2; }
+.v-uppgifter .tpboard .tprow .main .title { -webkit-line-clamp: 4; font-weight: 550; }
+.v-uppgifter .tpboard .tprow .tsn { flex-wrap: wrap; overflow: visible; margin-top: 7px; }
+.v-uppgifter .tpboard .tprow .tsn .sn { flex: 1 1 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; order: -1; margin-bottom: 4px; }
+.v-uppgifter .tpboard .tprow .tsn .mc.ls { display: none; }
+.v-uppgifter .tpboard .tprow .meta { grid-column: 1 / -1; width: auto; margin: 2px 0 0; padding-top: 7px; box-shadow: 0 -1px 0 var(--line); justify-content: space-between; align-self: auto; }
+.v-uppgifter .tpboard .tprow .tdate { text-align: left; min-width: 0; }
+.v-uppgifter .tpboard .tprow .more { opacity: .6; }
+.v-uppgifter .tpboard .kadd { padding: 8px 10px; border-radius: 9px; }
+.v-uppgifter .tpboard .kadd:hover { background: var(--sel); color: var(--ink); }
+.v-uppgifter .tprow a.mc, .mc { display: inline-flex; flex-direction: row; }
+/* smarta vyer som rader (inte brickor) */
+.rtiles { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.v-uppgifter .tpnav a.rtile, .v-uppgifter .tpnav a.rtile:hover { background: none; box-shadow: none; transform: none; padding: 4px 8px; border-radius: 8px; }
+.v-uppgifter .tpnav a.rtile:hover { background: var(--sel); }
+.v-uppgifter .tpnav a.rtile.on { background: var(--surface); box-shadow: var(--emb); }
+.v-uppgifter .tpnav a.rtile.on b, .v-uppgifter .tpnav a.rtile.on .rt-l { color: var(--ink); }
+.v-uppgifter .tpnav a.rtile .rt-ic, .v-uppgifter .tpnav a.rtile.on .rt-ic { background: var(--tc); color: #fff; border-radius: 50%; display: grid; place-items: center; }
+.v-uppgifter .tpnav a.rtile .rt-l { font-size: 13.5px; font-weight: 500; }
+.v-uppgifter .tpnav a.rtile b { font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+@media (min-width: 900px) { .v-uppgifter .tp .tpside { min-height: calc(100vh - var(--barh)); } }
+
+/* ===== Kalender 3: hela fönstret, en verktygsrad, kalenderlista med färg och ordning (261207 natt) ===== */
+@media (min-width: 900px) { .v-kalender.view { padding: 10px 18px 0; } }
+.kbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.kbar h1 { margin: 0 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.kbar .ksub { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.kbar .sp { flex: 1; }
+.kbar .knav { display: flex; gap: 4px; }
+.kbar .ksets { display: flex; gap: 4px; }
+.v-kalender .ktools { margin-bottom: 8px; gap: 6px; }
+.krow2 { display: flex; align-items: center; gap: 8px; }
+.krow2 .kqwrap { flex: 1; min-width: 180px; }
+.v-kalender .kq { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); box-shadow: none; font-size: 13.5px; width: 100%; }
+.v-kalender .kq:focus { background: var(--surface); box-shadow: 0 0 0 1px var(--line-2), 0 0 0 4px color-mix(in srgb, var(--ink) 6%, transparent); outline: 0; }
+.v-kalender .kbtns { flex-wrap: nowrap; gap: 5px; }
+.v-kalender .kbtns .qb { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.v-kalender .qb.on { background: var(--sel); }
+.kpn { font-size: 10.5px; font-weight: 700; min-width: 16px; height: 16px; line-height: 16px; padding: 0 4px; border-radius: 8px; background: var(--fire); color: #fff; text-align: center; }
+.v-kalender .kwrap.noplan { grid-template-columns: minmax(0, 1fr); }
+.v-kalender .kal.withpanel .kmainwrap { grid-template-columns: 232px minmax(0, 1fr); gap: 16px; }
+.v-kalender .kgrid { border-radius: 12px; }
+@media (max-width: 1180px) { .kbar .ksets { display: none; } .v-kalender .kbtns .qb[data-kblock], .v-kalender .kbtns .qb[data-khidewe] { display: none; } }
+@media (max-width: 899px) { .krow2 { flex-direction: column; align-items: stretch; } .v-kalender .kbtns { overflow-x: auto; } .kbar h1 { font-size: 18px; } .kbar .ksub { display: none; } }
+/* kalenderlistan */
+.kpanel .kcal { display: flex; align-items: center; gap: 6px; padding: 3px 2px 3px 0; border-radius: 7px; cursor: default; }
+.kpanel .kcal:hover { background: var(--sel); }
+.kpanel .kcal.dragging { opacity: .4; }
+.kpanel .kcal label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.kpanel .kcal label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpanel .kcal .kgrip { color: var(--ink-3); opacity: 0; cursor: grab; display: grid; width: 14px; flex: none; }
+.kpanel .kcal:hover .kgrip { opacity: .8; }
+@media (hover: none) { .kpanel .kcal .kgrip { opacity: .6; } }
+.kpanel .kcal .kdot { width: 14px; height: 14px; border-radius: 5px; background: var(--tc); flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.kpanel .kcal .kdot:hover { transform: scale(1.18); }
+.kpanel .kcal small { font-size: 10.5px; color: var(--ink-3); }
+.kpanel .kcal input { accent-color: var(--ink); }
+.kcolpop { position: fixed; z-index: 90; width: 204px; padding: 10px; border-radius: 12px; background: var(--card); box-shadow: var(--emb-h), 0 18px 40px -12px rgba(0,0,0,.3); }
+.kcp-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.kcp-g button { aspect-ratio: 1; border-radius: 50%; background: var(--tc); }
+.kcp-g button:hover { transform: scale(1.12); }
+.kcp-g button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tc); }
+.kcp-own { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; box-shadow: 0 -1px 0 var(--line); font-size: 12.5px; color: var(--ink-2); }
+.kcp-own input { width: 34px; height: 22px; padding: 0; border: 0; background: none; }
+.kcp-reset { display: block; width: 100%; margin-top: 6px; padding: 6px; border-radius: 7px; font-size: 12.5px; color: var(--ink-2); text-align: center; }
+.kcp-reset:hover { background: var(--sel); color: var(--ink); }

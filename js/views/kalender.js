@@ -3,8 +3,9 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml,
+  events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
+import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
 import { parseQuick } from '../quickparse.js';
 
@@ -51,9 +52,11 @@ function calendars() {
   (S.data?.calendars || []).forEach(c => m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: !!c.writable, _src: c._src, color: c.color, extra: c.extra, own: c.own }));
   (S.data?.writableCalendars || []).forEach(c => { const x = m.get(c.id); if (x) x.writable = true; else m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: true, _src: c._src }); });
   [...(S.data?.events || []), ...S.extraEvents].forEach(e => { const k = calKey(e); if (!m.has(k)) m.set(k, { id: k, name: e.cal || k, mode: e.mode, writable: !!e.writable, _src: e._src }); });
-  return [...m.values()].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === 'jobb' ? -1 : 1) || String(a.name).localeCompare(String(b.name), 'sv'));
+  const ord = calPrefs().order || [], ix = c => { const i = ord.indexOf(calPrefKey(c)); return i < 0 ? 999 : i; };
+  return [...m.values()].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === 'jobb' ? -1 : 1) || (ix(a) - ix(b)) || (a.extra && !a.own ? 1 : 0) - (b.extra && !b.own ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'sv'));
 }
-const calColor = c => (typeof c === 'object' && c?.color) || (S.data?.calendars || []).find(x => x.id === c || x.name === c)?.color || tagColor('kal:' + (c?.name || c));
+const calColor = c => calColorOf(c);
+const SWATCH = ['#E5484D', '#E8833A', '#D9A21B', '#5FA73A', '#30A46C', '#12A594', '#2E9BD6', '#3A78D6', '#5B5BD6', '#8E5CD9', '#D4497E', '#A0703C', '#8A8A90', '#3C3C40'];
 function builtinSets() {
   const cs = calendars();
   return [
@@ -178,33 +181,37 @@ export function render(el, args) {
   const sub = mode === 'vecka' ? `${shortDate(ymd(r.from))} – ${shortDate(ymd(addDays(r.from, 6)))} ${r.from.getFullYear()}`
     : mode === 'dag' ? `Vecka ${week(d)}${date === todayStr() ? ' · idag' : ''}`
     : mode === 'agenda' ? `${shortDate(ymd(r.from))} – ${shortDate(ymd(addDays(r.to, -1)))}` : '';
-  const nav = `<div class="knav"><button class="btn" data-kgo="prev" aria-label="Föregående">‹</button><button class="btn" data-kgo="today">Idag</button><button class="btn" data-kgo="next" aria-label="Nästa">›</button></div>`;
-  const head = `<header class="vhead khead2"><div><h1>${esc(title)}</h1>${sub ? `<div class="vsub">${esc(sub)}</div>` : ''}</div><div class="vact">${nav}${seg('kalmode', MODES, mode)}</div></header>`;
-
+  const nav = `<div class="knav"><button class="qb icon" data-kgo="prev" aria-label="Föregående">${icon('left', 15)}</button><button class="qb" data-kgo="today">Idag</button><button class="qb icon" data-kgo="next" aria-label="Nästa">${icon('right', 15)}</button></div>`;
   const set = activeSet();
+  const planOn = pref('k_plan', false), planN = S.data ? (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id] && (isFire(x) || isLate(x) || x.due === todayStr())).length : 0;
+  const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
+    <div class="ksets">${allSets().map(s => `<button class="chip ${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>${seg('kalmode', MODES, mode)}</header>`;
   const tools = `<div class="ktools">
-    <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
-    <div class="kbtns">
-      <div class="ksets">${allSets().map(s => `<button class="chip ${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>
-      <button class="btn" data-kpanel title="Välj kalendrar och set">Kalendrar</button>
-      <button class="btn" data-kfind title="Hitta ledig tid (f)">Hitta tid</button>
-      <button class="btn" data-kblock title="Blocka nästa lediga timme (b)">Block</button>
-      <button class="btn ${hideWE() ? 'on' : ''}" data-khidewe title="Dölj helger (h)">${hideWE() ? 'Visa helger' : 'Dölj helger'}</button>
+    <div class="krow2">
+      <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
+      <div class="kbtns">
+        <button class="qb ${pref('k_panel', false) ? 'on' : ''}" data-kpanel title="Välj kalendrar, färg och ordning">${icon('eye', 14)}Kalendrar</button>
+        <button class="qb" data-kfind title="Hitta ledig tid (f)">Hitta tid</button>
+        <button class="qb" data-kblock title="Blocka nästa lediga timme (b)">Block</button>
+        <button class="qb ${hideWE() ? 'on' : ''}" data-khidewe title="Dölj helger (h)">${hideWE() ? 'Visa helger' : 'Dölj helger'}</button>
+        <button class="qb ${planOn ? 'on' : ''}" data-kplan title="Uppgifter att dra in i kalendern">${icon('check', 14)}Att planera${planN ? `<b class="kpn">${planN}</b>` : ''}</button>
+      </div>
     </div>
     ${slots ? `<div class="kslotbar"><span>Lediga tider · ${slots.len} min · ${slots.list.length} förslag</span>${[30, 60, 90, 120].map(n => `<button class="chip ${n === slots.len ? 'on' : ''}" data-kfindlen="${n}">${n < 60 ? n + ' min' : n / 60 + ' tim'}</button>`).join('')}<button class="btn" data-kslotclose>Stäng</button></div>` : ''}
   </div>`;
 
   let body;
   if (mode === 'manad') body = monthHtml(r, date);
-  else if (mode === 'agenda') body = `<div class="kwrap agenda"><div class="kagenda">${agendaHtml(r)}</div>${planHtml(r, mode)}</div>`;
+  else if (mode === 'agenda') body = `<div class="kwrap agenda ${planOn || !isDesk() ? '' : 'noplan'}"><div class="kagenda">${agendaHtml(r)}</div>${planOn || !isDesk() ? planHtml(r, mode) : ''}</div>`;
   else {
     const strip = mode === 'dag' ? weekStrip(d) : '';
-    body = `<div class="kwrap ${mode}">${strip ? `<div class="kstrip-wrap">${strip}</div>` : ''}<div class="kgridwrap">${gridHtml(r.days)}</div>${planHtml(r, mode)}</div>`;
+    body = `<div class="kwrap ${mode} ${planOn || !isDesk() ? '' : 'noplan'}">${strip ? `<div class="kstrip-wrap">${strip}</div>` : ''}<div class="kgridwrap">${gridHtml(r.days)}</div>${planOn || !isDesk() ? planHtml(r, mode) : ''}</div>`;
   }
   const panelOpen = pref('k_panel', false) && isDesk();
   el.innerHTML = `<div class="kal ${panelOpen ? 'withpanel' : ''}" data-mode="${mode}" data-date="${date}">${head}${tools}<div class="kmainwrap">${panelOpen ? `<aside class="kpanel">${panelHtml()}</aside>` : ''}<div class="kcontent">${body}</div></div></div>`;
 
   const sc = el.querySelector('.kscroll');
+  fitHeight(el);
   if (sc) {
     if (scrollTop == null) {
       const h = new Date().getHours();
@@ -217,6 +224,13 @@ export function render(el, args) {
   if (hadFocus) { const q = el.querySelector('#kq'); q.focus(); if (caret != null) q.setSelectionRange(caret, caret); }
   bind();
 }
+
+/** Tidsrutnätet fyller fönstret ända ner (dator). */
+function fitHeight(el = document) {
+  const sc = el.querySelector?.('.kal .kscroll'); if (!sc || !isDesk()) return;
+  sc.style.height = Math.max(320, window.innerHeight - sc.getBoundingClientRect().top - window.scrollY - 14) + 'px';
+}
+window.addEventListener('resize', () => fitHeight());
 
 function previewHtml(text) {
   if (!text.trim()) return '';
@@ -238,11 +252,24 @@ function quickCal(p) {
 function panelHtml() {
   const cs = calendars(), shown = shownCals(), set = activeSet();
   const group = m => cs.filter(c => (c.mode || 'jobb') === m);
-  const row = c => `<label class="kcal"><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><i style="--tc:${calColor(c)}"></i><span>${esc(c.name)}</span>${c.writable ? '' : '<small title="Läses bara">·</small>'}</label>`;
+  const row = c => `<div class="kcal" draggable="true" data-kcalrow="${esc(c.id)}"><span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span><button class="kdot" data-kcolor="${esc(c.id)}" style="--tc:${calColor(c)}" title="Byt färg" aria-label="Byt färg på ${esc(c.name)}"></button><label><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>${c.writable ? '' : '<small title="Läses bara">läs</small>'}</div>`;
   return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
       <button class="kp-add" data-ksaveset>+ Spara bockade som set</button></div>
-    ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
-    <p class="kp-hint">${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt. Ändringar sparas i setet.`}</p>`;
+    ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
+    <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
+}
+function colorPop(btn) {
+  $$('.kcolpop').forEach(x => x.remove());
+  const c = calendars().find(x => x.id === btn.dataset.kcolor); if (!c) return;
+  const cur = calColor(c), own = !!calPrefs().colors[calPrefKey(c)];
+  const pop = document.createElement('div'); pop.className = 'kcolpop';
+  pop.innerHTML = `<div class="kcp-g">${SWATCH.map(h => `<button style="--tc:${h}" data-kpick="${h}" class="${cur.toLowerCase() === h.toLowerCase() ? 'on' : ''}" aria-label="${h}"></button>`).join('')}</div><label class="kcp-own">Egen färg<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#3A78D6'}"></label>${own ? '<button class="kcp-reset" data-kpick="">Kalenderns egen färg</button>' : ''}`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(); pop.style.left = Math.min(window.innerWidth - 216, r.left - 6) + 'px'; pop.style.top = Math.min(window.innerHeight - pop.offsetHeight - 10, r.bottom + 6) + 'px';
+  const done = v => { pop.remove(); setCalColor(c, v); if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml(); };
+  pop.addEventListener('click', e => { const b = e.target.closest('[data-kpick]'); if (b) done(b.dataset.kpick || null); });
+  pop.querySelector('input[type=color]').addEventListener('change', e => done(e.target.value));
+  setTimeout(() => document.addEventListener('pointerdown', function h(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', h); } }), 0);
 }
 
 function weekStrip(d) {
@@ -521,6 +548,12 @@ function bind() {
     if (e.key === 'Escape') { e.target.value = ''; quickText = ''; $('#kqprev').innerHTML = ''; e.target.blur(); }
   });
 
+  // Kalenderlistan: dra för att ändra ordning (inom Jobb eller Privat)
+  let calDrag = null;
+  document.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-kcalrow]'); if (!r) return; calDrag = r; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/kc-cal', r.dataset.kcalrow); r.classList.add('dragging'); });
+  document.addEventListener('dragover', e => { if (!calDrag) return; const r = e.target.closest?.('[data-kcalrow]'); if (!r || r === calDrag || r.parentElement !== calDrag.parentElement) return; e.preventDefault(); const b = r.getBoundingClientRect(); r.parentElement.insertBefore(calDrag, e.clientY < b.top + b.height / 2 ? r : r.nextSibling); });
+  document.addEventListener('dragend', () => { if (!calDrag) return; calDrag.classList.remove('dragging'); const ids = $$('[data-kcalrow]', calDrag.closest('.kpanel')).map(x => x.dataset.kcalrow); calDrag = null; const all = calendars(); setCalOrder(ids.map(id => all.find(c => c.id === id)).filter(Boolean)); if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml(); });
+
   // Klick: navigering, verktyg, panel, förslag
   document.addEventListener('click', e => {
     if (!e.target.closest('.kdetail') && !e.target.closest('.kal [data-ev]')) closeDetail();
@@ -532,6 +565,9 @@ function bind() {
     if (g) { const v = g.dataset.kgo; scrollTop = null; return go(`kalender/${mode}/${v === 'today' ? todayStr() : step(mode, date, v === 'next' ? 1 : -1)}`); }
     const sg = e.target.closest('[data-segname="kalmode"] [data-seg]');
     if (sg) return go(`kalender/${sg.dataset.seg}/${date}`);
+    const cb = e.target.closest('[data-kcolor]');
+    if (cb) { e.preventDefault(); return colorPop(cb); }
+    if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
     const t = e.target.closest('[data-kset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
     if (!t) return;
     if (t.dataset.kset) setSet(t.dataset.kset);

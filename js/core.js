@@ -223,8 +223,38 @@ export const relTime = iso => { const m = Math.round((Date.now() - new Date(iso)
 export const TAG_RE = /#[0-9A-Za-zÅÄÖåäö_-]+/g;
 const TAG_COLORS = ['#3A78D6', '#8460E0', '#11A27F', '#D98A1F', '#D4497E', '#5C9E31', '#1196AE', '#C5653E'];
 export const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
-/** Händelsens färg: projektets tagg om den har en, annars kalenderns egen färg (samma överallt i KC). */
-export const evColor = e => { const t = (e.tags || []).find(x => !isDateTag(x) && x !== '#PRIVAT'); if (t) return tagColor(t); const k = (S.data?.calendars || []).find(x => (e.calId && x.id === e.calId) || x.name === e.cal); return e.color || k?.color || tagColor('kal:' + (e.cal || '')); };
+// ---------- kalendrarnas färg och ordning (egna val i KC – Google och Apple ändras inte) ----------
+// Jobbkalendrar sparas på jobbkontot (_KCAL), privata på det privata kontot (_KCALP) och annars bara på enheten.
+// Apple-kalendrar känns igen på namn (deras id skiljer sig mellan Mac och iPhone).
+export const calPrefKey = c => c?._src === 'apple' ? 'apple:' + c.name : (c?.id || '');
+const KLOC = () => store.get('pref_kcal_local', {});
+export function calPrefs() {
+  const L = S.data?.layouts || {}, a = L._KCAL || {}, b = L._KCALP || {}, l = KLOC();
+  const order = (l.order && l.order.length) ? l.order : [...(a.order || []), ...(b.order || [])];
+  return { colors: { ...(a.colors || {}), ...(b.colors || {}), ...(l.colors || {}) }, order };
+}
+const calTarget = c => c?._src === 'jobb' || (!c?._src && c?.mode !== 'privat') ? 'jobb' : sources().some(s => s.id === 'privat') ? 'privat' : 'local';
+async function writeCal(target, fn) {
+  const tag = target === 'jobb' ? '_KCAL' : '_KCALP';
+  if (target !== 'local') { const cur = { colors: {}, order: [], ...((S.data.layouts ||= {})[tag] || {}) }; fn(cur); S.data.layouts[tag] = cur; api('setLayout', { tag, layout: cur }, true, target).catch(() => toast('Kunde inte spara kalenderinställningen')); }
+  if (target !== 'jobb') { const l = { colors: {}, order: [], ...KLOC() }; fn(l, true); store.set('pref_kcal_local', l); }
+}
+export function setCalColor(c, color) {
+  const k = calPrefKey(c);
+  writeCal(calTarget(c), p => { p.colors = { ...(p.colors || {}) }; if (color) p.colors[k] = color; else delete p.colors[k]; });
+  if (!color) { const l = KLOC(); if (l.colors) { delete l.colors[k]; store.set('pref_kcal_local', l); } }
+  emit('render');
+}
+export function setCalOrder(cals) {
+  const keys = cals.map(calPrefKey);
+  const l = { colors: {}, ...KLOC(), order: keys }; store.set('pref_kcal_local', l);
+  ['jobb', 'privat'].forEach(t => { const ks = cals.filter(c => calTarget(c) === t).map(calPrefKey); if (ks.length && sources().some(s => s.id === t)) { const tag = t === 'jobb' ? '_KCAL' : '_KCALP'; const cur = { colors: {}, ...((S.data.layouts ||= {})[tag] || {}), order: ks }; S.data.layouts[tag] = cur; api('setLayout', { tag, layout: cur }, true, t).catch(() => {}); } });
+  emit('render');
+}
+/** Kalenderns färg: eget val i KC, annars kalenderns egen (Google/Apple), annars en fast färg per namn. */
+export const calColorOf = c => { if (!c) return tagColor('kal:'); const o = typeof c === 'object' ? c : (S.data?.calendars || []).find(x => x.id === c || x.name === c) || { id: c, name: c }; return calPrefs().colors[calPrefKey(o)] || o.color || tagColor('kal:' + (o.name || o.id || '')); };
+/** Händelsens färg: projektets tagg om den har en, annars kalenderns färg (samma överallt i KC). */
+export const evColor = e => { const t = (e.tags || []).find(x => !isDateTag(x) && x !== '#PRIVAT'); if (t) return tagColor(t); const k = (S.data?.calendars || []).find(x => (e.calId && x.id === e.calId) || x.name === e.cal); return k ? calColorOf(k) : (calPrefs().colors[e.calId || ''] || e.color || tagColor('kal:' + (e.cal || ''))); };
 export const ctx = { hideTag: null };   // projektets egen tagg visas inte inne i projektet
 // Taggar är spans (inte länkar) så att de kan ligga inuti klickbara rader; main.js navigerar vid klick.
 export const tagHtml = tags => (tags || []).filter(t => !isDateTag(t) && t !== '#PRIVAT' && t !== ctx.hideTag).map(t => `<span class="tag" data-tag="${esc(t)}" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`).join('');

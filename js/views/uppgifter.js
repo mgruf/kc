@@ -2,7 +2,7 @@
    sektioner per lista, återkommande, kanban, snabbtillägg och avklarade. */
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
-  cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg,
+  cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -204,17 +204,28 @@ function row(t, opt = {}) {
   const over = !done && t.due && t.due < today();
   const links = (t.links || []).filter(x => x.type !== 'email').slice(0, 2);
   const date = done ? (t.completed ? relTime(t.completed) : '') : t.due ? dayLabel(t.due) : isWaitingLong(t) ? `väntat ${Math.floor((Date.now() - new Date(t.updated)) / 864e5)} d` : '';
+  const dl = done ? '' : deadlineOf(t), kids = opt.child ? 0 : (S.data?.tasks || []).filter(x => x.parent === t.id && !S.done[x.id]).length;
+  const showList = !opt.child && (opt.showList || CUR?.kind !== 'lista');
+  // All metadata på en rad, alltid i samma ordning: lista, projekt, person, kontext, deadline, upprepning, deluppgifter, mejl, länkar – sedan anteckningens första rad.
+  const chips = [
+    showList ? `<span class="mc ls" title="Lista"><i></i>${esc(cleanName(t.list))}</span>` : '',
+    tagHtml(t.tags) ? `<span class="tags">${tagHtml(t.tags)}</span>` : '',
+    p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : '',
+    ...ctxOf(t).map(c => `<span class="cxc" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</span>`),
+    dl ? `<span class="mc dl ${dl <= today() ? 'red' : ''}" title="Deadline">${icon('flag', 12)}${esc(dayLabel(dl))}</span>` : '',
+    rec ? `<span class="mc" title="Upprepas">${icon('repeat', 12)}${esc(rec)}</span>` : '',
+    kids ? `<span class="mc" title="Deluppgifter">${icon('sub', 12)}${kids}</span>` : '',
+    mh ? `<a class="mc lk" href="${esc(mh)}" title="Öppna mejlet">${icon('mail', 12)}Mejl</a>` : '',
+    ...links.map(x => `<a class="mc lk" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.description || 'Länk')}">${icon(/docs|drive/.test(x.link) ? 'doc' : 'link', 12)}${/docs|drive/.test(x.link) ? 'Dokument' : 'Länk'}</a>`),
+  ].filter(Boolean).join('');
   return `<div class="tprow item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${opt.child ? 'child' : ''} ${SEL === t.id ? 'sel' : ''} ${isWaitingLong(t) && !done ? 'fire' : ''}" data-task="${esc(t.id)}" ${opt.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${opt.done ? 'false' : 'true'}" style="--lc:${listColor(l || t.list)}">
     <i class="rib"></i>
     <button class="check" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
     <div class="main">
-      <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
-      ${sn || p || opt.showList || ctxOf(t).length ? `<div class="tsn">${opt.showList ? `<span class="tlist">${esc(cleanName(t.list))}</span>` : ''}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${ctxOf(t).map(c => `<span class="cxc" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</span>`).join('')}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span></div>
+      ${chips || sn ? `<div class="tsn">${chips}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
     </div>
     <div class="meta">
-      ${rec ? `<span class="ico" title="Upprepas ${esc(rec)}">↻</span>` : ''}
-      ${mh ? `<a class="ico" href="${esc(mh)}" title="Öppna mailet">✉︎</a>` : ''}
-      ${links.map(x => `<a class="ico" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.description || 'Länk')}">${/docs|drive/.test(x.link) ? '▤' : '↗'}</a>`).join('')}
       ${date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
       ${opt.done ? '' : `<button class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}
     </div>
