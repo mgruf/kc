@@ -107,7 +107,9 @@ export async function refresh() {
   refreshing = (async () => {
     const list = sources();
     if (!list.length) { emit('setup'); setSync(''); return; }
-    const results = await Promise.allSettled(list.map(s => api('data', { days: 15 }, false, s.id).then(d => (S.raw[s.id] = d))));
+    // Varje källa ritas så fort den svarar – den snabbaste (Apple, sedan privat) väntar inte på den långsammaste.
+    let got = 0;
+    const results = await Promise.allSettled(list.map(s => api('data', { days: 15 }, false, s.id).then(d => { S.raw[s.id] = d; if (++got < list.length && S.data) { merge(); emit('render'); } return d; })));
     const failed = results.filter(r => r.status === 'rejected');
     if (failed.length === results.length) {
       const msg = failed[0].reason?.message;
@@ -141,7 +143,7 @@ export async function ensureRange(from, to) {
 }
 
 export async function loadContacts(force) {
-  if (S.contacts && !force && Date.now() - (S.contacts.t || 0) < 30 * 60e3) return S.contacts;
+  if (S.contacts && !force && Date.now() - (S.contacts.t || 0) < 12 * 3600e3) return S.contacts;   // hämtningen tar ~20 s – en gång per halvdygn räcker, ändringar i KC hämtar om direkt
   try {
     const [r, a] = await Promise.all([api('contacts'), sources().some(x => x.id === 'apple') ? native('contacts').catch(() => ({ contacts: [] })) : { contacts: [] }]);
     const seen = new Set((r.contacts || []).flatMap(c => (c.emails || [c.email]).filter(Boolean).map(e => String(e).toLowerCase())));
@@ -284,10 +286,14 @@ export function hiddenCals() {
 }
 export const events = () => { const h = hiddenCals(); return [...(S.data?.events || []), ...S.extraEvents].filter(visible).filter(e => !h.has(e.calId)); };
 /** Samma händelse i flera kalendrar (egen, kollegans, projektets) räknas en gång – den skrivbara/rikaste kopian vinner. Kalendervyn slår ihop själv. */
+let _eoKey = null, _eo = [], _eoSrc = null;
 export function eventsOnce() {
+  const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', '')].join('|');
+  if (key === _eoKey && S.data?.events === _eoSrc) return _eo;
+  _eoSrc = S.data?.events; _eoKey = key;
   const b = new Map(), rich = e => (e.mode === S.mode ? 4 : 0) + (e.writable && !e.recurring ? 3 : 0) + (e.location ? 1 : 0) + ((e.tags || []).length ? 2 : 0);
   events().forEach(e => { const k = `${cleanTitle(e.title).trim().toLowerCase().replace(/\s+/g, ' ')}|${e.allDay ? e.start : new Date(e.start).getTime()}|${e.allDay ? 1 : 0}`; const p = b.get(k); if (!p || rich(e) > rich(p)) b.set(k, e); });
-  return [...b.values()];
+  return (_eo = [...b.values()]);
 }
 export const notes = () => (S.data?.notes || []).filter(visible);
 /** Startdag och deadline (som TaskPocket): Google Tasks-datumet är startdagen – när du tänkt göra det.
@@ -320,10 +326,17 @@ export const PRIO = { 'hög': 3, 'medel': 2, 'låg': 1 };
 export const prioOf = t => PRIO[metaLine(t, 'Prioritet').toLowerCase()] || 0;
 export const timeOf = t => (/^(\d{1,2})[:.](\d{2})/.exec(metaLine(t, 'Klockan')) || []).slice(1, 3).map((x, i) => i ? x : x.padStart(2, '0')).join(':');
 export const urlOf = t => (/https?:\/\/\S+/.exec(metaLine(t, 'Länk')) || [''])[0];
+let _cmSrc = null, _cm = null;
+/** Kontakt för en e-postadress (uppslagstabell som byggs om när kontakterna hämtats på nytt). */
+export function contactByEmail(k) {
+  const list = S.contacts?.list || [];
+  if (_cmSrc !== list) { _cmSrc = list; _cm = new Map(); list.forEach(c => (c.emails || []).forEach(e => { const x = String(e).toLowerCase(); if (!_cm.has(x)) _cm.set(x, c); })); }
+  return _cm.get(String(k || '').toLowerCase()) || null;
+}
 /** Personens ansikte: foto från Kontakter om det finns, annars initialer på personens egen färg. */
 export function avatarHtml(p, size = 26, link = true) {
   if (!p) return '';
-  const k = String(p.email || '').toLowerCase(), c = (S.contacts?.list || []).find(x => (x.emails || []).some(e => e.toLowerCase() === k));
+  const k = String(p.email || '').toLowerCase(), c = contactByEmail(k);
   const inner = c?.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : esc(initials(p.name || p.email));
   const st = `width:${size}px;height:${size}px;font-size:${Math.max(9, Math.round(size * .38))}px;--tc:${tagColor('person:' + (k || p.name))}`;
   return link && k ? `<a class="tav ${c?.photo ? 'ph' : ''}" href="#/person/${encodeURIComponent(k)}" title="${esc(p.name || k)}" style="${st}">${inner}</a>` : `<span class="tav ${c?.photo ? 'ph' : ''}" title="${esc(p.name || k)}" style="${st}">${inner}</span>`;
@@ -445,7 +458,7 @@ export const noteByTitle = t => (S.data?.notes || []).find(n => norm(n.title) ==
 export const backlinks = n => (S.data?.notes || []).filter(x => x !== n && (x.links || []).some(l => norm(l) === norm(n.title)));
 /** Text med [[länkar]], #taggar, adresser och webblänkar som klickbara. */
 export function richText(text) {
-  let h = esc(text);
+  let h = esc(String(text ?? '').replace(/\n[ \t]*\n([ \t]*\n)+/g, '\n\n'));
   h = h.replace(/\[\[([^\]|#]+?)(?:\|([^\]]+))?\]\]/g, (m, t, label) => {
     const n = noteByTitle(t);
     return n ? `<a class="wl" href="#/anteckning/${encodeURIComponent(n.id)}">${label || t}</a>` : `<span class="wl missing" title="Finns ingen anteckning med den titeln">${label || t}</span>`;

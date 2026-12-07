@@ -732,3 +732,35 @@ a.tav:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, transparen
 .v-uppgifter .tpboard .tprow > .tav { position: absolute; top: 9px; right: 10px; }
 .v-uppgifter .tpboard .tprow.hasav .main .title { padding-right: 28px; }
 .v-uppgifter .tpboard .tprow.hasav .check { margin-top: 0; }
+
+/* ===== Andra hjärnan 2, anteckningssidan, personlistan (261207 natt) ===== */
+.hj { max-width: none; gap: 16px; }
+.hj-col { padding: 12px 8px 8px; }
+.hj-list { gap: 0; }
+.hj-g { display: flex; flex-direction: column; gap: 1px; background: var(--card); box-shadow: var(--emb); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.hj-gh { font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 6px 8px 3px; }
+.hj-it, .hj-x .hj-it { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; background: none; box-shadow: none; opacity: 1; cursor: pointer; }
+.hj-it:hover { background: var(--sel); box-shadow: none; }
+.hj-it .hj-m { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--ink); text-decoration: none; text-align: left; }
+.hj-n { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 550; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 5%, transparent); flex: none; }
+.hj-n:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.hj-x .hj-g { opacity: .8; }
+.hj-emptyc { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 2px 6px 4px; font-size: 12px; }
+.hj-emptyc span { color: var(--ink-3); width: 100%; }
+.hj-emptyc a { color: var(--ink-2); padding: 2px 7px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; }
+.hj-emptyc a:hover { background: var(--sel); color: var(--ink); }
+.avatar.tint { color: color-mix(in srgb, var(--tc) 62%, var(--ink)); background: color-mix(in srgb, var(--tc) 20%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent); }
+/* anteckningssidan: läsbredd och kort i sidospalten */
+.v-anteckning .npage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px 40px; align-items: start; }
+.v-anteckning .npage article { max-width: 720px; }
+.v-anteckning .prose { font-size: 15.5px; line-height: 1.62; color: var(--ink); }
+.v-anteckning .prose p { margin: 0 0 .7em; }
+.v-anteckning .prose p:empty, .v-anteckning .prose br + br { display: none; }
+.v-anteckning .prose h1, .v-anteckning .prose h2, .v-anteckning .prose h3 { letter-spacing: -.015em; margin: 1.3em 0 .4em; }
+.v-anteckning .prose a { word-break: break-word; }
+.v-anteckning .nside { display: flex; flex-direction: column; gap: 14px; position: sticky; top: calc(var(--barh) + 16px); }
+.v-anteckning .nside .sec, .v-anteckning .nside section.kp, .v-anteckning .nside .ngraph { margin: 0; padding: 12px 16px 10px; border-radius: 14px; background: var(--card); box-shadow: var(--emb); }
+.v-anteckning .nside .sec > h2 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
+.v-anteckning .nside .empty { padding: 4px 0; font-size: 13px; }
+@media (max-width: 1000px) { .v-anteckning .npage { grid-template-columns: minmax(0, 1fr); } .v-anteckning .nside { position: static; } }
+.natt { margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 13px; color: var(--ink-2); max-width: 720px; }

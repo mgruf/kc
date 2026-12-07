@@ -74,9 +74,12 @@ function page(el, id) {
   const back = backlinks(n);
   const sameTag = (n.tags || []).filter(t => !isDateTag(t)).flatMap(t => notes().filter(x => x !== n && (x.tags || []).includes(t))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 12);
   const dates = (n.tags || []).map(tagDate).filter(Boolean);
+  // Första raden i Notes är titeln – den står redan som rubrik.
+  const att = (String(text || n.excerpt || '').match(/\uFFFC/g) || []).length;
+  const noTitle = x => { const ls = String(x || '').replace(/[ \t]*\uFFFC[ \t]*/g, '').split('\n'); if (ls[0].trim() === String(n.title).trim()) ls.shift(); return ls.join('\n').replace(/^\s*\n+/, ''); };
   const body = priv ? '<p class="empty">Privat anteckning – texten lämnar aldrig Macen. Öppna den i Notes.</p>'
-    : text === undefined ? `<div class="prose">${richText(n.excerpt || '')}</div><p class="empty">Hämtar hela texten…</p>`
-    : `<div class="prose">${richText(text || n.excerpt || '')}</div>`;
+    : text === undefined ? `<div class="prose">${richText(noTitle(n.excerpt))}</div><p class="empty">Hämtar hela texten…</p>`
+    : `<div class="prose">${richText(noTitle(text || n.excerpt))}</div>${att ? `<p class="natt">${att} ${att === 1 ? 'bilaga eller bild' : 'bilagor eller bilder'} finns i Notes. <a href="${esc(notesUrl(n))}">Öppna i Notes</a></p>` : ''}`;
   const firstTag = (n.tags || []).find(t => !isDateTag(t));
   el.innerHTML = `<div class="crumb"><a href="#/anteckningar">Anteckningar</a> / ${esc(cleanName(n.folder))}</div>` +
     head(esc(n.title), `${n.modified ? 'Ändrad ' + esc(relTime(n.modified)) : ''}<span class="tags">${tagHtml(n.tags)}</span>`,

@@ -8,7 +8,7 @@ import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTa
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
 
-const av = (p, size = 36) => `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
+const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;--tc:${tagColor('person:' + String(p.email || p.name || '').toLowerCase())}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
 
 export function render(el, args, view) {
   if (!S.contacts) loadContacts();

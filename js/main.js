@@ -120,7 +120,14 @@ function drawSideCal() {
     <div class="mc-g"><span class="mc-w"></span>${['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<i>${x}</i>`).join('')}${rows}</div>`;
 }
 let lastView = null;
+// En omritning i taget: om något (t.ex. ett fält som tappar fokus när sidan ritas om) ber om en ny mitt i, körs den direkt efteråt.
+let rendering = false, renderAgain = false;
 function render() {
+  if (rendering) { renderAgain = true; return; }
+  rendering = true;
+  try { renderNow(); } finally { rendering = false; if (renderAgain) { renderAgain = false; render(); } }
+}
+function renderNow() {
   setTimeout(() => postBadge(), 0);
   const r = S.route;
   $$('.mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
@@ -301,8 +308,7 @@ parseRoute();
 merge();
 render();
 weather();
-refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); });
-loadContacts();
+refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); loadContacts(); });   // kontakterna hämtas efter första datat så att de inte bromsar starten
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => loadWaiting().then(() => syncWaitingTasks())).catch(() => {}); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
