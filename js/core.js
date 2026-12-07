@@ -187,7 +187,9 @@ export const emit = (ev, ...a) => (bus[ev] || []).forEach(fn => fn(...a));
 // ---------- router (#/vy/arg/arg) ----------
 export function go(path) { if (location.hash !== '#/' + path) location.hash = '#/' + path; else emit('route'); }
 export function parseRoute() {
-  const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
+  // Dela först, avkoda sen: id:n kan själva innehålla snedstreck (Notes-id:n är x-coredata://…/ICNote/p123).
+  const dec = x => { try { return decodeURIComponent(x); } catch { return x; } };
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(dec);
   S.route = { view: parts[0] || 'idag', args: parts.slice(1) };
   return S.route;
 }
