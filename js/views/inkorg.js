@@ -11,7 +11,7 @@ const readList = () => tasks().filter(x => /^\W*läsa\b/i.test(cleanName(x.list 
 export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length : 0;
 
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
-async function setDue(id, due) {
+export async function setDue(id, due) {
   const t = (S.data?.tasks || []).find(x => x.id === id); if (!t) return;
   t.due = due; t.pending = true; emit('render');
   try { await api('updateTask', { listId: t.listId, taskId: t.id, due }, true, t._src); t.pending = false; toast(due ? 'Planerad' : 'Sparad'); refresh(); }

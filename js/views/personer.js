@@ -1,8 +1,9 @@
 /* PERSONER – Google Kontakter som persondatabas, med allt KC vet om varje person. */
 import {
   S, api, emit, $, esc, toast, people, personByKey, tasksFor, initials, firstName, loadContacts, notes, events, tagHtml, tagColor,
-  personIn, projects, cleanTitle, claudeUrl, relTime, shortDate, ymd,
+  personIn, projects, cleanTitle, claudeUrl, relTime, shortDate, ymd, todayStr, dayLabel,
 } from '../core.js';
+import { icon } from '../icons.js';
 import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
@@ -69,11 +70,21 @@ function page(el, key) {
   const roles = Object.entries(S.prod).flatMap(([tag, pr]) => (pr.roles || []).filter(r => r.actor && nameRe && nameRe.test(r.actor)).map(r => ({ tag, r })));
   const rows = (S.data?.collections || []).flatMap(c => c.fields.filter(f => f.type === 'person').flatMap(f => c.rows.filter(r => { const x = personIn(r[f.name]); return x && em.includes(x.email.toLowerCase()); }).map(r => ({ c, r, f }))));
   const projTags = [...new Set([...(p.labels || []).map(l => (l.match(/#[0-9A-Za-zÅÄÖåäö_-]+/) || [])[0]).filter(Boolean), ...ts.flatMap(t => t.tags || [])])].filter(t => !/^#\d{6}$/.test(t));
+  const uniq = a => [...new Set((a || []).map(x => String(x).trim()).filter(Boolean).map(x => x.toLowerCase()))];
+  const mails = uniq(p.emails && p.emails.length ? p.emails : [p.email]), phones = [...new Set((p.phones || []).map(x => String(x).trim()).filter(Boolean))];
+  const clean = l => String(l).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]️?/gu, '').trim();
+  const labs = (p.labels || []).map(l => ({ raw: l, txt: clean(l), tag: (l.match(/#[0-9A-Za-zÅÄÖåäö_-]+/) || [])[0], sys: /^importera/i.test(clean(l)) }));
+  const wait = ts.filter(t => t.waiting), nextEv = evs.filter(e => (e.allDay ? e.start : ymd(new Date(e.start))) >= todayStr()).sort((x, y) => String(x.start).localeCompare(String(y.start)))[0];
+  const stat = (k, v, sub = '') => `<div class="pst"><span>${k}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>
-    <div class="phero">${av(p, 64)}<div><h1>${esc(p.name || p.email)}</h1><div class="vsub">${[p.title, p.org].filter(Boolean).map(esc).join(', ')}</div>
-      <div class="pmeta">${(p.emails || []).map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join('')}${(p.phones || []).map(t => `<a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a>`).join('')}</div>
-      <div class="chips plabels">${(p.labels || []).map(l => `<span class="chip lab">${esc(l)}${p.id ? ` <button data-unlabel="${esc(l)}" title="Ta bort etiketten">×</button>` : ''}</span>`).join('')}${p.id ? `<button class="chip" data-addlabel>+ Etikett / roll</button>` : ''}</div>
-    </div><div class="vact">${p.id ? '<button class="btn" data-edit>Redigera</button>' : '<button class="btn" data-save>Spara som kontakt</button>'}<button class="btn solid" data-ptask>+ Uppgift</button><a class="btn" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">Fråga Claude</a></div></div>
+    <header class="phero2">${av(p, 76)}
+      <div class="ph-main"><h1>${esc(p.name || p.email)}</h1>${p.title || p.org ? `<div class="ph-role">${[p.title, p.org].filter(Boolean).map(esc).join(', ')}</div>` : ''}
+        <div class="ph-acts">${mails[0] ? `<a class="qb" href="mailto:${esc(mails[0])}">${icon('mail', 14)}Mejla</a>` : ''}${phones[0] ? `<a class="qb" href="tel:${esc(phones[0].replace(/\s/g, ''))}">Ring</a><a class="qb" href="sms:${esc(phones[0].replace(/\s/g, ''))}">Sms</a>` : ''}<button class="qb solid" data-ptask>${icon('plus', 14)}Uppgift</button><a class="qb" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">${icon('spark', 14)}Fråga Claude</a>${p.id ? '<button class="qb" data-edit>Redigera</button>' : '<button class="qb" data-save>Spara som kontakt</button>'}</div>
+      </div>
+      <dl class="ph-info">${mails.map((e, i) => `<div><dt>${i ? '' : 'E-post'}</dt><dd><a href="mailto:${esc(e)}">${esc(e)}</a></dd></div>`).join('')}${phones.map((t, i) => `<div><dt>${i ? '' : 'Telefon'}</dt><dd><a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a></dd></div>`).join('')}</dl>
+    </header>
+    <div class="ph-labels">${labs.filter(l => !l.sys).map(l => `<span class="plab" ${l.tag ? `style="--tc:${tagColor(l.tag.toUpperCase())}"` : ''}>${l.tag ? '<i></i>' : ''}${esc(l.txt.replace(/^#/, ''))}${p.id ? `<button data-unlabel="${esc(l.raw)}" title="Ta bort etiketten" aria-label="Ta bort">×</button>` : ''}</span>`).join('')}${p.id ? `<button class="plab add" data-addlabel>+ Etikett eller roll</button>` : ''}</div>
+    <div class="ph-stats">${stat('Öppna uppgifter', ts.length)}${stat('Väntar på svar', wait.length, wait[0] ? esc(cleanTitle(wait[0].title)).slice(0, 40) : '')}${stat('Nästa möte', nextEv ? esc(dayLabel(nextEv.allDay ? nextEv.start : ymd(new Date(nextEv.start)))) : '–', nextEv ? esc(cleanTitle(nextEv.title)).slice(0, 40) : '')}${stat('Anteckningar', ns.length)}</div>
     ${p.notes ? `<div class="pnote">${esc(p.notes)}</div>` : ''}
     <div class="pgrid"><div>
       ${personProjects(p)}

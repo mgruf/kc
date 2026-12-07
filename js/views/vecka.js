@@ -2,10 +2,11 @@
    Söndag/måndag = Veckostart, torsdag/fredag = Veckoavslut, övriga dagar väljer man själv. */
 import {
   S, api, emit, refresh, ensureRange, $, esc, toast, ymd, parseYmd, addDays, todayStr, monday, week, hhmm, DAYS, MONTHS, shortDate, dayLabel,
-  tasks, eventsOnce as events, cfgProjects, visible, activeProjects, setArchived, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay,
+  tasks, eventsOnce as events, cfgProjects, visible, activeProjects, setArchived, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay, cleanName, evColor, projects, isDateTag,
 } from '../core.js';
-import { taskRow, eventRow, empty, pref, setPref, timeBlock } from '../ui.js';
-import { inboxTasks, inboxNotes } from './inkorg.js';
+import { taskRow, eventRow, empty, pref, setPref, timeBlock, toggleDone, openTask } from '../ui.js';
+import { inboxTasks, inboxNotes, setDue } from './inkorg.js';
+import { icon } from '../icons.js';
 import { delegationsHtml, delegationFire, delegated, delegationOf, capacityWeekHtml, capacity } from '../plan.js';
 
 const STEPS = [
@@ -77,11 +78,33 @@ function stepHtml(k, f, s) {
   const t = todayStr();
   switch (k) {
     case 'tillbaka': {
-      const w = lastWeek(f);
-      return `<h2>${f.mode === 'start' ? 'Förra veckan' : 'Veckan som gått'}</h2>
-        <div class="vk-stats"><div><b class="num">${w.done.length}</b><span>klara</span></div><div><b class="num ${w.missed.length ? 'firetext' : ''}">${w.missed.length}</b><span>missade</span></div><div><b class="num">${w.meets.length}</b><span>möten</span></div><div><b class="num">${Math.round(w.hours)}</b><span>timmar i möten</span></div></div>
-        ${w.done.length ? `<h3>Klart</h3><ul class="vk-done">${w.done.slice(0, 14).map(x => `<li>${esc(cleanTitle(x.title))}<span class="tags">${tagHtml(x.tags)}</span></li>`).join('')}${w.done.length > 14 ? `<li class="more">+ ${w.done.length - 14} till</li>` : ''}</ul>` : '<p class="empty">Inget avbockat i KC eller Google Tasks den här veckan.</p>'}
-        ${w.missed.length ? `<h3>Missat – flytta, delegera eller släpp</h3>${w.missed.map(x => taskRow(x)).join('')}` : ''}`;
+      const w = lastWeek(f), t0 = parseYmd(f.last);
+      const days = Array.from({ length: 7 }, (_, i) => { const d = ymd(addDays(t0, i));
+        return { d, dd: addDays(t0, i), done: w.done.filter(x => ymd(new Date(x.completed)) === d).length, hrs: w.meets.filter(e => ymd(new Date(e.start)) === d).reduce((a, e) => a + (new Date(e.end) - new Date(e.start)) / 36e5, 0), miss: w.missed.filter(x => x.due === d).length }; });
+      const maxD = Math.max(3, ...days.map(x => x.done)), maxH = Math.max(4, ...days.map(x => x.hrs));
+      const bars = days.map(x => `<a class="vkb-d ${x.d > w.end ? 'future' : ''} ${x.dd.getDay() % 6 === 0 ? 'we' : ''}" href="#/kalender/dag/${x.d}" title="${x.done} klara, ${Math.round(x.hrs * 10) / 10} tim möten${x.miss ? ', ' + x.miss + ' missade' : ''}">
+          <div class="vkb-bars"><i class="dn" style="height:${Math.round(x.done / maxD * 100)}%">${x.done ? `<em>${x.done}</em>` : ''}</i><i class="mt" style="height:${Math.round(x.hrs / maxH * 100)}%">${x.hrs >= 1 ? `<em>${Math.round(x.hrs)}h</em>` : ''}</i></div>
+          <span>${DAYS[x.dd.getDay()].slice(0, 3)} ${x.dd.getDate()}</span>${x.miss ? `<b class="vkb-miss">${x.miss}</b>` : ''}</a>`).join('');
+      // klart, grupperat på projekt (annars lista)
+      const groups = {};
+      w.done.forEach(x => { const tag = (x.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT'); const p = tag && projects().find(q => q.tag === tag && q.cfg); const k = p ? p.name : cleanName(x.list || 'Övrigt'); (groups[k] ||= { k, col: p ? tagColor(p.tag) : tagColor('lista:' + (x.list || '')), items: [] }).items.push(x); });
+      const gl = Object.values(groups).sort((a, b) => b.items.length - a.items.length);
+      const tm = ymd(addDays(new Date(), 1)), nx = ymd(addDays(monday(new Date()), 7));
+      const missCard = x => `<div class="vk-miss ${x.pending ? 'pending' : ''}" data-task="${esc(x.id)}">
+          <div class="vm-t item" data-task="${esc(x.id)}"><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(cleanName(x.list || ''))}<i class="sep">·</i><span class="firetext">skulle gjorts ${esc(dayLabel(x.due))}</span></div></div></div>
+          <div class="vm-a"><button class="qb sm" data-vdue="${t}" data-id="${esc(x.id)}">Idag</button><button class="qb sm" data-vdue="${tm}" data-id="${esc(x.id)}">Imorgon</button><button class="qb sm" data-vdue="${nx}" data-id="${esc(x.id)}">Nästa vecka</button><button class="qb sm" data-vdue="" data-id="${esc(x.id)}" title="Ta bort datumet – den ligger kvar i listan">Släpp datumet</button><span class="sp"></span><button class="qb sm ok" data-vdone="${esc(x.id)}">${icon('done', 13)}Klar</button></div></div>`;
+      const top = w.meets.slice().sort((a, b) => (new Date(b.end) - new Date(b.start)) - (new Date(a.end) - new Date(a.start))).slice(0, 6).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      return `<h2>${f.mode === 'start' ? `Vecka ${f.reviewWeek} i backspegeln` : 'Veckan som gått'}</h2>
+        <div class="vkb"><div class="vkb-sum"><div><b class="num">${w.done.length}</b><span>klara</span></div><div><b class="num ${w.missed.length ? 'firetext' : ''}">${w.missed.length}</b><span>missade</span></div><div><b class="num">${w.meets.length}</b><span>möten, ${Math.round(w.hours)} tim</span></div></div>
+          <div class="vkb-days">${bars}</div><div class="vkb-leg"><span><i class="dn"></i>klara uppgifter</span><span><i class="mt"></i>timmar i möten</span></div></div>
+        <div class="vk-two">
+          <section class="vk-sec"><header><h3>Missat</h3>${w.missed.length ? `<span class="mp-n">${w.missed.length}</span><span class="sp"></span><button class="qb sm" data-vdueall="${t}">Allt till idag</button><button class="qb sm" data-vdueall="${nx}">Allt till nästa vecka</button>` : ''}</header>
+            ${w.missed.length ? `<p class="hint">Bestäm för var och en: gör den, flytta den eller släpp den.</p>${w.missed.map(missCard).join('')}` : `<div class="mp-empty">${icon('done', 20)}<span>Inget missat. Allt med datum blev gjort.</span></div>`}</section>
+          <section class="vk-sec"><header><h3>Klart</h3>${w.done.length ? `<span class="mp-n">${w.done.length}</span>` : ''}</header>
+            ${gl.length ? gl.map(g => `<div class="vk-grp" style="--tc:${g.col}"><div class="vg-h"><i></i><b>${esc(g.k)}</b><span>${g.items.length}</span></div><ul>${g.items.slice(0, 8).map(x => `<li>${esc(cleanTitle(x.title))}</li>`).join('')}${g.items.length > 8 ? `<li class="more">+ ${g.items.length - 8} till</li>` : ''}</ul></div>`).join('') : `<div class="mp-empty">${icon('check', 20)}<span>Inget avbockat den här veckan.</span></div>`}</section>
+        </div>
+        ${top.length ? `<section class="vk-sec wide"><header><h3>Veckans längsta möten</h3><span class="sp"></span><span class="mp-hint">Blev något kvar att följa upp?</span></header>
+          <div class="vk-meets">${top.map(e => `<div class="vk-meet" style="--tc:${evColor(e)}"><div class="item event" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}"><time>${DAYS[new Date(e.start).getDay()].slice(0, 3)} ${hhmm(e.start)}</time><b>${esc(cleanTitle(e.title))}</b></div><button class="qb sm" data-vfollow="${esc(cleanTitle(e.title))}">${icon('plus', 13)}Uppföljning</button></div>`).join('')}</div></section>` : ''}`;
     }
     case 'inkorg': {
       const it = inboxTasks(), inn = inboxNotes();
@@ -92,7 +115,7 @@ function stepHtml(k, f, s) {
         ${it.slice(0, 8).map(x => taskRow(x)).join('')}`;
     }
     case 'projekt': {
-      const act = activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length);
+      const act = activeProjects().filter(visible).filter(p => p.cfg);
       return `<h2>Projekt och områden</h2><p class="hint">Är varje projekt fortfarande aktivt, och har det ett nästa steg? Avslutade projekt flyttas till arkivet.</p>
         <div class="vk-proj">${act.map(p => { const open = p.tasks.filter(t => !S.done[t.id]); const next = open.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
           return `<div class="vk-pr" style="--tc:${tagColor(p.tag)}"><i></i><div class="main"><a href="#/projekt/${encodeURIComponent(p.tag)}"><b>${esc(p.name)}</b></a><small>${esc(p.cfg?.phase || (p.mode === 'privat' ? 'Område' : ''))} · ${open.length} öppna${next ? ' · nästa: ' + esc(cleanTitle(next.title)) : open.length ? '' : ' · <span class="firetext">inget nästa steg</span>'}</small></div><button class="btn" data-varch="${esc(p.tag)}">Arkivera</button></div>`; }).join('') || '<p class="empty">Inga aktiva projekt.</p>'}</div>`;
@@ -182,6 +205,10 @@ function finished(f, s) {
 
 // ---------- interaktion ----------
 function bind(el, f) {
+  el.querySelectorAll('[data-vdue]').forEach(b => b.onclick = () => setDue(b.dataset.id, b.dataset.vdue));
+  el.querySelectorAll('[data-vdueall]').forEach(b => b.onclick = () => { const w = lastWeek(f); if (confirm(`Flytta ${w.missed.length} uppgifter?`)) w.missed.forEach(x => setDue(x.id, b.dataset.vdueall)); });
+  el.querySelectorAll('[data-vdone]').forEach(b => b.onclick = () => toggleDone(b.dataset.vdone));
+  el.querySelectorAll('[data-vfollow]').forEach(b => b.onclick = () => openTask(null, { title: 'Följ upp: ' + b.dataset.vfollow }));
   el.querySelectorAll('[data-varch]').forEach(b => b.onclick = async () => { if (confirm('Arkivera projektet? Det finns kvar under Projekt → Arkiv.')) await setArchived(b.dataset.varch, true); });
   const s = () => st(f);
   const go = n => { const x = s(); x.step = n; setSt(f, x); emit('render'); window.scrollTo(0, 0); };
