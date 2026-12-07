@@ -197,7 +197,7 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
-export function setSync(s) { const el = $('#sync'); if (el) el.textContent = s; }
+export function setSync(s) { ['#sync', '#sync2'].forEach(q => { const el = $(q); if (el) el.textContent = s; }); }
 
 // ---------- datum ----------
 export const DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
@@ -221,6 +221,8 @@ export const relTime = iso => { const m = Math.round((Date.now() - new Date(iso)
 export const TAG_RE = /#[0-9A-Za-zÅÄÖåäö_-]+/g;
 const TAG_COLORS = ['#3A78D6', '#8460E0', '#11A27F', '#D98A1F', '#D4497E', '#5C9E31', '#1196AE', '#C5653E'];
 export const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
+/** Händelsens färg: projektets tagg om den har en, annars kalenderns egen färg (samma överallt i KC). */
+export const evColor = e => { const t = (e.tags || []).find(x => !isDateTag(x) && x !== '#PRIVAT'); if (t) return tagColor(t); const k = (S.data?.calendars || []).find(x => (e.calId && x.id === e.calId) || x.name === e.cal); return e.color || k?.color || tagColor('kal:' + (e.cal || '')); };
 export const ctx = { hideTag: null };   // projektets egen tagg visas inte inne i projektet
 // Taggar är spans (inte länkar) så att de kan ligga inuti klickbara rader; main.js navigerar vid klick.
 export const tagHtml = tags => (tags || []).filter(t => !isDateTag(t) && t !== '#PRIVAT' && t !== ctx.hideTag).map(t => `<span class="tag" data-tag="${esc(t)}" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`).join('');
@@ -246,6 +248,12 @@ export function hiddenCals() {
   return new Set((S.data?.calendars || []).filter(c => c.extra && !c.own).map(c => c.id));
 }
 export const events = () => { const h = hiddenCals(); return [...(S.data?.events || []), ...S.extraEvents].filter(visible).filter(e => !h.has(e.calId)); };
+/** Samma händelse i flera kalendrar (egen, kollegans, projektets) räknas en gång – den skrivbara/rikaste kopian vinner. Kalendervyn slår ihop själv. */
+export function eventsOnce() {
+  const b = new Map(), rich = e => (e.mode === S.mode ? 4 : 0) + (e.writable && !e.recurring ? 3 : 0) + (e.location ? 1 : 0) + ((e.tags || []).length ? 2 : 0);
+  events().forEach(e => { const k = `${cleanTitle(e.title).trim().toLowerCase().replace(/\s+/g, ' ')}|${e.allDay ? e.start : new Date(e.start).getTime()}|${e.allDay ? 1 : 0}`; const p = b.get(k); if (!p || rich(e) > rich(p)) b.set(k, e); });
+  return [...b.values()];
+}
 export const notes = () => (S.data?.notes || []).filter(visible);
 /** Startdag och deadline (som TaskPocket): Google Tasks-datumet är startdagen – när du tänkt göra det.
     Raden "Deadline: ÅÅÅÅ-MM-DD" i anteckningen är när det måste vara klart. Brinner gör det först vid deadline.

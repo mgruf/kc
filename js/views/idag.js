@@ -3,8 +3,8 @@
 import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
   S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
-  tasks, events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
-  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName,
+  tasks, eventsOnce as events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
+  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor,
 } from '../core.js';
 import { waitingThreads } from '../mejl.js';
 import { preCapture, joinNotes } from '../capture.js';
@@ -108,7 +108,7 @@ function brief() {
 }
 function projCards() {
   const priv = S.mode === 'privat';
-  const ps = activeProjects().filter(p => (p.cfg || p.tasks.length) && (priv ? p.mode === 'privat' : p.mode !== 'privat')).slice(0, 8);
+  const ps = activeProjects().filter(p => p.cfg && (priv ? p.mode === 'privat' : p.mode !== 'privat')).slice(0, 8);
   const t = todayStr();
   const card = p => {
     const c = p.cfg || {}, sd = c.shootDays || [], ph = c.phases || [];
@@ -123,7 +123,7 @@ function projCards() {
       <div class="pc-m"><span>${open} ${open === 1 ? 'uppgift' : 'uppgifter'}</span>${ms ? `<span>${esc(ms.name)} · ${esc(shortDate(ms.date))}</span>` : ''}</div></a>`;
   };
   const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Nytt område</button>` : `<a class="pc pc-add" href="#/mall">${icon('plus', 16)} Nytt projekt</a>`;
-  return { html: ps.map(card).join('') + add, n: ps.length, priv };
+  return { html: ps.map(card).join('') + (ps.length ? '' : add), n: ps.length, priv };
 }
 function upcoming() {
   const now = new Date(), days = Array.from({ length: 7 }, (_, i) => addDays(now, i + 1));
@@ -139,7 +139,7 @@ function upcoming() {
       ${shoot.map(({ p, d: x }) => `<div class="up-c" style="--tc:${tagColor(p.tag)}">Inspelning ${x.day}</div>`).join('')}
       ${dl.map(x => `<div class="up-c dl">Deadline · ${esc(cleanTitle(x.title))}</div>`).join('')}
       ${bd.map(b => `<div class="up-c bd">${esc(b.title)}</div>`).join('')}
-      ${[...all, ...timed].slice(0, 3).map(e => `<div class="up-e" style="--tc:${tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}">${e.allDay ? '' : `<small>${hhmm(e.start)}</small>`}${esc(cleanTitle(e.title))}</div>`).join('')}
+      ${[...all, ...timed].slice(0, 3).map(e => `<div class="up-e" style="--tc:${evColor(e)}">${e.allDay ? '' : `<small>${hhmm(e.start)}</small>`}${esc(cleanTitle(e.title))}</div>`).join('')}
       ${all.length + timed.length > 3 ? `<div class="up-m">+${all.length + timed.length - 3}</div>` : ''}
       ${ts.length ? `<div class="up-t">${ts.length} att göra</div>` : ''}</a>`;
   }).join('')}</div>`;
@@ -164,16 +164,21 @@ export function render(el) {
     : x.html || '').join('');
   const sec = (id, title, ic, n, body, extra = '', cls = '') => `<section class="mp-sec ${cls}" id="${id}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="mp-card">${body}</div></section>`;
   const emptyLine = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
+  const waitRows = w.ws.slice(0, 6).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span><button class="check" aria-label="Klar"></button></div>`; }).join('');
   el.innerHTML = `<div class="os mp">
-    ${cover()}
-    ${nextEv ? `<a class="mp-next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${tagColor(nextEv.tags?.[0] || 'cal:' + (nextEv.cal || ''))}"><span class="mp-nk">${new Date(nextEv.start) <= now ? 'Pågår' : 'Härnäst'}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="mp-nt">${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ' · ' + esc(nextEv.location) : ''}</span></a>` : ''}
-    <section class="mp-need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3>${f.length ? `<span class="mp-n">${f.length}</span>` : ''}<span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad tar jag först?</button><button class="qb sm" data-planday>Planera dagen</button></header>
-      ${fireRows || `<p class="mp-calm">Inget brinner. ${late ? `${late} försenade att ta ställning till nedan.` : 'Bra läge att ta det viktigaste först.'}</p>`}</section>
-    <div class="mp-grid">
-      ${sec('os-todo', 'Att göra idag', 'check', tt.list.length, (tt.list.filter(x => !isFire(x)).slice(0, 8).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (tt.list.length > 8 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 8} till</a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
-      ${sec('os-cal', 'Kalender', 'calendar', evs.length - evDone, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
-      ${sec('os-wait', 'Väntar på', 'clock', w.n, w.ws.slice(0, 6).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span><button class="check" aria-label="Klar"></button></div>`; }).join('') || emptyLine('Du väntar inte på någon', 'clock'), `<a class="qb icon sm" href="#/uppgifter/vantar" title="Alla">${icon('out', 13)}</a>`)}
-      ${hasDrive() ? sec('os-files', 'Senaste filer', 'folder', 0, `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
+    ${cover(dayline())}
+    <div class="id-cols">
+      <div class="id-main">
+        <section class="mp-need ${fireRows ? '' : 'quiet'}"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3>${f.length ? `<span class="mp-n">${f.length}</span>` : `<span class="mp-calm">${late ? `Lugnt, ${late} försenade` : 'Inget brinner'}</span>`}${f.length ? '<span class="sp"></span>' : ''}<button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad tar jag först?</button><button class="qb sm" data-planday>Planera dagen</button></header>
+          ${fireRows}</section>
+        ${sec('os-todo', 'Att göra idag', 'check', tt.list.length, (tt.list.filter(x => !isFire(x)).slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (tt.list.length > 9 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 9} till</a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
+        ${sec('os-wait', 'Väntar på', 'clock', w.n, waitRows || emptyLine('Du väntar inte på någon', 'clock'), `<a class="qb icon sm" href="#/uppgifter/vantar" title="Alla">${icon('out', 13)}</a>`, waitRows ? '' : 'slim')}
+      </div>
+      <aside class="id-side">
+        ${nextEv ? `<a class="mp-next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="mp-nk">${new Date(nextEv.start) <= now ? 'Pågår' : 'Härnäst'}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="mp-nt">${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ' · ' + esc(nextEv.location) : ''}</span></a>` : ''}
+        ${sec('os-cal', 'Kalender', 'calendar', dayItems(t).timed.filter(e => new Date(e.end) > now && modeCls(e.mode) === '').length, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
+        ${hasDrive() ? sec('os-files', 'Senaste filer', 'folder', 0, `<div class="os-files list" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
+      </aside>
     </div>
     <div class="os-sec"><h3>${pc.priv ? 'Livsområden' : 'Projekt'}</h3><a href="#/projekt">Alla</a></div>
     <div class="os-proj">${pc.html}</div>
@@ -191,7 +196,7 @@ function filesStrip(fs) {
   if (!fs) return '<p class="oc-empty">Hämtar …</p>';
   return fs.slice(0, 10).map(f => { const k = kindOf(f); return `<a class="fcard2" href="${esc(f.url)}" target="_blank" rel="noopener" style="--fc:${k.color}">${fileGlyph(f)}<b>${esc(f.name.replace(/\.[a-z0-9]{2,5}$/i, ''))}</b><small>${esc(k.label)} · ${esc(relTime(f.updated))}</small></a>`; }).join('') || '<p class="oc-empty">Inga ändrade filer de senaste veckorna.</p>';
 }
-function cover() {
+function cover(mid = '') {
   const now = new Date(), t = todayStr(), w = S.weather, h = now.getHours();
   const bdays = (S.data?.birthdays || []).filter(b => b.date === t);
   const hello = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
@@ -202,8 +207,32 @@ function cover() {
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
       ${S.data ? `<div class="oc-ritual">${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
+    ${mid}
     ${S.data ? widget('capture') : ''}
   </header>`;
+}
+/** Dagslinjen: hela dagen som en horisont. Möten som staplar, solen står där klockan är, luckorna syns direkt. */
+function dayline() {
+  const now = new Date(), t = todayStr();
+  const M = iso => { const d = new Date(iso); return ymd(d) > t ? 1440 : ymd(d) < t ? 0 : d.getHours() * 60 + d.getMinutes(); };
+  const evs = dayItems(t).timed.filter(e => modeCls(e.mode) !== null).map(e => ({ e, a: M(e.start), b: Math.max(M(e.start) + 10, M(e.end)) }));
+  const nowM = now.getHours() * 60 + now.getMinutes();
+  const A = Math.floor(Math.min(7 * 60, nowM >= 5 * 60 ? nowM : 1440, ...evs.map(x => x.a)) / 60) * 60, B = Math.min(1440, Math.ceil(Math.max(19 * 60, nowM + 30, ...evs.map(x => x.b)) / 60) * 60);
+  const pos = m => ((m - A) / (B - A) * 100).toFixed(2);
+  const lanes = [];
+  evs.forEach(x => { let i = lanes.findIndex(end => end <= x.a); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.b; x.lane = Math.min(i, 2); });
+  const nl = Math.max(1, Math.min(3, lanes.length));
+  const step = (B - A) / 60 > 13 ? 2 : 1;
+  let ticks = ''; for (let h = A / 60; h <= B / 60; h++) ticks += `<span class="dl-tick ${(h - A / 60) % step ? 'minor' : ''}" style="left:${pos(h * 60)}%">${(h - A / 60) % step ? '' : `<b>${String(h % 24).padStart(2, '0')}</b>`}</span>`;
+  const bars = evs.map(x => `<a class="dl-ev item event ${modeCls(x.e.mode)} ${x.b <= nowM ? 'past' : ''} ${x.a <= nowM && x.b > nowM ? 'cur' : ''}" data-ev="${esc(x.e.id)}" data-evs="${esc(x.e.start)}" title="${esc(hhmm(x.e.start) + '–' + hhmm(x.e.end) + ' ' + cleanTitle(x.e.title))}" style="left:${pos(x.a)}%;width:calc(${((x.b - x.a) / (B - A) * 100).toFixed(2)}% - 2px);--lane:${x.lane};--tc:${evColor(x.e)}"><span>${esc(cleanTitle(x.e.title))}</span></a>`).join('');
+  // längsta lucka mellan nu och 18 (arbetstid) – det som går att planera in något i
+  const own = evs.filter(x => modeCls(x.e.mode) === '').sort((p, q) => p.a - q.a); let cur = Math.max(nowM, 8 * 60), gap = null; const end = 18 * 60;
+  [...own.filter(x => x.a < end), { a: end, b: end }].forEach(x => { if (x.a > cur && x.a <= end && (!gap || x.a - cur > gap.b - gap.a)) gap = { a: cur, b: x.a }; cur = Math.max(cur, x.b); });
+  const f = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const left = evs.filter(x => x.b > nowM && modeCls(x.e.mode) === '').length;
+  const cap = [left ? `${left} ${left === 1 ? 'möte' : 'möten'} kvar` : evs.length ? 'Inga fler möten idag' : 'Inga möten idag', gap && gap.b - gap.a >= 45 ? `längsta luckan ${f(gap.a)}–${f(gap.b)}` : ''].filter(Boolean).join(', ');
+  return `<div class="dayline" style="--lanes:${nl}"><div class="dl-cap">${esc(cap)}<a href="#/kalender/dag/${t}">Öppna dagen</a></div>
+    <div class="dl-track">${nowM > A ? `<i class="dl-past" style="width:${pos(Math.min(nowM, B))}%"></i>` : ''}${ticks}${bars}${nowM >= A && nowM <= B ? `<div class="dl-now" style="left:${pos(nowM)}%"><em>${f(nowM)}</em></div>` : ''}</div></div>`;
 }
 function safe(id, size) { try { return widget(id, size); } catch (e) { console.error(e); return empty('Kunde inte visa: ' + esc(e.message)); } }
 
@@ -366,7 +395,8 @@ function dayItems(day) {
   const shoot = cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).filter(d => d.date === day).map(d => ({ p, d })));
   const evs = events().filter(e => evOnDay(e, day)).filter(e => !(shoot.length && SHOOT_EV.test(e.title)))
     .sort((a, b) => (a.allDay === b.allDay ? String(a.start).localeCompare(String(b.start)) : a.allDay ? -1 : 1));
-  return { shoot, all: evs.filter(e => e.allDay), timed: evs.filter(e => !e.allDay) };
+  const seen = new Set(), uniq = evs.filter(e => { const k = (e.allDay ? 'h' : e.start) + '|' + cleanTitle(e.title).toLowerCase().replace(/[’']s\b|\s+/g, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+  return { shoot, all: uniq.filter(e => e.allDay), timed: uniq.filter(e => !e.allDay) };
 }
 function agendaDay(day, now) {
   const { shoot, all, timed } = dayItems(day);
@@ -378,7 +408,7 @@ function agendaDay(day, now) {
     let line = '';
     if (!nowDone && new Date(e.start) > now) { nowDone = true; line = '<div class="ag-nowl"><span>' + hhmm(now.toISOString()) + '</span></div>'; }
     if (cur) nowDone = true;
-    return line + `<div class="ag-row item event ${modeCls(e.mode)} ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}">
+    return line + `<div class="ag-row item event ${modeCls(e.mode)} ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${evColor(e)}">
       <span class="ag-t">${hhmm(e.start)}<small>${hhmm(e.end)}</small></span><span class="ag-m"><b>${esc(cleanTitle(e.title))}</b>${e.location || e.cal ? `<small>${esc([e.location, e.cal].filter(Boolean).join(' · '))}</small>` : ''}</span></div>`;
   }).join('') + (!nowDone && timed.length ? '<div class="ag-nowl"><span>' + hhmm(now.toISOString()) + '</span></div>' : '');
   return { html: (chips ? `<div class="ag-all">${chips}</div>` : '') + rows, n: timed.length + all.length + shoot.length, left: now ? timed.filter(e => new Date(e.end) > now).length : timed.length };

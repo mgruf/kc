@@ -29,7 +29,7 @@ export function render(el, args) {
 // ---------- alla projekt ----------
 function overview(el) {
   const every = projects().filter(visible), act = new Set(activeProjects().map(p => p.tag)), arch = every.filter(p => !act.has(p.tag)), all = every.filter(p => act.has(p.tag));
-  const main = all.filter(p => p.cfg || p.tasks.length), rest = all.filter(p => !p.cfg && !p.tasks.length);
+  const main = all.filter(p => p.cfg), rest = all.filter(p => !p.cfg).sort((a, b) => b.tasks.length - a.tasks.length);
   const card = p => {
     const open = p.tasks.filter(x => !S.done[x.id]).length;
     const sum = (S.data?.summaries?.[p.tag] || '').split('\n')[0];

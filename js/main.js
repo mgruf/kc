@@ -48,20 +48,21 @@ function navHtml() {
   const r = S.route, v = r.view;
   const n = S.data ? fireCount() : 0;
   const link = (href, label, ic, on, extra = '', col = '', cls = '') => `<a href="#/${href}" class="${on ? 'on' : ''} ${cls}" data-tip="${esc(label)}" aria-label="${esc(label)}"${col ? ` style="--ic:${col}"` : ''}><span class="ic">${ic}</span><span class="lb">${esc(label)}</span>${extra}</a>`;
-  const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
+  const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
   const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
   return [
     link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span><span class="rbadge">${n}</span>` : '', '#E8833A'),
     link('inkorg', 'Inkorg', icon('inbox'), v === 'inkorg', (() => { const c = S.data ? inkorg.inboxCount() : 0; return c ? `<span class="cnt">${c}</span><span class="rbadge soft">${c}</span>` : ''; })(), '#6E6E73'),
+    `<div class="grp plain"><span>Arbeta</span></div>`,
     link('kalender', 'Kalender', icon('calendar'), v === 'kalender', '', '#E5484D'),
     link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : '', '#3A78D6'),
     link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning', '', '#D9A21B'),
     link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person', '', '#8E5CD9'),
+    `<div class="grp plain"><span>Överblick</span></div>`,
     link('horisont', 'Horisont', icon('horizon'), v === 'horisont', '', '#12A594'),
-    link('hjarnan', 'Andra hjärnan (PARA)', icon('brain'), v === 'hjarnan', '', '#D97757'),
-    link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
     link('vecka', 'Veckan', icon('week'), v === 'vecka', '', '#5B5BD6'),
-    link('mall', 'Mallar', icon('template'), v === 'mall', '', '#8A8A90'),
+    link('hjarnan', 'Andra hjärnan', icon('brain'), v === 'hjarnan', '', '#D97757'),
+    link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
     ...(() => {
       const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}">${icon('tag', 18)}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
       const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
@@ -71,8 +72,9 @@ function navHtml() {
     })(),
     link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0], '', '#A0703C'),
     `<div class="grp coll"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
-    ...colls.map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`, '', 'coll')),
+    ...colls.filter(c => c.rows.length || (v === 'samling' && r.args[0] === c.name)).map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`, '', 'coll')),
     link('samling/Projekt', 'Projektregister', icon('table'), v === 'samling' && r.args[0] === 'Projekt', '', '', 'coll'),
+    link('mall', 'Mallar', icon('template'), v === 'mall', '', '#8A8A90', 'coll'),
   ].join('');
 }
 
@@ -83,11 +85,39 @@ function drawTopbar() {
   const where = p ? `<i class="sw" style="color:${tagColor(p.tag)}">${icon('tag', 14)}</i>${esc(p.name)}` : esc(TB_LABEL[r.view] || 'KC');
   const sync = $('#sync')?.textContent || '';
   const open = isClaudeOpen();
-  tb.innerHTML = `<span class="tb-where">${where}</span><span class="sp"></span>
+  tb.innerHTML = `<button class="qb icon tb-side" data-sidetoggle title="Visa eller dölj sidolistens namn (⌘\\)">${icon('rail', 17)}</button><span class="tb-where">${where}</span><span class="sp"></span>
     <div class="mode" role="group" aria-label="Läge"><button data-mode="jobb" class="${S.mode === 'jobb' ? 'on' : ''}">Jobb</button><button data-mode="privat" class="${S.mode === 'privat' ? 'on' : ''}">Privat</button></div>
     <button class="tb-search" data-tbsearch>${icon('search', 14)}<span>Sök i KC, Drive och mejl</span><kbd>⌘K</kbd></button>
     <button class="qb" data-tbnew title="Ny (N)">${icon('plus', 15)}Ny<kbd>N</kbd></button>
     <button class="qb icon ${open ? 'on' : ''}" data-tbpanel title="Panelen: Claude, dagen, väntar (C)">${icon('panel', 17)}</button>`;
+}
+// ---------- sidolisten: utfälld med namn, eller smal ikonlist ----------
+const sideOpen = () => store.get('side', window.matchMedia('(min-width: 1180px)').matches ? 'open' : 'rail') === 'open';
+const applySide = () => document.documentElement.classList.toggle('side-open', sideOpen());
+function toggleSide() { const h = document.documentElement; h.classList.add('side-anim'); setTimeout(() => h.classList.remove('side-anim'), 260); store.set('side', sideOpen() ? 'rail' : 'open'); applySide(); drawSideCal(); }
+applySide();
+let mcOff = 0;
+/** Liten månad i sidolisten: veckonummer, idag, prick på dagar med något i kalendern. Klick öppnar dagen. */
+function drawSideCal() {
+  const box = $('#sideCal'); if (!box) return;
+  if (!sideOpen()) { box.innerHTML = ''; return; }
+  const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + mcOff, 1), t = C.todayStr();
+  const start = C.monday(first), busy = new Set(), shoot = new Set();
+  if (S.data) {
+    const a = C.ymd(start), b = C.ymd(C.addDays(start, 42));
+    C.eventsOnce().forEach(e => { if (!visible(e)) return; const d = e.allDay ? e.start : C.ymd(new Date(e.start)); if (d >= a && d < b && !e.allDay) busy.add(d); });
+    C.cfgProjects().filter(visible).forEach(p => (p.shootDays || []).forEach(d => shoot.add(d.date)));
+  }
+  let rows = '';
+  for (let w = 0; w < 6; w++) {
+    const ws = C.addDays(start, w * 7);
+    if (w > 3 && ws.getMonth() !== first.getMonth() && C.addDays(ws, -1).getMonth() !== first.getMonth()) break;
+    rows += `<span class="mc-w">${C.week(ws)}</span>` + Array.from({ length: 7 }, (_, i) => { const d = C.addDays(ws, i), s = C.ymd(d);
+      return `<a href="#/kalender/dag/${s}" class="${d.getMonth() !== first.getMonth() ? 'out' : ''} ${s === t ? 'today' : ''} ${shoot.has(s) ? 'shoot' : busy.has(s) ? 'busy' : ''} ${i > 4 ? 'we' : ''}">${d.getDate()}</a>`; }).join('');
+  }
+  const name = C.MONTHS[first.getMonth()];
+  box.innerHTML = `<div class="mc-h"><button data-mctoday title="Den här månaden">${name[0].toUpperCase() + name.slice(1)}${first.getFullYear() !== now.getFullYear() ? ' ' + first.getFullYear() : ''}</button><span></span><button data-mcnav="-1" aria-label="Föregående månad">‹</button><button data-mcnav="1" aria-label="Nästa månad">›</button></div>
+    <div class="mc-g"><span class="mc-w"></span>${['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<i>${x}</i>`).join('')}${rows}</div>`;
 }
 let lastView = null;
 function render() {
@@ -97,6 +127,7 @@ function render() {
   $('#otherToggle').textContent = S.other === 'dolj' ? 'Dolt' : 'Tonat';
   $('#otherToggle').title = `${S.mode === 'jobb' ? 'Privat' : 'Jobb'} visas ${S.other === 'dolj' ? 'inte alls' : 'nedtonat'} (D)`;
   $('#nav').innerHTML = navHtml();
+  drawSideCal();
   drawTopbar();
   const mobileMap = { anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
@@ -132,6 +163,9 @@ document.addEventListener('click', async ev => {
   if (b.id === 'searchBtn' || b.matches('[data-tbsearch]')) return openPalette();
   if (b.matches('[data-tbnew]')) return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
   if (b.matches('[data-tbpanel]')) { toggleClaude(); store.set('dock', isClaudeOpen()); return drawTopbar(); }
+  if (b.matches('[data-sidetoggle]')) return toggleSide();
+  if (b.matches('[data-mcnav]')) { mcOff += +b.dataset.mcnav; return drawSideCal(); }
+  if (b.matches('[data-mctoday]')) { mcOff = 0; return drawSideCal(); }
   if (b.matches('[data-railmore]')) return openMore();
   if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
   if (b.id === 'moreBtn') return openMore();
@@ -160,6 +194,7 @@ document.addEventListener('dragend', e => e.target.closest?.('[data-task]')?.cla
 // ---------- kortkommandon ----------
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openPalette(); }
+  if ((e.metaKey || e.ctrlKey) && (e.key === '\\' || e.code === 'Backslash' || e.key === "'")) { e.preventDefault(); return toggleSide(); }
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, dialog, [contenteditable]') || !$('#palette').hidden) return;
   const k = e.key.toLowerCase();
   const nav = { '1': 'idag', '2': 'kalender', '3': 'uppgifter', '4': 'anteckningar', '5': 'personer', '6': 'projekt', '7': 'horisont' }[k];
@@ -170,6 +205,7 @@ document.addEventListener('keydown', e => {
   if (k === 'd') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (k === 'r') return refresh();
   if (k === 'c') { e.preventDefault(); return toggleClaude(); }
+  if (k === '§' || e.code === 'IntlBackslash' || e.code === 'Backquote') { e.preventDefault(); return toggleSide(); }
   const view = VIEWS[S.route.view]; if (view?.key) view.key(e, S.route.args);
 });
 
@@ -200,9 +236,9 @@ setDockProvider(tab => {
   if (tab === 'dag') {
     const day = (d, label) => {
       const s = C.ymd(d);
-      const evs = C.events().filter(e => C.evOnDay(e, s) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
+      const evs = C.eventsOnce().filter(e => C.evOnDay(e, s) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
       return `<div class="dk-h">${label}</div>` + (evs.map(e => { const past = !e.allDay && new Date(e.end) < now, cur = !e.allDay && new Date(e.start) <= now && new Date(e.end) > now;
-        return `<a class="dk-ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}" style="--tc:${C.tagColor(e.tags?.[0] || 'cal:' + (e.cal || ''))}"><time>${e.allDay ? 'heldag' : C.hhmm(e.start)}</time><span><b>${esc(C.cleanTitle(e.title))}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></a>`; }).join('') || '<p class="dk-empty">Inget i kalendern.</p>');
+        return `<a class="dk-ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}" style="--tc:${C.evColor(e)}"><time>${e.allDay ? 'heldag' : C.hhmm(e.start)}</time><span><b>${esc(C.cleanTitle(e.title))}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></a>`; }).join('') || '<p class="dk-empty">Inget i kalendern.</p>');
     };
     const t = C.todayStr(), ts = C.tasks().filter(x => x.due && x.due <= t && !S.done[x.id]).slice(0, 12);
     return day(now, 'Idag') + `<div class="dk-h">Att göra idag</div>` + (ts.map(x => taskRow(x)).join('') || '<p class="dk-empty">Inget att göra idag.</p>') + day(C.addDays(now, 1), 'Imorgon');
@@ -216,7 +252,7 @@ setDockProvider(tab => {
 document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 (() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], projekt: ['folder', '#A0703C'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
-document.getElementById('railFoot').innerHTML = `<button data-railmore data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button>`;
+document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
 if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
@@ -250,7 +286,7 @@ async function quickCapture(text) {
 window.kcSummary = () => {
   if (!S.data) return JSON.stringify({ ok: false });
   const now = new Date(), t = C.todayStr();
-  const evs = C.events().filter(e => C.evOnDay(e, t) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
+  const evs = C.eventsOnce().filter(e => C.evOnDay(e, t) && !C.isShootDup(e)).sort((a, b) => (b.allDay - a.allDay) || String(a.start).localeCompare(String(b.start)));
   const left = evs.filter(e => e.allDay || new Date(e.end) > now);
   const ts = C.tasks().filter(x => x.due && x.due <= t && !S.done[x.id]).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12);
   return JSON.stringify({ ok: true, fire: fireCount(), inbox: inkorg.inboxCount(),

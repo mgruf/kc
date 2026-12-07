@@ -2,7 +2,7 @@
    Söndag/måndag = Veckostart, torsdag/fredag = Veckoavslut, övriga dagar väljer man själv. */
 import {
   S, api, emit, refresh, ensureRange, $, esc, toast, ymd, parseYmd, addDays, todayStr, monday, week, hhmm, DAYS, MONTHS, shortDate, dayLabel,
-  tasks, events, cfgProjects, visible, activeProjects, setArchived, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay,
+  tasks, eventsOnce as events, cfgProjects, visible, activeProjects, setArchived, fireList, cleanTitle, tagHtml, tagColor, claudeUrl, evOnDay,
 } from '../core.js';
 import { taskRow, eventRow, empty, pref, setPref, timeBlock } from '../ui.js';
 import { inboxTasks, inboxNotes } from './inkorg.js';

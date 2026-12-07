@@ -1,6 +1,6 @@
 /* HORISONT – överblick först: projektens tidslinje och veckokort. Klick på en vecka visar dagarna. */
 import {
-  S, esc, ymd, parseYmd, addDays, week, monday, DAYS, MONTHS, events, tasks, notes, tagDate, cfgProjects, visible, activeProjects, evOnDay, ensureRange, tagHtml, tagColor, emit, cleanTitle, hhmm,
+  S, esc, ymd, parseYmd, addDays, week, monday, DAYS, MONTHS, eventsOnce as events, tasks, notes, tagDate, cfgProjects, visible, activeProjects, evOnDay, ensureRange, tagHtml, tagColor, emit, cleanTitle, hhmm,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, head, pref, setPref } from '../ui.js';
 
@@ -46,15 +46,17 @@ function timeline(c) {
   const months = []; for (let d = new Date(start); d < end; d = addDays(d, 1)) if (d.getDate() === 1 || (+d === +start && d.getDate() < 22)) months.push(d);
   const rows = ps.map(p => {
     const col = tagColor(p.tag);
-    const bars = (p.phases || []).filter(x => !x.milestone && !x.background && x.start && inWin(x.start, x.end || x.start)).slice(0, 14).map(x => {
-      const a = pos(x.start), b = pos(ymd(addDays(parseYmd(x.end || x.start), 1)));
-      return `<i class="hz-bar" style="left:${a}%;width:${Math.max(.8, b - a)}%" title="${esc((x.film ? 'F' + x.film + ' ' : '') + x.name)} · ${esc(x.start)} – ${esc(x.end || '')}">${b - a > 7 ? `<span>${esc((x.film ? 'F' + x.film + ' ' : '') + x.name)}</span>` : ''}</i>`;
-    }).join('');
+    const items = (p.phases || []).filter(x => !x.milestone && !x.background && x.start && inWin(x.start, x.end || x.start)).slice(0, 24)
+      .map(x => ({ x, a: pos(x.start), b: pos(ymd(addDays(parseYmd(x.end || x.start), 1))) })).sort((m, n) => m.a - n.a);
+    const lanes = [];
+    items.forEach(it => { let i = lanes.findIndex(e => e <= it.a + .05); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = Math.max(it.b, it.a + .8); it.lane = Math.min(i, 3); });
+    const nl = Math.max(1, Math.min(4, lanes.length));
+    const bars = items.map(({ x, a, b, lane }) => `<i class="hz-bar" style="left:${a}%;width:calc(${Math.max(.8, b - a)}% - 2px);top:${3 + lane * 19}px" title="${esc((x.film ? 'F' + x.film + ' ' : '') + x.name)} · ${esc(x.start)} – ${esc(x.end || '')}">${b - a > 5 ? `<span>${esc((x.film ? 'F' + x.film + ' ' : '') + x.name)}</span>` : ''}</i>`).join('');
     const sd = (p.shootDays || []).filter(x => inWin(x.date, x.date));
     const shoot = sd.length ? (() => { const a = pos(sd[0].date), b = pos(ymd(addDays(parseYmd(sd[sd.length - 1].date), 1))); return `<i class="hz-bar shoot" style="left:${a}%;width:${Math.max(.8, b - a)}%" title="Inspelning ${sd.length} dagar"><span>Inspelning</span></i>`; })() : '';
     const dots = [...(p.deadlines || []).map(x => ({ d: x.date, n: x.name })), ...(p.phases || []).filter(x => x.milestone).map(x => ({ d: x.start, n: (x.film ? 'F' + x.film + ' ' : '') + x.name }))]
       .filter(x => x.d && inWin(x.d, x.d)).map(x => `<b class="hz-dot" style="left:${pos(x.d)}%" title="${esc(x.n)} · ${esc(x.d)}"></b>`).join('');
-    return `<a class="hz-row" href="#/projekt/${encodeURIComponent(p.tag)}/plan" style="--tc:${col}"><span class="hz-name"><i></i>${esc(p.name)}</span><span class="hz-track">${bars}${shoot}${dots}</span></a>`;
+    return `<a class="hz-row" href="#/projekt/${encodeURIComponent(p.tag)}/plan" style="--tc:${col};--hl:${nl}"><span class="hz-name"><i></i>${esc(p.name)}</span><span class="hz-track">${bars}${shoot}${dots}</span></a>`;
   }).join('');
   return `<section class="hz"><div class="hz-head"><span class="hz-name"></span><span class="hz-track">${months.map(m => `<span class="hz-m" style="left:${pos(ymd(m))}%">${MONTHS[m.getMonth()].slice(0, 3)}</span>`).join('')}</span></div>
     <div class="hz-body"><i class="hz-today" style="left:calc(var(--hzname) + (100% - var(--hzname)) * ${todayX / 100})"></i>${rows}</div></section>`;
@@ -85,7 +87,7 @@ export function render(el) {
   const c = ctxData();
   const first = monday(new Date());
   ensureRange(ymd(addDays(new Date(), 15)), ymd(addDays(first, weeks * 7)));
-  const tagset = activeProjects().filter(visible).filter(p => p.cfg || p.tasks.length);
+  const tagset = activeProjects().filter(visible).filter(p => p.cfg);
   const ms = [...Array(weeks)].map((_, i) => addDays(first, i * 7));
   if (openWeek === null) openWeek = ymd(first);
   let detail = '';
