@@ -3,7 +3,7 @@
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
-  metaLine, setMetaLine, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine,
+  metaLine, setMetaLine, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -30,6 +30,8 @@ const allTags = () => {
   allOpen().forEach(t => (t.tags || []).filter(g => !isDateTag(g)).forEach(g => c[g] = (c[g] || 0) + 1));
   return Object.entries(c).sort((a, b) => b[1] - a[1]);
 };
+/** Samma person oavsett vilken av hennes adresser uppgiften bär (kontaktens id, annars namnet, annars adressen). */
+const personKey = c => { if (!c) return ''; const k = contactByEmail(c.email); return k?.id ? 'id:' + k.id : (c.name && c.name.toLowerCase() !== c.email.toLowerCase() ? 'n:' + c.name.trim().toLowerCase() : 'e:' + c.email.toLowerCase()); };
 const hasLink = t => (t.links || []).some(l => l.type !== 'email') || /https?:\/\/(docs|drive)\.google\.com/.test(t.notes || '');
 const snippet = t => noteBody(t.notes).split('\n').map(x => x.trim()).filter(x => x && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
 
@@ -95,7 +97,7 @@ function viewTasks(v) {
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
   if (v.kind === 'tagg') return all.filter(t => (t.tags || []).includes('#' + v.val));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
-  if (v.kind === 'person') return all.filter(t => contactOf(t)?.email.toLowerCase() === String(v.val).toLowerCase());
+  if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: people().find(p => p.key === String(v.val).toLowerCase())?.name || '' }); return all.filter(t => { const c = contactOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()); }); }
   if (v.kind === 'smart') {
     const s = (cfg().smart || []).find(x => x.id === v.val); if (!s) return [];
     const rules = s.rules || []; if (!rules.length) return all;
@@ -175,7 +177,7 @@ function sideHtml(v) {
     ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="rl-ic" style="--tc:${listColor(l)}">${icon('all', 12)}</i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
     <div class="grp"><span>Kontexter</span><button data-newctx title="Ny kontext">+</button></div>
     ${allContexts().map(c => a('kontext:' + c, c, `<i class="rl-ic ctx" style="--tc:${tagColor(':' + c.toLowerCase())}">${icon('target', 12)}</i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('') || '<p class="tpempty">Skriv :telefon, :dator … i en uppgift, eller tryck +.</p>'}
-    ${(() => { const cnt = {}; all.forEach(t => { const c = contactOf(t); if (c) (cnt[c.email.toLowerCase()] ||= { c, n: 0 }).n++; });
+    ${(() => { const cnt = {}; all.forEach(t => { const c = contactOf(t); if (c) (cnt[personKey(c)] ||= { c, n: 0 }).n++; });
       const ps = Object.values(cnt).sort((x, y) => y.n - x.n); const show = pref('t2_allpeople', false) ? ps : ps.slice(0, 8);
       return ps.length ? `<div class="grp"><span>Personer</span></div>${show.map(({ c, n }) => a('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 20, false), n)).join('')}${ps.length > 8 ? `<button class="tpmore-b" data-allpeople>${pref('t2_allpeople', false) ? 'Visa färre' : `Visa alla ${ps.length}`}</button>` : ''}` : ''; })()}
     <details class="tpmore" ${v.kind === 'tagg' || v.kind === 'smart' ? 'open' : ''}><summary>Etiketter och smarta listor</summary>
@@ -384,7 +386,7 @@ function bind(el, v) {
   if (af) {
     const inp = af.querySelector('input'), prev = el.querySelector('[data-tpaddprev]');
     parser();
-    inp.oninput = async () => { await parser(); const r = quickParse(inp.value); prev.innerHTML = inp.value.trim() ? [r.date && `<span class="pv">${esc(dayLabel(r.date))}</span>`, r.pc.person && `<span class="pv">@ ${esc(r.pc.person.name)}</span>`, r.pc.deadline && `<span class="pv">Deadline ${esc(dayLabel(r.pc.deadline))}</span>`, ...(r.tags || []).map(t => `<span class="tag" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`)].filter(Boolean).join('') : ''; };
+    inp.oninput = async () => { await parser(); const r = quickParse(inp.value); prev.innerHTML = inp.value.trim() ? [r.date && `<span class="pv">${esc(dayLabel(r.date))}</span>`, r.pc.person && `<span class="pv">@ ${esc(r.pc.person.name)}</span>`, r.pc.clock && `<span class="pv">kl ${esc(r.pc.clock)}</span>`, r.pc.prio && `<span class="pv">Prioritet ${esc(r.pc.prio)}</span>`, r.pc.flag && `<span class="pv">Flaggad</span>`, r.pc.deadline && `<span class="pv">Deadline ${esc(dayLabel(r.pc.deadline))}</span>`, ...(r.tags || []).map(t => `<span class="tag" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`)].filter(Boolean).join('') : ''; };
     af.onsubmit = async e => {
       e.preventDefault();
       const raw = inp.value.trim(); if (!raw) return;
@@ -392,7 +394,7 @@ function bind(el, v) {
       const title = [String(r.title || raw).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim(), ...(r.tags || [])].join(' ').trim();
       const inbox = (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title) && l.mode === S.mode) || (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
       const list = v.kind === 'lista' ? (S.data.taskLists || []).find(l => l.id === v.val) : inbox;
-      const due = r.date || (v.kind === 'idag' ? today() : '');
+      const due = r.date || (v.kind === 'idag' || r.pc.clock ? today() : '');
       const recur = r.recur ? normRule(r.recur) : null;
       const want = v.kind === 'kontext' ? v.val : pref('t2_ctx', '');
       let notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');

@@ -26,11 +26,21 @@ export function preCapture(raw) {
   // :kontext – "Ring Folke :telefon". Kräver mellanslag före och bokstav efter, så 12:30 påverkas inte.
   const contexts = [];
   text = text.replace(new RegExp('\\s:(' + WORD + ')', 'g'), (m, c) => { const n = c.replace(/[.-]+$/, ''); const known = allContexts().find(x => x.toLowerCase() === n.toLowerCase()); contexts.push(known || n[0].toUpperCase() + n.slice(1)); return ' '; });
+  // Prioritet och flagga som i Påminnelser: avsluta med "!", "!!" eller "!!!", och "*flagga" eller "*f" flaggar.
+  let prio = '', flag = false;
+  text = text.replace(/\s(!{1,3})(?=\s)/, (m, x) => { prio = ['', 'låg', 'medel', 'hög'][x.length]; return ' '; });
+  text = text.replace(/\s\*(?:flagga|flag|f)(?=\s)/i, () => { flag = true; return ' '; });
+  // Klockslag: "kl 14", "kl 14:30" – datumet tolkas som vanligt, tiden sparas på uppgiften.
+  let clock = '';
+  text = text.replace(/\skl\.?\s*(\d{1,2})(?:[:.](\d{2}))?(?=\s)/i, (m, h, mi) => { if (+h > 23) return m; clock = String(h).padStart(2, '0') + ':' + (mi || '00'); return ' '; });
   text = text.replace(/\s{2,}/g, ' ').trim();
   const lines = [];
+  if (prio) lines.push(`Prioritet: ${prio}`);
+  if (flag) lines.push('Flagga: ja');
+  if (clock) lines.push(`Klockan: ${clock}`);
   if (contexts.length) lines.push(`Kontext: ${[...new Set(contexts)].join(', ')}`);
   if (person) lines.push(`Kontakt: ${person.name} <${person.email}>`);
   if (deadline) lines.push(`Deadline: ${deadline}`);
-  return { text, deadline, person, personText, contexts: [...new Set(contexts)], notes: lines.join('\n') };
+  return { text, deadline, person, personText, prio, flag, clock, contexts: [...new Set(contexts)], notes: lines.join('\n') };
 }
 export const joinNotes = (...xs) => xs.filter(Boolean).join('\n');
