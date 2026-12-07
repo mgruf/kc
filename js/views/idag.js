@@ -220,11 +220,12 @@ function dayline() {
   const A = Math.floor(Math.min(7 * 60, nowM >= 5 * 60 ? nowM : 1440, ...evs.map(x => x.a)) / 60) * 60, B = Math.min(1440, Math.ceil(Math.max(19 * 60, nowM + 30, ...evs.map(x => x.b)) / 60) * 60);
   const pos = m => ((m - A) / (B - A) * 100).toFixed(2);
   const lanes = [];
-  evs.forEach(x => { let i = lanes.findIndex(end => end <= x.a); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.b; x.lane = Math.min(i, 2); });
+  // Det andra lägets händelser (tonade) blir tunna streck på linjen: de visar när tiden är upptagen utan att ta plats.
+  evs.forEach(x => { x.ghost = modeCls(x.e.mode) !== ''; if (x.ghost) return; let i = lanes.findIndex(end => end <= x.a); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.b; x.lane = Math.min(i, 2); });
   const nl = Math.max(1, Math.min(3, lanes.length));
   const step = (B - A) / 60 > 13 ? 2 : 1;
   let ticks = ''; for (let h = A / 60; h <= B / 60; h++) ticks += `<span class="dl-tick ${(h - A / 60) % step ? 'minor' : ''}" style="left:${pos(h * 60)}%">${(h - A / 60) % step ? '' : `<b>${String(h % 24).padStart(2, '0')}</b>`}</span>`;
-  const bars = evs.map(x => `<a class="dl-ev item event ${modeCls(x.e.mode)} ${x.b <= nowM ? 'past' : ''} ${x.a <= nowM && x.b > nowM ? 'cur' : ''}" data-ev="${esc(x.e.id)}" data-evs="${esc(x.e.start)}" title="${esc(hhmm(x.e.start) + '–' + hhmm(x.e.end) + ' ' + cleanTitle(x.e.title))}" style="left:${pos(x.a)}%;width:calc(${((x.b - x.a) / (B - A) * 100).toFixed(2)}% - 2px);--lane:${x.lane};--tc:${evColor(x.e)}"><span>${esc(cleanTitle(x.e.title))}</span></a>`).join('');
+  const bars = evs.map(x => `<a class="dl-ev item event ${x.ghost ? 'ghost' : ''} ${x.b <= nowM ? 'past' : ''} ${x.a <= nowM && x.b > nowM ? 'cur' : ''}" data-ev="${esc(x.e.id)}" data-evs="${esc(x.e.start)}" title="${esc(hhmm(x.e.start) + '–' + hhmm(x.e.end) + ' ' + cleanTitle(x.e.title))}" style="left:${pos(x.a)}%;width:calc(${((x.b - x.a) / (B - A) * 100).toFixed(2)}% - 2px);--lane:${x.lane || 0};--tc:${evColor(x.e)}">${x.ghost ? '' : `<span>${esc(cleanTitle(x.e.title))}</span>`}</a>`).join('');
   // längsta lucka mellan nu och 18 (arbetstid) – det som går att planera in något i
   const own = evs.filter(x => modeCls(x.e.mode) === '').sort((p, q) => p.a - q.a); let cur = Math.max(nowM, 8 * 60), gap = null; const end = 18 * 60;
   [...own.filter(x => x.a < end), { a: end, b: end }].forEach(x => { if (x.a > cur && x.a <= end && (!gap || x.a - cur > gap.b - gap.a)) gap = { a: cur, b: x.a }; cur = Math.max(cur, x.b); });

@@ -444,3 +444,5 @@ input.tsearch, .tsearch.wide, .nsearch { border: 0; border-radius: 999px; backgr
 .hz-bar span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .hz-dot { top: calc(50% - 6px); }
 @media (max-width: 899px) { .mp-need .mp-h .mp-calm { order: 5; flex: 1 1 100%; margin: 2px 0 0; } }
+.dl-ev.item.ghost { top: calc(var(--lanes) * var(--rowh) - 2px); height: 5px; min-width: 3px; padding: 0; border-radius: 3px; box-shadow: none; background: color-mix(in srgb, var(--tc) 55%, var(--surface)); opacity: .7; }
+.dl-ev.item.ghost:hover { opacity: 1; background: var(--tc); }
