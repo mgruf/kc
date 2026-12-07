@@ -764,3 +764,4 @@ a.tav:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, transparen
 .v-anteckning .nside .empty { padding: 4px 0; font-size: 13px; }
 @media (max-width: 1000px) { .v-anteckning .npage { grid-template-columns: minmax(0, 1fr); } .v-anteckning .nside { position: static; } }
 .natt { margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 13px; color: var(--ink-2); max-width: 720px; }
+.v-uppgifter .tprow .flg .ico { color: #E8833A; } .v-uppgifter .tprow .tdl .ico { color: inherit; }
