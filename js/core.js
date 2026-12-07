@@ -306,6 +306,28 @@ export async function saveCtxCfg(list) {
   (S.data.layouts ||= {})._CTX = { list }; emit('render');
   try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
+// ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
+export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
+const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
+export const isMetaLine = l => META_RE.test(l);
+export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
+export const setMetaLine = (notes, key, val) => { const rest = String(notes || '').split('\n').filter(l => !new RegExp('^\\s*' + key + '\\s*:', 'i').test(l)); while (rest.length && !rest[rest.length - 1].trim()) rest.pop(); return (val ? [...rest, `${key}: ${val}`] : rest).join('\n'); };
+/** Anteckningens egen text (utan egenskapsrader) – och tillbaka igen med raderna kvar. */
+export const noteBody = notes => String(notes || '').split('\n').filter(l => !isMetaLine(l)).join('\n').trim();
+export const withBody = (notes, body) => [String(body || '').trim(), ...String(notes || '').split('\n').filter(isMetaLine)].filter(Boolean).join('\n');
+export const flagOf = t => /^ja/i.test(metaLine(t, 'Flagga'));
+export const PRIO = { 'hög': 3, 'medel': 2, 'låg': 1 };
+export const prioOf = t => PRIO[metaLine(t, 'Prioritet').toLowerCase()] || 0;
+export const timeOf = t => (/^(\d{1,2})[:.](\d{2})/.exec(metaLine(t, 'Klockan')) || []).slice(1, 3).map((x, i) => i ? x : x.padStart(2, '0')).join(':');
+export const urlOf = t => (/https?:\/\/\S+/.exec(metaLine(t, 'Länk')) || [''])[0];
+/** Personens ansikte: foto från Kontakter om det finns, annars initialer på personens egen färg. */
+export function avatarHtml(p, size = 26, link = true) {
+  if (!p) return '';
+  const k = String(p.email || '').toLowerCase(), c = (S.contacts?.list || []).find(x => (x.emails || []).some(e => e.toLowerCase() === k));
+  const inner = c?.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : esc(initials(p.name || p.email));
+  const st = `width:${size}px;height:${size}px;font-size:${Math.max(9, Math.round(size * .38))}px;--tc:${tagColor('person:' + (k || p.name))}`;
+  return link && k ? `<a class="tav ${c?.photo ? 'ph' : ''}" href="#/person/${encodeURIComponent(k)}" title="${esc(p.name || k)}" style="${st}">${inner}</a>` : `<span class="tav ${c?.photo ? 'ph' : ''}" title="${esc(p.name || k)}" style="${st}">${inner}</span>`;
+}
 export const deadlineOf = t => { const m = /^\s*Deadline:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
 export const setDeadlineLine = (notes, d) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Deadline:/i.test(l)).join('\n').trim(); return d ? `Deadline: ${d}` + (rest ? '\n' + rest : '') : rest; };
 export const isFire = t => { if (S.done[t.id]) return false; const d = deadlineOf(t); return d ? d <= todayStr() : false; };

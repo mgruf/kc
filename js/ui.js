@@ -3,6 +3,7 @@ import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
+  avatarHtml, prioOf, flagOf, timeOf,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { icon } from './icons.js';
@@ -16,11 +17,12 @@ export function taskRow(t, opt = {}) {
     + (dl ? `<span class="dl ${dl <= todayStr() ? 'hot' : ''}" title="Deadline">${icon('flame', 12)} ${dayLabel(dl)}</span>` : '');
   const p = contactOf(t), mh = mailHref(t);
   const meta = [due, opt.noList ? '' : `<span class="lst">${esc(cleanName(t.list))}</span>`].filter(Boolean).join('<i class="sep">·</i>');
-  return `<div class="${cls}" data-task="${esc(t.id)}" draggable="true">
-    <button class="check" aria-label="Bocka av"></button>
+  const pr = prioOf(t), fl = flagOf(t), tm = timeOf(t);
+  return `<div class="${cls} ${p ? 'hasav' : ''}" data-task="${esc(t.id)}" draggable="true">
+    <button class="check" aria-label="Bocka av"></button>${p ? avatarHtml(p, 26) : ''}
     <div class="main">
-      <div class="title"><span class="tt" data-tt>${esc(cleanTitle(t.title))}</span><span class="tags">${tagHtml(t.tags)}</span></div>
-      ${meta || p || mh ? `<div class="sub">${meta}${p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : ''}${mh ? `<a class="mchip" href="${esc(mh)}" title="Öppna mailet">Mailet</a>` : ''}</div>` : ''}
+      <div class="title">${pr ? `<b class="prio p${pr}" title="Prioritet">${'!'.repeat(pr)}</b>` : ''}<span class="tt" data-tt>${esc(cleanTitle(t.title))}</span>${fl ? `<span class="flg" title="Flaggad">${icon('flag', 13)}</span>` : ''}<span class="tags">${tagHtml(t.tags)}</span></div>
+      ${meta || p || mh || tm ? `<div class="sub">${tm ? `<span class="due">${esc(tm)}</span><i class="sep">·</i>` : ''}${meta}${p ? `${meta ? '<i class="sep">·</i>' : ''}<span class="pn">${esc(p.name || p.email)}</span>` : ''}${mh ? `<a class="mchip" href="${esc(mh)}" title="Öppna mejlet">Mejlet</a>` : ''}</div>` : ''}
     </div></div>`;
 }
 

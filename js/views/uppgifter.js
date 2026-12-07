@@ -3,6 +3,7 @@
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
+  metaLine, setMetaLine, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -30,7 +31,7 @@ const allTags = () => {
   return Object.entries(c).sort((a, b) => b[1] - a[1]);
 };
 const hasLink = t => (t.links || []).some(l => l.type !== 'email') || /https?:\/\/(docs|drive)\.google\.com/.test(t.notes || '');
-const snippet = t => String(t.notes || '').split('\n').map(x => x.trim()).filter(x => x && !/^(Kontakt|Kontext|Deadline|Från|Upprepa|Öppna mailet|Öppna i MailPro):/i.test(x) && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
+const snippet = t => noteBody(t.notes).split('\n').map(x => x.trim()).filter(x => x && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
 
 // ---------- konfiguration som följer med mellan enheter ----------
 const cfg = () => (S.data?.layouts || {})._TASKS || { smart: [] };
@@ -48,7 +49,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- vyer ----------
 const BUILTIN = [
-  ['idag', 'Idag', icon('sun', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
+  ['idag', 'Idag', icon('sun', 15)], ['planerade', 'Planerade', icon('calendar', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['flaggade', 'Flaggade', icon('flag', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
   ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['klart', 'Avklarade', icon('done', 15)],
 ];
 function parseView(arg) {
@@ -62,6 +63,8 @@ function inBuiltin(kind, t) {
     case 'idag': return d && d <= td;
     case 'vecka': return d && d >= td && d <= weekEnd();
     case 'forsenade': return d && d < td;
+    case 'planerade': return !!d;
+    case 'flaggade': return flagOf(t);
     case 'vantar': return t.waiting;
     case 'utandatum': return !d;
     default: return true;
@@ -92,6 +95,7 @@ function viewTasks(v) {
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
   if (v.kind === 'tagg') return all.filter(t => (t.tags || []).includes('#' + v.val));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
+  if (v.kind === 'person') return all.filter(t => contactOf(t)?.email.toLowerCase() === String(v.val).toLowerCase());
   if (v.kind === 'smart') {
     const s = (cfg().smart || []).find(x => x.id === v.val); if (!s) return [];
     const rules = s.rules || []; if (!rules.length) return all;
@@ -103,6 +107,7 @@ function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'tagg') return '#' + v.val;
   if (v.kind === 'kontext') return v.val;
+  if (v.kind === 'person') return people().find(p => p.key === String(v.val).toLowerCase())?.name || v.val;
   if (v.kind === 'smart') return (cfg().smart || []).find(x => x.id === v.val)?.name || 'Smart lista';
   return (BUILTIN.find(b => b[0] === v.kind) || [, 'Uppgifter'])[1];
 }
@@ -132,7 +137,7 @@ export function render(el, args) {
       <label class="tpop-r">Sök<input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök i listan"></label>
       ${v.kind !== 'klart' ? `<div class="tpop-r">Visa ${seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout)}</div>` : ''}
       ${layout === 'lista' && v.kind !== 'lista' && v.kind !== 'klart' ? `<label class="tpop-r">Gruppera <select data-t2group>${[['datum', 'Datum'], ['lista', 'Lista'], ['projekt', 'Projekt'], ['person', 'Person'], ['ingen', 'Ingen']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_group', defGroup(v)) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-      ${layout === 'lista' && v.kind !== 'klart' ? `<label class="tpop-r">Sortera <select data-t2sort>${[['datum', 'Datum'], ['titel', 'Titel'], ['andrad', 'Ändrad'], ['lista', 'Lista']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_sort', 'datum') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${layout === 'lista' && v.kind !== 'klart' ? `<label class="tpop-r">Sortera <select data-t2sort>${[['datum', 'Datum'], ['prio', 'Prioritet'], ['titel', 'Titel'], ['andrad', 'Ändrad'], ['lista', 'Lista']].map(([k, l]) => `<option value="${k}" ${k === pref('t2_sort', 'datum') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       <button class="tpop-b" data-tdone>${showDone() ? 'Dölj klara' : 'Visa klara'}</button>
       <button class="tpop-b" data-tcompact>${pref('t2_compact', false) ? 'Luftiga rader' : 'Kompakta rader'}</button>
       ${v.kind === 'lista' ? `<button class="tpop-b" data-addsec>Ny sektion</button>` : ''}
@@ -151,10 +156,10 @@ export function render(el, args) {
   bind(el, v);
 }
 
-const defGroup = v => v.kind === 'alla' || v.kind === 'tagg' || v.kind === 'smart' ? 'datum' : 'ingen';
+const defGroup = v => ['alla', 'tagg', 'smart', 'planerade', 'person', 'flaggade'].includes(v.kind) ? 'datum' : 'ingen';
 
 const TILES = [
-  ['idag', 'Idag', 'sun', '#3A78D6'], ['vecka', 'Veckan', 'calendar', '#D4497E'], ['alla', 'Alla', 'all', '#5E584E'],
+  ['idag', 'Idag', 'sun', '#3A78D6'], ['planerade', 'Planerade', 'calendar', '#D4497E'], ['alla', 'Alla', 'all', '#5E584E'], ['flaggade', 'Flaggade', 'flag', '#E8833A'],
   ['vantar', 'Väntar på', 'clock', '#D98A1F'], ['forsenade', 'Försenade', 'flame', '#D5352B'], ['klart', 'Avklarade', 'done', '#11A27F'],
 ];
 function sideHtml(v) {
@@ -170,6 +175,9 @@ function sideHtml(v) {
     ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="rl-ic" style="--tc:${listColor(l)}">${icon('all', 12)}</i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
     <div class="grp"><span>Kontexter</span><button data-newctx title="Ny kontext">+</button></div>
     ${allContexts().map(c => a('kontext:' + c, c, `<i class="rl-ic ctx" style="--tc:${tagColor(':' + c.toLowerCase())}">${icon('target', 12)}</i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('') || '<p class="tpempty">Skriv :telefon, :dator … i en uppgift, eller tryck +.</p>'}
+    ${(() => { const cnt = {}; all.forEach(t => { const c = contactOf(t); if (c) (cnt[c.email.toLowerCase()] ||= { c, n: 0 }).n++; });
+      const ps = Object.values(cnt).sort((x, y) => y.n - x.n); const show = pref('t2_allpeople', false) ? ps : ps.slice(0, 8);
+      return ps.length ? `<div class="grp"><span>Personer</span></div>${show.map(({ c, n }) => a('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 20, false), n)).join('')}${ps.length > 8 ? `<button class="tpmore-b" data-allpeople>${pref('t2_allpeople', false) ? 'Visa färre' : `Visa alla ${ps.length}`}</button>` : ''}` : ''; })()}
     <details class="tpmore" ${v.kind === 'tagg' || v.kind === 'smart' ? 'open' : ''}><summary>Etiketter och smarta listor</summary>
       ${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}
       <div class="grp"><span>Smarta listor</span><button data-newsmart title="Ny smart lista">+</button></div>
@@ -194,41 +202,79 @@ function sortFn(by) {
     titel: (a, b) => cleanTitle(a.title).localeCompare(cleanTitle(b.title), 'sv'),
     andrad: (a, b) => String(b.updated).localeCompare(String(a.updated)),
     lista: (a, b) => String(a.list).localeCompare(String(b.list), 'sv') || (a.due || '9').localeCompare(b.due || '9'),
+    prio: (a, b) => (flagOf(b) - flagOf(a)) || (prioOf(b) - prioOf(a)) || (a.due || '9999').localeCompare(b.due || '9999'),
   }[by] || ((a, b) => 0);
 }
 
+let OPEN = null;   // uppgiften som är utfälld på plats
 function row(t, opt = {}) {
   const done = opt.done || S.done[t.id];
   const l = (S.data?.taskLists || []).find(x => x.id === t.listId);
   const p = contactOf(t), mh = mailHref(t), rec = recurOf(t), sn = snippet(t);
   const over = !done && t.due && t.due < today();
-  const links = (t.links || []).filter(x => x.type !== 'email').slice(0, 2);
-  const date = done ? (t.completed ? relTime(t.completed) : '') : t.due ? dayLabel(t.due) : isWaitingLong(t) ? `väntat ${Math.floor((Date.now() - new Date(t.updated)) / 864e5)} d` : '';
+  const links = (t.links || []).filter(x => x.type !== 'email').slice(0, 2), url = urlOf(t);
+  const tm = timeOf(t), pr = prioOf(t), fl = flagOf(t);
+  const date = done ? (t.completed ? relTime(t.completed) : '') : t.due ? dayLabel(t.due) + (tm ? ' ' + tm : '') : isWaitingLong(t) ? `väntat ${Math.floor((Date.now() - new Date(t.updated)) / 864e5)} d` : '';
   const dl = done ? '' : deadlineOf(t), kids = opt.child ? 0 : (S.data?.tasks || []).filter(x => x.parent === t.id && !S.done[x.id]).length;
   const showList = !opt.child && (opt.showList || CUR?.kind !== 'lista');
-  // All metadata på en rad, alltid i samma ordning: lista, projekt, person, kontext, deadline, upprepning, deluppgifter, mejl, länkar – sedan anteckningens första rad.
+  const open = OPEN === t.id && !opt.done && !opt.board;
+  const dleft = dl ? Math.round((parseYmd(dl) - parseYmd(today())) / 864e5) : null;
+  // All metadata på en rad, alltid i samma ordning: lista, projekt, person, kontext, upprepning, deluppgifter, mejl, länkar – sedan anteckningens första rad.
   const chips = [
     showList ? `<span class="mc ls" title="Lista"><i></i>${esc(cleanName(t.list))}</span>` : '',
     tagHtml(t.tags) ? `<span class="tags">${tagHtml(t.tags)}</span>` : '',
-    p ? `<a class="pchip" href="#/person/${encodeURIComponent(p.email.toLowerCase())}" title="${esc(p.name)}"><i>${esc(initials(p.name))}</i>${esc(firstName(p.name))}</a>` : '',
+    p ? `<a class="mc pn" href="#/person/${encodeURIComponent(p.email.toLowerCase())}">${esc(p.name || p.email)}</a>` : '',
     ...ctxOf(t).map(c => `<span class="cxc" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</span>`),
-    dl ? `<span class="mc dl ${dl <= today() ? 'red' : ''}" title="Deadline">${icon('flag', 12)}${esc(dayLabel(dl))}</span>` : '',
     rec ? `<span class="mc" title="Upprepas">${icon('repeat', 12)}${esc(rec)}</span>` : '',
     kids ? `<span class="mc" title="Deluppgifter">${icon('sub', 12)}${kids}</span>` : '',
     mh ? `<a class="mc lk" href="${esc(mh)}" title="Öppna mejlet">${icon('mail', 12)}Mejl</a>` : '',
+    url ? `<a class="mc lk" href="${esc(url)}" target="_blank" rel="noopener">${icon('link', 12)}${esc(url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>` : '',
     ...links.map(x => `<a class="mc lk" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.description || 'Länk')}">${icon(/docs|drive/.test(x.link) ? 'doc' : 'link', 12)}${/docs|drive/.test(x.link) ? 'Dokument' : 'Länk'}</a>`),
   ].filter(Boolean).join('');
-  return `<div class="tprow item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${opt.child ? 'child' : ''} ${SEL === t.id ? 'sel' : ''} ${isWaitingLong(t) && !done ? 'fire' : ''}" data-task="${esc(t.id)}" ${opt.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${opt.done ? 'false' : 'true'}" style="--lc:${listColor(l || t.list)}">
+  return `<div class="tprow item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${opt.child ? 'child' : ''} ${SEL === t.id ? 'sel' : ''} ${open ? 'open' : ''} ${p ? 'hasav' : ''} ${isWaitingLong(t) && !done ? 'fire' : ''}" data-task="${esc(t.id)}" ${opt.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${opt.done || open ? 'false' : 'true'}" style="--lc:${listColor(l || t.list)}">
     <i class="rib"></i>
-    <button class="check" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
+    <button class="check ${pr ? 'p' + pr : ''}" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
+    ${p ? avatarHtml(p, opt.board ? 22 : 28) : ''}
     <div class="main">
-      <div class="title"><span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span></div>
-      ${chips || sn ? `<div class="tsn">${chips}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      <div class="title">${pr ? `<b class="prio p${pr}" title="Prioritet">${'!'.repeat(pr)}</b>` : ''}<span class="tt" ${opt.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span></div>
+      ${!open && (chips || sn) ? `<div class="tsn">${chips}${sn ? `<span class="sn">${esc(sn)}</span>` : ''}</div>` : ''}
+      ${open ? expandHtml(t, l) : ''}
     </div>
     <div class="meta">
+      ${fl ? `<span class="flg" title="Flaggad">${icon('flag', 14)}</span>` : ''}
+      ${dl ? `<span class="tdl ${dleft <= 0 ? 'red' : dleft <= 3 ? 'soon' : ''}" title="Deadline ${esc(dayLabel(dl))}">${icon('flag', 12)}${dleft < 0 ? `${-dleft} d sen` : dleft === 0 ? 'idag' : `${dleft} d kvar`}</span>` : ''}
       ${date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
       ${opt.done ? '' : `<button class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}
     </div>
+  </div>`;
+}
+/** Uppgiften utfälld på plats (som i Things): anteckning, deluppgifter och en rad med allt som går att sätta. */
+function expandHtml(t, l) {
+  const td = today(), tm = ymd(addDays(new Date(), 1)), p = contactOf(t), pr = prioOf(t), rec = recurOf(t) || '';
+  const subs = (S.data?.tasks || []).filter(x => x.parent === t.id).sort((a, b) => String(a.position).localeCompare(String(b.position)));
+  const ls = lists().filter(x => x._src === t._src);
+  const ctx = ctxOf(t), allc = allContexts();
+  return `<div class="tpx" data-tpx="${esc(t.id)}">
+    <textarea class="tpx-notes" data-xnotes rows="2" placeholder="Anteckning">${esc(noteBody(t.notes))}</textarea>
+    <div class="tpx-subs">${subs.map(c => `<div class="tpx-sub ${S.done[c.id] ? 'done' : ''}" data-task="${esc(c.id)}"><button class="check" aria-label="Bocka av"></button><span>${esc(cleanTitle(c.title))}</span></div>`).join('')}
+      <form class="tpx-newsub" data-xsub><span class="tpadd-c"></span><input placeholder="Ny deluppgift" autocomplete="off"></form></div>
+    <div class="tpx-bar">
+      <label class="xp pk ${t.due ? 'set' : ''}" title="När">${icon('calendar', 13)}<span>${t.due ? esc(dayLabel(t.due)) : 'När'}</span><input type="date" data-xdue value="${esc(t.due || '')}"></label>
+      <button class="xq" data-xq="${td}">Idag</button><button class="xq" data-xq="${tm}">Imorgon</button>${t.due ? '<button class="xq" data-xq="">Inget datum</button>' : ''}
+      <label class="xp pk ${timeOf(t) ? 'set' : ''}" title="Klockslag">${icon('clock', 13)}<span>${esc(timeOf(t) || 'Klockslag')}</span><input type="time" data-xtime value="${esc(timeOf(t))}"></label>${timeOf(t) ? '<button class="xq x1" data-xnotime title="Ta bort klockslaget">×</button>' : ''}
+      <label class="xp pk dl ${deadlineOf(t) ? 'set' : ''}" title="Deadline">${icon('flag', 13)}<span>${deadlineOf(t) ? 'Deadline ' + esc(dayLabel(deadlineOf(t))) : 'Deadline'}</span><input type="date" data-xdl value="${esc(deadlineOf(t) || '')}"></label>${deadlineOf(t) ? '<button class="xq x1" data-xnodl title="Ta bort deadline">×</button>' : ''}
+      <button class="xp tg ${flagOf(t) ? 'on flag' : ''}" data-xflag title="Flagga">${icon('flag', 13)}Flagga</button>
+      <span class="xp seg" title="Prioritet">${[[0, '–'], [1, '!'], [2, '!!'], [3, '!!!']].map(([v, lb]) => `<button data-xprio="${v}" class="${pr === v ? 'on' : ''}">${lb}</button>`).join('')}</span>
+    </div>
+    <div class="tpx-bar">
+      <label class="xp wide ${p ? 'set' : ''}" title="Person">${p ? avatarHtml(p, 18, false) : icon('people', 13)}<input data-xperson list="tpxPeople" placeholder="Person" value="${esc(p ? p.name || p.email : '')}" autocomplete="off"></label>
+      <label class="xp" title="Lista"><i class="xdot" style="background:${listColor(l || t.list)}"></i><select data-xlist>${ls.map(x => `<option value="${esc(x.id)}" ${x.id === t.listId ? 'selected' : ''}>${esc(cleanName(x.title))}</option>`).join('')}</select></label>
+      <label class="xp ${ctx.length ? 'set' : ''}" title="Kontext">${icon('target', 13)}<select data-xctx><option value="">Kontext</option>${allc.map(c => `<option ${ctx.some(x => x.toLowerCase() === c.toLowerCase()) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="xp ${rec ? 'set' : ''}" title="Upprepa">${icon('repeat', 13)}<select data-xrec>${[['', 'Upprepas inte'], ...RULES].map(([k, lb]) => `<option value="${esc(k)}" ${rec === k ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>
+      <label class="xp wide ${urlOf(t) ? 'set' : ''}" title="Länk">${icon('link', 13)}<input data-xurl type="url" placeholder="Länk" value="${esc(urlOf(t))}" autocomplete="off"></label>
+      <span class="sp"></span><button class="xq" data-xfull>Alla detaljer</button><button class="xq" data-xclose>Klar</button>
+    </div>
+    <datalist id="tpxPeople">${people().slice(0, 400).map(x => `<option value="${esc(x.name || x.email)}">${esc(x.email)}</option>`).join('')}</datalist>
   </div>`;
 }
 
@@ -305,7 +351,7 @@ const emptyText = v => ({ idag: 'Inget för idag. Snyggt.', forsenade: 'Inget f�
 function board(v, items) {
   ORDER = [];
   items = items.slice().sort(sortFn('datum'));
-  const card = t => { ORDER.push(t.id); return row(t, { showList: v.kind !== 'lista' }); };
+  const card = t => { ORDER.push(t.id); return row(t, { showList: v.kind !== 'lista', board: true }); };
   if (v.kind === 'lista') {
     const sc = secCfg(v.val), secIds = new Set(sc.sections.map(s => s.id));
     const cols = [{ id: '', name: 'Inkorg', items: items.filter(t => !secIds.has(sc.assign[t.id])) }, ...sc.sections.map(s => ({ id: s.id, name: s.name, items: items.filter(t => sc.assign[t.id] === s.id), sec: true }))];
@@ -378,10 +424,19 @@ function bind(el, v) {
   el.querySelectorAll('[data-quickinlist]').forEach(b => b.onclick = () => openQuick({ listId: b.dataset.quickinlist }));
   el.querySelectorAll('[data-tmenu]').forEach(b => b.onclick = e => { e.stopPropagation(); rowMenu(b, b.dataset.tmenu, v); });
 
+  el.querySelector('[data-allpeople]')?.addEventListener('click', () => { setPref('t2_allpeople', !pref('t2_allpeople', false)); emit('render'); });
+  bindExpand(el);
   // Bock på återkommande eller avklarade rader sköts här (capture, före den globala hanteraren i main.js).
   if (!el._tpcap) {
     el._tpcap = true;
     el.addEventListener('click', e => {
+      // Klick på en rad fäller ut den på plats (inte i kanban, inte på avklarade). Knappar, länkar och fält fungerar som vanligt.
+      const rw = e.target.closest('.tprow');
+      if (rw && !rw.dataset.isdone && !rw.closest('.tpboard') && !e.target.closest('button, a, input, select, textarea, label, .tpx, [data-due], .editing')) {
+        e.stopPropagation(); e.preventDefault();
+        OPEN = OPEN === rw.dataset.task ? null : rw.dataset.task; SEL = rw.dataset.task; return emit('render');
+      }
+      if (e.target.closest('.tpx-sub .check')) { e.stopPropagation(); e.preventDefault(); return completeAny(e.target.closest('.tpx-sub').dataset.task); }
       const c = e.target.closest('.tprow .check'); if (!c) return;
       const r = c.closest('.tprow');
       if (r.dataset.isdone) { e.stopPropagation(); e.preventDefault(); return reopen(r.dataset.task); }
@@ -406,6 +461,56 @@ function bind(el, v) {
 }
 
 const findOpen = id => (S.data?.tasks || []).find(t => t.id === id);
+
+// ---------- utfälld uppgift: allt sparas direkt ----------
+async function patch(t, p) {
+  const before = { title: t.title, notes: t.notes, due: t.due };
+  Object.assign(t, p, { pending: true }); emit('render');
+  try { await api('updateTask', { listId: t.listId, taskId: t.id, ...p }, true, t._src); t.pending = false; emit('render'); }
+  catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); }
+}
+function bindExpand(el) {
+  const x = el.querySelector('.tpx'); if (!x) return;
+  const t = findOpen(x.dataset.tpx); if (!t) return;
+  const on = (sel, ev, fn) => x.querySelectorAll(sel).forEach(n => n.addEventListener(ev, fn));
+  const meta = (key, val) => patch(t, { notes: setMetaLine(t.notes, key, val) });
+  x.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.target.blur?.(); OPEN = null; emit('render'); } });
+  const ta = x.querySelector('[data-xnotes]');
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(360, ta.scrollHeight + 2) + 'px'; }; grow();
+  ta.addEventListener('input', grow);
+  ta.addEventListener('blur', () => { const v = withBody(t.notes, ta.value); if (v !== String(t.notes || '')) patch(t, { notes: v }); });
+  on('[data-xdue]', 'change', e => patch(t, { due: e.target.value || '' }));
+  on('[data-xq]', 'click', e => patch(t, { due: e.currentTarget.dataset.xq }));
+  on('[data-xtime]', 'change', e => { const v = e.target.value; const p = { notes: setMetaLine(t.notes, 'Klockan', v) }; if (v && !t.due) p.due = today(); patch(t, p); });
+  on('[data-xdl]', 'change', e => patch(t, { notes: setDeadlineLine(t.notes, e.target.value || '') }));
+  on('[data-xnotime]', 'click', () => meta('Klockan', ''));
+  on('[data-xnodl]', 'click', () => patch(t, { notes: setDeadlineLine(t.notes, '') }));
+  x.querySelectorAll('.xp.pk').forEach(l => l.addEventListener('click', e => { const i = l.querySelector('input'); try { i.showPicker?.(); } catch {} }));
+  on('[data-xflag]', 'click', () => meta('Flagga', flagOf(t) ? '' : 'ja'));
+  on('[data-xprio]', 'click', e => meta('Prioritet', ['', 'låg', 'medel', 'hög'][+e.currentTarget.dataset.xprio]));
+  on('[data-xperson]', 'change', e => {
+    const v = e.target.value.trim(); if (!v) return meta('Kontakt', '');
+    const ps = people(), lv = v.toLowerCase();
+    const hit = ps.find(q => (q.name || '').toLowerCase() === lv || q.email === lv) || ps.find(q => (q.name || '').toLowerCase().startsWith(lv)) || (/^\S+@\S+\.\S+$/.test(v) ? { name: v, email: v } : null);
+    if (!hit || !hit.email) { toast('Hittar ingen med det namnet – välj i listan eller skriv en e-postadress'); return emit('render'); }
+    meta('Kontakt', contactLine({ name: hit.name || hit.email, email: hit.email }).replace(/^Kontakt:\s*/, ''));
+  });
+  on('[data-xlist]', 'change', e => moveToList(t.id, e.target.value, t._src));
+  on('[data-xctx]', 'change', e => patch(t, { notes: setCtxLine(t.notes, e.target.value ? [e.target.value] : []) }));
+  on('[data-xrec]', 'change', e => { const r = e.target.value; const p = { notes: withRule(t.notes, r) }; if (r && !t.due) p.due = today(); patch(t, p); });
+  on('[data-xurl]', 'change', e => { const v = e.target.value.trim(); meta('Länk', v && !/^https?:\/\//.test(v) ? 'https://' + v : v); });
+  on('[data-xfull]', 'click', () => openTask(t.id));
+  on('[data-xclose]', 'click', () => { OPEN = null; emit('render'); });
+  const sf = x.querySelector('[data-xsub]');
+  if (sf) sf.onsubmit = async e => {
+    e.preventDefault(); const inp = sf.querySelector('input'), title = inp.value.trim(); if (!title) return;
+    if (t._src === 'apple') return toast('Deluppgifter går inte att skapa i Påminnelser härifrån');
+    const tmp = { id: 'tmp' + Date.now(), title, notes: '', due: null, parent: t.id, listId: t.listId, list: t.list, _src: t._src, mode: t.mode, tags: [], pending: true, updated: new Date().toISOString(), position: '~' };
+    S.data.tasks.push(tmp); emit('render'); setTimeout(() => document.querySelector('[data-xsub] input')?.focus(), 30);
+    try { const r = await api('addTask', { title, listId: t.listId, parent: t.id }, true, t._src); if (r.parent === undefined) toast('Deluppgiften hamnade som egen uppgift – uppdatera Code.gs för äkta deluppgifter'); refresh(); }
+    catch (err) { S.data.tasks = S.data.tasks.filter(q => q !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
+  };
+}
 
 async function moveToList(id, listId, src) {
   const t = findOpen(id); if (!t || t.listId === listId) return;
@@ -719,7 +824,9 @@ export function key(e) {
     document.querySelector(`.tprow[data-task="${CSS.escape(SEL)}"]`)?.scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (k === 'Escape') { SEL = null; emit('render'); return; }
+  if (k === 'Escape') { if (OPEN) OPEN = null; else SEL = null; emit('render'); return; }
+  if (k === 'Enter' && SEL && !e.target.closest('button')) { e.preventDefault(); OPEN = OPEN === SEL ? null : SEL; return emit('render'); }
+  if (k === 'f' && SEL) { const t = findOpen(SEL); if (t) { e.preventDefault(); return patch(t, { notes: setMetaLine(t.notes, 'Flagga', flagOf(t) ? '' : 'ja') }); } }
   if (k === 'a' || k === 'i') { e.preventDefault(); return openQuick(); }
   if (k === 'h') { setPref('t2_done', !showDone()); return emit('render'); }
   if (k === 'l') { setPref('t2_view', 'lista'); return emit('render'); }
@@ -728,7 +835,7 @@ export function key(e) {
   if (!SEL) return;
   const t = findOpen(SEL);
   if (k === ' ') { e.preventDefault(); if (!t) return reopen(SEL); return recurOf(t) ? completeRecurring(SEL) : import('../ui.js').then(m => m.toggleDone(SEL)); }
-  if ((k === 'Enter' || k === 'e') && t) { e.preventDefault(); return openTask(SEL); }
+  if (k === 'e' && t) { e.preventDefault(); return openTask(SEL); }
   if ((k === 'x' || k === 'Backspace' || k === 'Delete') && t) {
     e.preventDefault();
     if (!confirm(`Ta bort "${cleanTitle(t.title)}"?`)) return;
