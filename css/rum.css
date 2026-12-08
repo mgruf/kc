@@ -799,3 +799,76 @@ a.tav:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, transparen
 .mf footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mf .mf-hint{color:var(--mute);font-size:12px;margin-left:auto}
 @media (max-width:640px){.mf .mf-hint{margin-left:0;width:100%}}
+
+/* ---------- Bento (Idag): rutor vars storlek följer innehållet ---------- */
+.bn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 0; grid-auto-rows: 8px; align-items: stretch; grid-auto-flow: dense; }
+.bn > .bt, .bn > .bt-wrap > .bt { margin-bottom: 12px; }
+.bt { grid-column: 1 / -1; background: var(--card); box-shadow: var(--emb); border-radius: 22px; padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; color: var(--ink); text-decoration: none; }
+.bt.w2 { grid-column: span 1; }
+.bt-wrap { display: contents; }
+.bt > .mp-h { padding: 0 0 6px; }
+.bt-b { min-width: 0; }
+.bt-b > .item { border-top: 0; box-shadow: 0 -1px 0 var(--line); }
+.bt-b > .item:first-child, .bt-b > div:first-child > .item:first-child { box-shadow: none; }
+.bt .mp-empty { padding: 14px 0; }
+a.bt:hover { box-shadow: var(--emb-h); }
+.bt-k { font-size: 12.5px; font-weight: 600; color: var(--ink-3); display: flex; align-items: center; gap: 6px; }
+.bt-s { font-size: 13px; color: var(--ink-3); }
+/* Härnäst: den enda mörka rutan */
+.bt-hero { background: var(--ink); color: var(--canvas); box-shadow: none; gap: 6px; min-height: 104px; padding: 18px 20px; }
+.bt-hero .bt-k { color: color-mix(in srgb, var(--canvas) 70%, transparent); }
+.bt-hero b { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.bt-hero .bt-s { margin-top: auto; padding-top: 6px; color: color-mix(in srgb, var(--canvas) 72%, transparent); display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.bt-hero .bt-s i { width: 8px; height: 8px; border-radius: 4px; background: var(--tc, currentColor); flex: none; }
+.bt-hero.calm .bt-s i { display: none; }
+a.bt-hero:hover { box-shadow: none; opacity: .94; }
+/* Sifferrutor */
+.bt-num { gap: 2px; min-height: 92px; padding: 14px 16px; }
+.bt-num .num { font-size: 30px; line-height: 1; font-weight: 600; letter-spacing: -.02em; margin-top: auto; padding-top: 8px; }
+.bt-bday { padding: 14px 16px; min-height: 92px; }
+.bt-bl { margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.bt-bl div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.bt-bl b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-bl span { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.bt-quote { margin: 0; justify-content: center; gap: 8px; padding: 16px 18px; }
+.bt-quote p { margin: 0; font-size: 15px; line-height: 1.45; }
+.bt-quote cite { font-style: normal; font-size: 13px; color: var(--ink-3); }
+.bt-mf { padding: 0; background: none; box-shadow: none; }
+.bt-mf .mf { margin: 0; border-radius: 22px; height: 100%; box-sizing: border-box; }
+.bt-more::after { content: attr(data-n9) " till"; }
+.bt-more[data-n9="0"] { display: none; }
+.bento .os-sec { margin-top: 26px; }
+/* Från surfplatta och uppåt: åtta respektive tolv kolumner */
+@container (min-width: 700px) {
+  .bn { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 14px; }
+  .bn > .bt, .bn > .bt-wrap > .bt { margin-bottom: 14px; }
+  .bt { grid-column: span 4; } .bt.w2 { grid-column: span 2; }
+  .bt-hero b { font-size: 24px; }
+}
+@container (min-width: 1120px) {
+  .bn { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 16px; }
+  .bn > .bt, .bn > .bt-wrap > .bt { margin-bottom: 16px; }
+  .bt-hero { min-height: 132px; } .bt-hero b { font-size: 26px; }
+}
+/* Telefon: en sak i taget. Tre uppgifter, inget dagsband, fånga vid tummen. */
+.capbar { display: none; }
+@media (max-width: 899px) {
+  .bento .os-cover .dayline, .bento .os-cover form.capture, .bento .os-cover .cap-prev, .bento .os-cover .cap-meta { display: none; }
+  .bento .os-cover .g-day { font-size: 28px; }
+  .bento .os-cover { padding-bottom: 12px; }
+  .bt-todo .bt-b > .item:nth-of-type(n+4) { display: none; }
+  .bt-more::after { content: attr(data-n3) " till i dag"; }
+  .bt-more[data-n9="0"] { display: block; }
+  .bt-files { display: none; }
+  .fab.add { display: none; }
+  .capbar { position: fixed; left: 12px; right: 12px; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 40; height: 46px; border-radius: 23px; border: 0; background: var(--card); box-shadow: var(--shadow-2, 0 6px 20px rgba(0,0,0,.14)); display: flex; align-items: center; gap: 10px; padding: 0 16px; font: inherit; font-size: 15.5px; color: var(--ink-3); text-align: left; }
+  .capbar .cb-plus { display: grid; place-items: center; color: var(--ink); }
+  .capbar .cb-t { flex: 1; } .capbar .cb-mic { width: 34px; height: 34px; margin-right: -8px; border-radius: 17px; display: grid; place-items: center; color: var(--claude, var(--ink)); background: var(--sunk); }
+  .fab.claude { display: none; }
+  .view { padding-bottom: 150px !important; }
+}
+@container (min-width: 700px) {
+  .bt-files { grid-column: 1 / -1; }
+  .bt-files .os-files { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 2px; scrollbar-width: none; }
+  .bt-files .os-files > * { flex: 0 0 168px; }
+}

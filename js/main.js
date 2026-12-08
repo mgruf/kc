@@ -137,10 +137,11 @@ function renderNow() {
   $('#nav').innerHTML = navHtml();
   drawSideCal();
   drawTopbar();
-  const mobileMap = { anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
+  const mobileMap = { projekt: 'mer', anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
   const badge = $('#fireBadge'); badge.hidden = !n; badge.textContent = n;
+  { const ib = $('#inboxBadge'), c = S.data ? inkorg.inboxCount() : 0; if (ib) { ib.hidden = !c; ib.textContent = c; } }
   const view = VIEWS[r.view] || idag;
   const el = $('#view');
   if (lastView !== r.view + '/' + r.args.join('/')) { el.className = 'view v-' + r.view; lastView = r.view + '/' + r.args.join('/'); }
@@ -167,6 +168,7 @@ document.addEventListener('click', async ev => {
   if (!b) return;
   if (b.matches('.mode button')) { S.mode = b.dataset.mode; store.set('mode', S.mode); return render(); }
   if (b.id === 'otherToggle') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
+  if (b.id === 'capBar') { if (t.closest('.cb-mic')) return toggleClaude(); return openAdd('task'); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
   if (b.id === 'searchBtn' || b.matches('[data-tbsearch]')) return openPalette();
   if (b.matches('[data-tbnew]')) return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
@@ -259,11 +261,12 @@ setDockProvider(tab => {
 });
 document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
-(() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], projekt: ['folder', '#A0703C'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
+(() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], projekt: ['folder', '#A0703C'], inkorg: ['inbox', '#8A63D2'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
 document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
 if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
+{ const cb = document.getElementById('capBar'); if (cb) { cb.querySelector('.cb-plus').innerHTML = icon('plus', 19); cb.querySelector('.cb-mic').innerHTML = icon('spark', 17); } }
 // ---------- appen (Mac/iPhone): menykommandon in, märke ut ----------
 const NATIVE = /KCApp\/[\d.]+ \((mac|ios)\)/.exec(navigator.userAgent);
 if (NATIVE) document.documentElement.classList.add('native', 'native-' + NATIVE[1]);

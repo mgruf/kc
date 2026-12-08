@@ -166,22 +166,35 @@ export function render(el) {
   const sec = (id, title, ic, n, body, extra = '', cls = '') => `<section class="mp-sec ${cls}" id="${id}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="mp-card">${body}</div></section>`;
   const emptyLine = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
   const waitRows = w.ws.slice(0, 6).map(x => { const c = contactOf(x); const d = waitedDays(x); return `<div class="wt item" data-task="${esc(x.id)}"><span class="av" style="--tc:${tagColor(x.tags?.[0] || x.list)}">${esc(initials(c?.name || cleanTitle(x.title)))}</span><div class="main"><div class="title">${esc(cleanTitle(x.title))}</div><div class="sub">${esc(c?.name || cleanName(x.list))}</div></div><span class="wd ${d >= 7 ? 'old' : ''}">${d} d</span><button class="check" aria-label="Klar"></button></div>`; }).join('');
-  el.innerHTML = `<div class="os mp">
+  // ---------- bento: rutor vars storlek följer innehållet ----------
+  const tile = (id, cls, title, ic, n, body, extra = '') => `<section class="bt ${cls}" data-bt="${id}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
+  const numTile = (id, title, n, sub, href) => `<a class="bt w2 bt-num" data-bt="${id}" href="${href}"><span class="bt-k">${title}</span><b class="num">${n}</b><span class="bt-s">${sub}</span></a>`;
+  const until = nextEv ? Math.round((new Date(nextEv.start) - now) / 60e3) : 0;
+  const untilTxt = !nextEv ? '' : until <= 0 ? 'Pågår nu' : until < 60 ? `Härnäst, om ${until} min` : until < 24 * 60 ? `Härnäst, om ${Math.floor(until / 60)} tim${until % 60 ? ' ' + until % 60 + ' min' : ''}` : 'Härnäst';
+  const hero = nextEv
+    ? `<a class="bt bt-hero" data-bt="next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="bt-k">${untilTxt}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="bt-s"><i></i>${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ', ' + esc(String(nextEv.location).split(',')[0]) : ''}</span></a>`
+    : `<div class="bt bt-hero calm" data-bt="next"><span class="bt-k">Kalendern</span><b>Inget mer inbokat</b><span class="bt-s">Resten av dagen är din</span></div>`;
+  const todoRows = tt.list.filter(x => !isFire(x));
+  const oldest = w.ws.length ? Math.max(...w.ws.map(waitedDays)) : 0;
+  const soon = (S.data?.birthdays || []).filter(b => b.date >= t && b.date <= ymd(addDays(now, 14))).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 3);
+  const q = window.KC_QUOTES || [];
+  const qi = q.length ? q[Math.floor((parseYmd(t) - new Date(2026, 0, 1)) / 864e5) % q.length] : null;
+  const privOn = modeCls('privat') !== null;
+  const mf = followUpHtml();
+  el.innerHTML = `<div class="os mp bento">
     ${cover(dayline())}
-    <div class="id-cols">
-      <div class="id-main">
-        ${followUpHtml()}
-        <section class="mp-need ${fireRows ? '' : 'quiet'}"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3>${f.length ? `<span class="mp-n">${f.length}</span>` : `<span class="mp-calm">${late ? `Lugnt, ${late} försenade` : 'Inget brinner'}</span>`}${f.length ? '<span class="sp"></span>' : ''}<button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför? Kort.">Vad tar jag först?</button><button class="qb sm" data-planday>Planera dagen</button></header>
-          ${fireRows}</section>
-        ${sec('os-todo', 'Att göra idag', 'check', tt.list.length, (tt.list.filter(x => !isFire(x)).slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (tt.list.length > 9 ? `<a class="oc-more" href="#/uppgifter/idag">${tt.list.length - 9} till</a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
-        ${sec('os-wait', 'Väntar på', 'clock', w.n, waitRows || emptyLine('Du väntar inte på någon', 'clock'), `<a class="qb icon sm" href="#/uppgifter/vantar" title="Alla">${icon('out', 13)}</a>`, waitRows ? '' : 'slim')}
-      </div>
-      <aside class="id-side">
-        ${nextEv ? `<a class="mp-next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="mp-nk">${new Date(nextEv.start) <= now ? 'Pågår' : 'Härnäst'}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="mp-nt">${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ' · ' + esc(nextEv.location) : ''}</span></a>` : ''}
-        ${sec('os-cal', 'Kalender', 'calendar', dayItems(t).timed.filter(e => new Date(e.end) > now && modeCls(e.mode) === '').length, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
-        ${modeCls('privat') === null ? '' : `<div class="${modeCls('privat')}">${sec('os-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml(), '', 'vn-sec')}</div>`}
-        ${hasDrive() ? sec('os-files', 'Senaste filer', 'folder', 0, `<div class="os-files list" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
-      </aside>
+    <div class="bn">
+      ${hero}
+      ${mf ? `<div class="bt bt-mf" data-bt="follow">${mf}</div>` : ''}
+      ${f.length ? `<section class="bt bt-need" data-bt="need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3><span class="mp-n">${f.length}</span><span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför?">Vad tar jag först?</button></header><div class="bt-b">${fireRows}</div></section>` : ''}
+      ${tile('todo', 'bt-todo r2', 'Att göra idag', 'check', tt.list.length, (todoRows.slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (todoRows.length > 3 ? `<a class="oc-more bt-more" data-n3="${todoRows.length - 3}" data-n9="${Math.max(0, todoRows.length - 9)}" href="#/uppgifter/idag"></a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
+      ${tile('cal', 'bt-cal r2', 'Dagen', 'calendar', 0, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
+      ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
+      ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
+      ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
+      ${privOn ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
+      ${qi ? `<blockquote class="bt bt-quote" data-bt="quote"><p>${esc(qi[0])}</p><cite>${esc(qi[1])}</cite></blockquote>` : ''}
+      ${hasDrive() ? tile('files', 'bt-files', 'Senaste filer', 'folder', 0, `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
     </div>
     <div class="os-sec"><h3>${pc.priv ? 'Livsområden' : 'Projekt'}</h3><a href="#/projekt">Alla</a></div>
     <div class="os-proj">${pc.html}</div>
@@ -191,8 +204,8 @@ export function render(el) {
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
   </div>`;
-  bind(el); bindVanor(el); bindFollowUp(el);
-  if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
+  bind(el); bindVanor(el); bindFollowUp(el); pack(el);
+  if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); pack(el); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
 }
 const hasDrive = () => sources().some(s => S.raw[s.id]?.drive);
 function filesStrip(fs) {
@@ -213,6 +226,24 @@ function cover(mid = '') {
     ${mid}
     ${S.data ? widget('capture') : ''}
   </header>`;
+}
+/** Bento-packning: varje ruta får exakt den höjd innehållet kräver och rutorna fyller luckorna (rader om 8 px). */
+function pack(el) {
+  const g = el.querySelector('.bn'); if (!g) return;
+  const run = () => {
+    const gap = parseFloat(getComputedStyle(g).columnGap) || 14;
+    const tiles = [...g.querySelectorAll(':scope > .bt, :scope > .bt-wrap > .bt')];
+    tiles.forEach(b => { b.style.gridRowEnd = ''; b.style.alignSelf = 'start'; });
+    const hs = tiles.map(b => b.getBoundingClientRect().height);
+    tiles.forEach((b, i) => { b.style.alignSelf = ''; b.style.gridRowEnd = 'span ' + Math.ceil((hs[i] + gap) / 8); });
+  };
+  run();
+  if (g._ro) g._ro.disconnect();
+  let w = g.clientWidth;
+  g._ro = new ResizeObserver(() => { if (g.clientWidth !== w) { w = g.clientWidth; run(); } });
+  g._ro.observe(g);
+  g.addEventListener('input', () => requestAnimationFrame(run));
+  document.fonts?.ready.then(run);
 }
 // ---------- mötesuppföljning: när ett möte är slut frågar KC vad som blev bestämt ----------
 const MF_PROMPT = `Jag har precis haft det här mötet. Gör om mina anteckningar till:
