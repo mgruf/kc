@@ -486,6 +486,7 @@ function bindAdd() {
     ev.preventDefault();
     const title = $('#addTitle').value.trim(); if (!title) return;
     $('#addDlg').close();
+    if (kind === 'task') { const lk = (await import('./navet.js')).linkCapture(title); if (lk) { try { await (await import('./navet.js')).saveLink(lk.url, lk.fack, null, lk.title); } catch (e) { toast('Kunde inte spara – ' + e.message); } return; } }
     try {
       if (kind === 'task') await api('addTask', { title, due: $('#addDate').value || '', listId: $('#addList').value || '' }, true);
       if (kind === 'event') { const o = $('#addCal').selectedOptions[0]; await api('addEvent', { title, date: $('#addDate').value || todayStr(), time: $('#addTime').value || '', calendarId: $('#addCal').value }, true, o?.dataset.src || 'jobb'); }

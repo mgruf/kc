@@ -19,6 +19,9 @@ import * as vecka from './views/vecka.js';
 import * as mall from './views/mall.js';
 import * as plan from './views/plan.js';
 import * as inkorg from './views/inkorg.js';
+import * as las from './views/las.js';
+import { lasCount, saveLink } from './navet.js';
+import * as ekonomi from './views/ekonomi.js';
 import * as hjarnan from './views/hjarnan.js';
 import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
@@ -41,7 +44,7 @@ const VIEWS = {
   idag, kalender, uppgifter, horisont,
   anteckningar, anteckning: anteckningar,
   personer, person: personer,
-  projekt, samling, mote, vecka, mall, plan, inkorg, hjarnan,
+  projekt, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi,
 };
 
 // ---------- navigering ----------
@@ -58,12 +61,14 @@ function navHtml() {
     link('kalender', 'Kalender', icon('calendar'), v === 'kalender', '', '#E5484D'),
     link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : '', '#3A78D6'),
     link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning', '', '#D9A21B'),
+    link('las', 'Läslistan', icon('book'), v === 'las', (() => { const c = S.data ? lasCount() : 0; return c ? `<span class="cnt">${c}</span>` : ''; })(), '#B5651D'),
     link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person', '', '#8E5CD9'),
     `<div class="grp plain"><span>Överblick</span></div>`,
     link('horisont', 'Horisont', icon('horizon'), v === 'horisont', '', '#12A594'),
     link('vecka', 'Veckan', icon('week'), v === 'vecka', '', '#5B5BD6'),
     link('hjarnan', 'Andra hjärnan', icon('brain'), v === 'hjarnan', '', '#D97757'),
     link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
+    ...(sources().some(x => x.id === 'privat') ? [link('ekonomi', 'Ekonomi', icon('chart'), v === 'ekonomi', '', '#2E8B57')] : []),
     ...(() => {
       const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}">${icon('tag', 18)}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
       const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
@@ -79,7 +84,7 @@ function navHtml() {
   ].join('');
 }
 
-const TB_LABEL = { inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
+const TB_LABEL = { las: 'Läslistan', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
 function drawTopbar() {
   const tb = $('#topbar'); if (!tb) return;
   const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
@@ -137,7 +142,7 @@ function renderNow() {
   $('#nav').innerHTML = navHtml();
   drawSideCal();
   drawTopbar();
-  const mobileMap = { projekt: 'mer', anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
+  const mobileMap = { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
   const badge = $('#fireBadge'); badge.hidden = !n; badge.textContent = n;
@@ -157,7 +162,7 @@ function renderNow() {
 on('render', render);
 on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); parseRoute(); render(); window.scrollTo(0, 0); });
 on('setup', () => openSetup());
-window.addEventListener('hashchange', () => emit('route'));
+window.addEventListener('hashchange', () => { if (handleShareRoute()) return; emit('route'); });
 
 // ---------- globala klick ----------
 document.addEventListener('click', async ev => {

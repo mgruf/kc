@@ -79,10 +79,29 @@ export function handleShareRoute() {
     try { const list = JSON.parse(decodeURIComponent(escape(atob(new URLSearchParams(k[1]).get('d') || '')))); if (Array.isArray(list) && list.length && list.every(x => x.id && x.url)) { localStorage.setItem('kc_sources', JSON.stringify(list)); history.replaceState(null, '', '#/idag'); location.reload(); return true; } } catch {}
     history.replaceState(null, '', '#/idag'); toast('Kunde inte läsa kopplingen'); return true;
   }
+  // Från MailPro och andra appar: kc://fanga?typ=uppgift|anteckning|las|titta|lyssna|kopa&titel=…&text=…&lank=…&kalla=…
+  const fg = /^#\/fanga\?(.*)$/.exec(location.hash);
+  if (fg) { history.replaceState(null, '', '#/inkorg'); captureFrom(new URLSearchParams(fg[1])); return true; }
   const m = /^#\/las\?(.*)$/.exec(location.hash); if (!m) return false;
-  const q = new URLSearchParams(m[1]), u = q.get('u') || q.get('url') || '';
-  history.replaceState(null, '', '#/uppgifter');
-  if (/^https?:\/\//i.test(u)) readLater(u, q.get('t') || '');
+  const q = new URLSearchParams(m[1]), u = q.get('u') || q.get('url') || '', f = q.get('f') || q.get('fack') || 'lasa';
+  history.replaceState(null, '', '#/las/' + (['lasa', 'titta', 'lyssna', 'kopa'].includes(f) ? f : 'lasa'));
+  if (/^https?:\/\//i.test(u)) import('./navet.js').then(n => n.saveLink(u, f, null, q.get('t') || '')).catch(e => toast('Kunde inte spara – ' + e.message));
   else toast('Ingen adress att spara');
   return true;
+}
+
+/** Sparar det som skickats till KC från en annan app. Länken tillbaka (t.ex. mailpro://thread/…) följer alltid med. */
+export async function captureFrom(q) {
+  const typ = (q.get('typ') || 'uppgift').toLowerCase(), titel = (q.get('titel') || q.get('title') || '').trim(), text = (q.get('text') || '').trim();
+  const lank = (q.get('lank') || q.get('url') || '').trim(), kalla = (q.get('kalla') || '').trim();
+  if (!titel && !text && !lank) return toast('Inget att spara');
+  const src = (q.get('konto') === 'privat' && sources().some(s => s.id === 'privat')) ? 'privat' : (sources().find(s => !s.native && s.id === S.mode)?.id || sources().find(s => !s.native)?.id || 'jobb');
+  const fack = { las: 'lasa', lasa: 'lasa', titta: 'titta', lyssna: 'lyssna', kopa: 'kopa', 'köpa': 'kopa' }[typ];
+  try {
+    if (fack && /^https?:\/\//i.test(lank)) { const n = await import('./navet.js'); await n.saveLink(lank, fack, src, titel, text); return; }
+    const meta = [lank ? 'Länk: ' + lank : '', kalla ? 'Från: ' + kalla : '', typ === 'anteckning' ? 'Typ: anteckning' : ''].filter(Boolean);
+    const inbox = (S.data?.taskLists || []).find(l => /INBOX|inkorg/i.test(l.title) && l._src === src);
+    await api('addTask', { title: titel || text.split('\n')[0].slice(0, 120) || lank, notes: [text, ...meta].filter(Boolean).join('\n'), listId: inbox?.id || '' }, true, src);
+    toast(typ === 'anteckning' ? 'Sparad i inkorgen som anteckning' : 'Sparad i inkorgen'); refresh();
+  } catch (e) { toast('Kunde inte spara – ' + e.message); }
 }

@@ -13,6 +13,7 @@ import { planDay, endDay, addArea } from '../ritual.js';
 import { taskRow, eventRow, noteRow, empty, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
 import { ask as askClaude } from '../claude.js';
+import { linkCapture, saveLink, FACK } from '../navet.js';
 
 let parseQuick = null, PLAN = null;
 import('../plan.js').then(m => { PLAN = m; emit('render'); }).catch(() => {});
@@ -548,6 +549,10 @@ function bind(el) {
     inp.value = capDraft; if (capFocus) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     const show = () => {
       capDraft = inp.value;
+      const lk = linkCapture(inp.value);
+      if (lk) { prev.innerHTML = `<span class="pv">Spara länken i</span>${FACK.map(x => `<button type="button" class="pv pv-fack ${x.key === lk.fack ? 'on' : ''}" data-fack="${x.key}">${icon(x.icon, 13)}${x.short}</button>`).join('')}`;
+        prev.querySelectorAll('[data-fack]').forEach(b => b.onclick = () => { const l = linkCapture(inp.value); if (!l) return; capDraft = ''; inp.value = ''; prev.innerHTML = ''; saveLink(l.url, b.dataset.fack, null, l.title).catch(e => toast('Kunde inte spara – ' + e.message)); });
+        return; }
       const pc = preCapture(inp.value), r = parse(pc.text);
       prev.innerHTML = inp.value.trim() ? (pc.person ? `<span class="pv">@ ${esc(pc.person.name)}</span>` : pc.personText ? `<span class="pv">@ ${esc(pc.personText)} – okänd</span>` : '') + (pc.deadline ? `<span class="pv dl">Deadline ${esc(dayLabel(pc.deadline))}</span>` : '') + `<span>${esc(String(r.title || '…').replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').trim() || '…')}</span>${r.date ? `<span class="pv">${esc(dayLabel(r.date))}${r.time ? ' ' + r.time : ''}</span>` : ''}${(r.tags || []).map(g => `<span class="pv tagpv" style="--tc:${tagColor(g)}">${esc(g.slice(1))}</span>`).join('')}${r.recur ? `<span class="pv">↻ ${esc(r.recur)}</span>` : ''}` : '';
     };
@@ -560,6 +565,8 @@ function bind(el) {
       e.preventDefault();
       const raw = inp.value.trim(); if (!raw) return;
       if (/\?$/.test(raw)) return toClaude();
+      const lk = linkCapture(raw);
+      if (lk) { capDraft = ''; inp.value = ''; prev.innerHTML = ''; return saveLink(lk.url, lk.fack, null, lk.title).catch(err => toast('Kunde inte spara – ' + err.message)); }
       const pc = preCapture(raw), r = parse(pc.text);
       const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
       const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');

@@ -1,13 +1,14 @@
-/* INKORG – CODE: fånga först, sortera sen. Allt som landat men inte fått en plats:
-   uppgifter i inkorgslistorna, anteckningar i Notes-inkorgen och läslistan. Målet är inkorg noll. */
-import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, visible, modeCls, tagColor } from '../core.js';
+/* INKORG – navet. Allt som landat och behöver en plats: uppgifter och påminnelser i inkorgslistorna,
+   anteckningar i inkorgsmappen, mejl i inkorgen (öppnas i MailPro) och det du sparat för att läsa, titta,
+   lyssna på eller köpa. Rutorna överst är filter; listan under visar det valda. Målet är inkorg noll. */
+import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
+import { mailInbox, readingMail, loading, errorOf, FACK, fackItems, urlOf, siteOf } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
 export const inboxTasks = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting);
 export const inboxNotes = () => notes().filter(n => /^\W*(inbox|inkorg)\b/i.test(cleanName(n.folder || '')));
-const readList = () => tasks().filter(x => /^\W*läsa\b/i.test(cleanName(x.list || '')) && !S.done[x.id]);
 export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length : 0;
 
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
@@ -18,27 +19,90 @@ export async function setDue(id, due) {
   catch (e) { toast('Gick inte – ' + e.message); refresh(); }
 }
 
-export function render(el) {
-  if (!S.data) { el.innerHTML = head('Inkorg') + '<p class="empty">Ingen data än.</p>'; return; }
-  const ts = inboxTasks(), ns = inboxNotes(), rl = readList();
-  const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
-  const total = ts.length + ns.length;
-  el.innerHTML = head('Inkorg', total ? `${total} saker att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
-    `<p class="ik-lead">Fånga allt, sortera sen. Ge varje sak ett datum, en lista eller ett projekt – eller släpp den.</p>
-    <section class="mp-sec"><header class="mp-h"><span class="mp-ic">${icon('check', 15)}</span><h3>Uppgifter</h3>${ts.length ? `<span class="mp-n">${ts.length}</span>` : ''}</header>
-      <div class="mp-card ik">${ts.map(t => `<div class="ik-row">${taskRow(t)}<div class="ik-act">
-        <button data-due="${todayStr()}" data-id="${esc(t.id)}">Idag</button><button data-due="${ymd(addDays(new Date(), 1))}" data-id="${esc(t.id)}">Imorgon</button><button data-due="${monday()}" data-id="${esc(t.id)}">Nästa vecka</button>
-        <select data-move="${esc(t.id)}" aria-label="Flytta till lista"><option value="">Lista …</option>${lists.filter(l => l._src === t._src).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('')}</select></div></div>`).join('') || `<div class="mp-empty">${icon('done', 20)}<span>Inga osorterade uppgifter</span></div>`}</div></section>
-    <section class="mp-sec"><header class="mp-h"><span class="mp-ic">${icon('note', 15)}</span><h3>Anteckningar i inkorgen</h3>${ns.length ? `<span class="mp-n">${ns.length}</span>` : ''}<span class="sp"></span><span class="mp-hint">Flytta dem till rätt mapp i Notes</span></header>
-      <div class="mp-card">${ns.map(n => `<a class="item" href="#/anteckning/${encodeURIComponent(n.id)}"><div class="glyph">${icon('note', 15)}</div><div class="main"><div class="title">${esc(n.title)}</div><div class="sub">${esc(String(n.excerpt || '').replace(/^.*\n/, '').slice(0, 120))}<i class="sep">·</i>${n.modified ? esc(relTime(n.modified)) : ''}</div></div></a>`).join('') || `<div class="mp-empty">${icon('note', 20)}<span>Notes-inkorgen är tom</span></div>`}</div></section>
-    <section class="mp-sec"><header class="mp-h"><span class="mp-ic">${icon('all', 15)}</span><h3>Läslistan</h3>${rl.length ? `<span class="mp-n">${rl.length}</span>` : ''}<span class="sp"></span><span class="mp-hint">Dela en länk till KC från iPhone</span></header>
-      <div class="mp-card">${rl.slice(0, 20).map(x => taskRow(x)).join('') || `<div class="mp-empty">${icon('all', 20)}<span>Inget att läsa</span></div>`}</div></section>`;
-  el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => setDue(b.dataset.id, b.dataset.due));
-  el.querySelectorAll('[data-move]').forEach(s => s.onchange = async () => {
-    const t = (S.data.tasks || []).find(x => x.id === s.dataset.move); if (!t || !s.value) return;
-    const l = (S.data.taskLists || []).find(x => x.id === s.value);
-    try { await api('updateTask', { listId: t.listId, taskId: t.id, newListId: s.value }, true, t._src); toast('Flyttad till ' + cleanName(l?.title || 'listan')); refresh(); } catch (e) { toast('Gick inte – ' + e.message); }
-  });
-  el.querySelector('[data-inew]').onclick = () => import('../ui.js').then(m => m.openAdd('task'));
+const FILTERS = [
+  { key: 'alla', label: 'Allt', icon: 'inbox' },
+  { key: 'uppgifter', label: 'Uppgifter', icon: 'check' },
+  { key: 'mejl', label: 'Mejl', icon: 'mail' },
+  { key: 'anteckningar', label: 'Anteckningar', icon: 'note' },
+  { key: 'sparat', label: 'Sparat', icon: 'book' },
+];
+let OPEN = '';   // uppgiften vars sorteringsknappar visas
+
+const mailIsMine = t => modeCls(t.mode) !== null;
+function mailRow(t) {
+  const c = contactByEmail(t.fromEmail);
+  return `<a class="ik2-row ik2-mail ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}" href="${esc(t.url)}" title="Öppna i MailPro">
+    <span class="ik2-av" style="${c?.color ? `--av:${c.color}` : ''}">${esc(initials(c?.name || t.from))}</span>
+    <span class="ik2-main"><span class="ik2-top"><b>${esc(c?.name || t.from)}</b><span>${esc(relTime(t.date))}</span></span>
+      <span class="ik2-t">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</span>
+      <span class="ik2-s">${esc(t.snippet)}</span></span>
+    <span class="ik2-go" aria-hidden="true">${icon('out', 14)}</span></a>`;
 }
-export function context() { const ts = inboxTasks(); return `Min inkorg: ${ts.length} osorterade uppgifter: ${ts.slice(0, 30).map(t => t.title).join('; ')}. Anteckningar i inkorgen: ${inboxNotes().map(n => n.title).join('; ')}.`; }
+function noteRow(n) {
+  return `<a class="ik2-row" href="#/anteckning/${encodeURIComponent(n.id)}"><span class="ik2-ic">${icon('note', 16)}</span>
+    <span class="ik2-main"><span class="ik2-t">${esc(n.title)}</span><span class="ik2-s">${esc(String(n.excerpt || '').replace(/^.*\n/, '').slice(0, 140))}</span></span>
+    <span class="ik2-when">${n.modified ? esc(relTime(n.modified)) : ''}</span></a>`;
+}
+function savedRow(t, f) {
+  const u = urlOf(t);
+  return `<a class="ik2-row" href="#/las/${f.key}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon(f.icon, 16)}</span>
+    <span class="ik2-main"><span class="ik2-t">${esc(cleanTitle(t.title))}</span><span class="ik2-s">${esc(f.label)}${u ? ' · ' + esc(siteOf(u)) : ''}</span></span></a>`;
+}
+function letterRow(t) {
+  return `<a class="ik2-row ${modeCls(t.mode) || ''}" href="#/las/brev/${encodeURIComponent(t._src)}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon('mail', 16)}</span>
+    <span class="ik2-main"><span class="ik2-t">${esc(t.subject)}</span><span class="ik2-s">Nyhetsbrev · ${esc(t.from)}</span></span>
+    <span class="ik2-when">${esc(relTime(t.date))}</span></a>`;
+}
+function taskBlock(t, lists) {
+  const open = OPEN === t.id;
+  return `<div class="ik2-task ${open ? 'open' : ''}">${taskRow(t)}
+    <button class="ik2-sort" data-sort="${esc(t.id)}" aria-expanded="${open}" title="Ge en plats">${icon(open ? 'x' : 'right', 14)}<span>${open ? 'Stäng' : 'Ge en plats'}</span></button>
+    ${open ? `<div class="ik2-act">
+      <button data-due="${todayStr()}" data-id="${esc(t.id)}">Idag</button><button data-due="${ymd(addDays(new Date(), 1))}" data-id="${esc(t.id)}">Imorgon</button><button data-due="${monday()}" data-id="${esc(t.id)}">Nästa vecka</button>
+      <select data-move="${esc(t.id)}" aria-label="Flytta till lista"><option value="">Till lista …</option>${lists.filter(l => l._src === t._src).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('')}</select></div>` : ''}</div>`;
+}
+
+export function render(el, args = []) {
+  if (!S.data) { el.innerHTML = head('Inkorg') + '<p class="empty">Ingen data än.</p>'; return; }
+  const f = FILTERS.some(x => x.key === args[0]) ? args[0] : store.get('ik_filter', 'alla');
+  const ts = inboxTasks(), ns = inboxNotes(), ms = mailInbox().filter(mailIsMine), ls = readingMail().filter(mailIsMine);
+  const saved = FACK.map(k => ({ f: k, items: fackItems(k.key) }));
+  const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length;
+  const count = { alla: ts.length + ns.length + ms.length + nSaved, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
+  const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
+  const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
+  const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
+  const mailErr = errorOf('mailInbox');
+  const mailBody = ms.length ? ms.slice(0, f === 'mejl' ? 40 : 6).map(mailRow).join('') + (f !== 'mejl' && ms.length > 6 ? `<a class="oc-more" href="#/inkorg/mejl">${ms.length - 6} till</a>` : '')
+    : loading('mailInbox') ? none('Hämtar mejlen …', 'mail')
+    : /okänd action/.test(mailErr) ? none('Lägg in den nya backend-koden för att se mejlen här.', 'mail')
+    : mailErr ? none('Kunde inte hämta mejlen.', 'mail') : none('Inget i mejlinkorgen', 'done');
+  const taskBody = ts.slice(0, f === 'uppgifter' ? 60 : 8).map(t => taskBlock(t, lists)).join('') + (f !== 'uppgifter' && ts.length > 8 ? `<a class="oc-more" href="#/inkorg/uppgifter">${ts.length - 8} till</a>` : '') || none('Inga osorterade uppgifter', 'done');
+  const noteBody = ns.map(noteRow).join('') || none('Inga anteckningar i inkorgen', 'note');
+  const savedBody = [...ls.slice(0, 6).map(letterRow), ...saved.flatMap(x => x.items.slice(0, f === 'sparat' ? 20 : 3).map(t => savedRow(t, x.f)))].join('')
+    || none('Inget sparat. Dela en länk till KC från iPhone, eller klistra in den i Fånga.', 'book');
+  const parts = {
+    uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
+    mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody, `<span class="mp-hint">Öppnas i MailPro</span>`),
+    anteckningar: () => sec('anteckningar', 'Anteckningar', 'note', ns.length, noteBody),
+    sparat: () => sec('sparat', 'Sparat att läsa, titta, lyssna, köpa', 'book', nSaved, savedBody, `<a class="qb icon sm" href="#/las" title="Öppna läslistan">${icon('out', 13)}</a>`),
+  };
+  const order = f === 'alla' ? ['uppgifter', 'mejl', 'sparat', 'anteckningar'] : [f];
+  const total = count.alla;
+  el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} saker att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
+    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
+    <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
+  el.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', () => store.set('ik_filter', a.dataset.filter)));
+  el.querySelectorAll('[data-sort]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); OPEN = OPEN === b.dataset.sort ? '' : b.dataset.sort; emit('render'); });
+  el.querySelectorAll('[data-due]').forEach(b => b.onclick = e => { e.stopPropagation(); OPEN = ''; setDue(b.dataset.id, b.dataset.due); });
+  el.querySelectorAll('[data-move]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = async () => {
+    const t = (S.data.tasks || []).find(x => x.id === s.dataset.move); if (!t || !s.value) return;
+    const l = (S.data.taskLists || []).find(x => x.id === s.value); OPEN = '';
+    try { await api('updateTask', { listId: t.listId, taskId: t.id, newListId: s.value }, true, t._src); toast('Flyttad till ' + cleanName(l?.title || 'listan')); refresh(); } catch (e) { toast('Gick inte – ' + e.message); }
+  }; });
+  el.querySelectorAll('[data-inew]').forEach(b => b.onclick = () => import('../ui.js').then(m => m.openAdd('task')));
+}
+export function context() {
+  const ts = inboxTasks(), ms = mailInbox().filter(mailIsMine);
+  return `Min inkorg: ${ts.length} osorterade uppgifter: ${ts.slice(0, 30).map(t => t.title).join('; ')}. Mejl i inkorgen: ${ms.slice(0, 20).map(t => `${t.from}: ${t.subject}`).join('; ')}. Anteckningar i inkorgen: ${inboxNotes().map(n => n.title).join('; ')}.`;
+}
