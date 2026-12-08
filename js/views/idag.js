@@ -207,7 +207,7 @@ export function render(el) {
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>
   </div>`;
-  bind(el); bindVanor(el); bindFollowUp(el); pack(el);
+  bind(el); bindVanor(el); bindFollowUp(el); applyLayout(el); pack(el); bindEdit(el);
   if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); pack(el); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
 }
 const hasDrive = () => sources().some(s => S.raw[s.id]?.drive);
@@ -224,12 +224,79 @@ function cover(mid = '') {
     <div class="oc-top"><div><div class="g-hello">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
       <div class="g-day">${hello}, ${esc(S.data?.me || 'Mathias')}</div>
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
-      ${S.data ? `<div class="oc-ritual">${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
+      ${S.data ? `<div class="oc-ritual"><button class="btn" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna">${icon('grip', 14)}Redigera rutor</button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
     ${mid}
     ${S.data ? widget('capture') : ''}
   </header>`;
 }
+// ---------- redigerbara rutor: ordning, storlek, dold och färg sparas per enhetstyp ----------
+const BKEY = () => 'bento_' + (matchMedia('(max-width: 899px)').matches ? 'mobil' : 'stor');
+const TINTS = ['', 'sand', 'salvia', 'dimma', 'rosa', 'lila'];
+const TNAME = { '': 'Vit', sand: 'Sand', salvia: 'Salvia', dimma: 'Dimma', rosa: 'Rosa', lila: 'Lila' };
+let EDIT = false;
+const bLayout = () => store.get(BKEY(), {});
+const saveLayoutLocal = l => store.set(BKEY(), l);
+function applyLayout(el) {
+  const g = el.querySelector('.bn'); if (!g) return;
+  const l = bLayout(), tiles = [...g.querySelectorAll('[data-bt]')];
+  tiles.forEach((b, i) => {
+    const x = l[b.dataset.bt] || {};
+    b.style.order = x.o != null ? x.o : 100 + i;
+    b.classList.remove('sz-s', 'sz-m', 'sz-l'); if (x.s) b.classList.add('sz-' + x.s);
+    if (x.c) b.dataset.tint = x.c; else delete b.dataset.tint;
+    b.hidden = !!x.h && !EDIT; b.classList.toggle('bt-off', !!x.h);
+  });
+}
+function bindEdit(el) {
+  const g = el.querySelector('.bn'); if (!g) return;
+  el.querySelectorAll('[data-btedit]').forEach(b => b.onclick = () => { EDIT = !EDIT; emit('render'); });
+  g.classList.toggle('editing', EDIT);
+  if (!EDIT) return;
+  const tiles = () => [...g.querySelectorAll('[data-bt]')].sort((a, b) => (+a.style.order) - (+b.style.order));
+  const write = fn => { const l = bLayout(); tiles().forEach((b, i) => { l[b.dataset.bt] = { ...(l[b.dataset.bt] || {}), o: i }; }); fn(l); saveLayoutLocal(l); applyLayout(el); pack(el); };
+  const bar = document.createElement('div');
+  bar.className = 'bt-editbar';
+  bar.innerHTML = `<span>${matchMedia('(pointer: coarse)').matches ? 'Använd knapparna på varje ruta: flytta, storlek, färg och dölj.' : 'Dra rutorna, eller använd knapparna på varje ruta.'} Ändringarna gäller ${matchMedia('(max-width: 899px)').matches ? 'telefonen' : 'datorn och surfplattan'}.</span><button class="btn" data-btreset>Återställ</button><button class="btn solid" data-btdone>Klar</button>`;
+  g.before(bar);
+  bar.querySelector('[data-btdone]').onclick = () => { EDIT = false; emit('render'); };
+  bar.querySelector('[data-btreset]').onclick = () => { saveLayoutLocal({}); applyLayout(el); pack(el); emit('render'); };
+  tiles().forEach(b => {
+    const id = b.dataset.bt, x = bLayout()[id] || {};
+    const tb = document.createElement('div');
+    tb.className = 'bt-tools';
+    tb.innerHTML = `<button data-a="up" aria-label="Flytta tidigare">${icon('left', 13)}</button><button data-a="down" aria-label="Flytta senare">${icon('right', 13)}</button>
+      <button data-a="size" aria-label="Ändra storlek">${{ s: 'Liten', m: 'Mellan', l: 'Bred' }[x.s] || 'Auto'}</button>
+      <button data-a="tint" aria-label="Byt färg"><i class="bt-sw" data-tint="${x.c || ''}"></i></button>
+      <button data-a="hide" aria-label="${x.h ? 'Visa' : 'Dölj'}">${icon(x.h ? 'eye' : 'x', 13)}</button>`;
+    b.appendChild(tb);
+    b.draggable = true;
+    b.addEventListener('dragstart', e => { b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); });
+    b.addEventListener('dragend', () => b.classList.remove('dragging'));
+    b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('dropover'); });
+    b.addEventListener('dragleave', () => b.classList.remove('dropover'));
+    b.addEventListener('drop', e => {
+      e.preventDefault(); b.classList.remove('dropover');
+      const from = e.dataTransfer.getData('text/plain'); if (!from || from === id) return;
+      const list = tiles().map(t => t.dataset.bt); const fi = list.indexOf(from); list.splice(fi, 1); list.splice(list.indexOf(id), 0, from);
+      write(l => list.forEach((k, i) => { l[k] = { ...(l[k] || {}), o: i }; }));
+    });
+    tb.onclick = e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      const a = btn.dataset.a, list = tiles().map(t => t.dataset.bt), i = list.indexOf(id);
+      if (a === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; write(l => list.forEach((k, j) => { l[k] = { ...(l[k] || {}), o: j }; })); }
+      if (a === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; write(l => list.forEach((k, j) => { l[k] = { ...(l[k] || {}), o: j }; })); }
+      if (a === 'size') write(l => { const c = l[id]?.s; l[id] = { ...(l[id] || {}), s: { undefined: 's', s: 'm', m: 'l', l: undefined }[c] }; });
+      if (a === 'tint') write(l => { const c = l[id]?.c || ''; l[id] = { ...(l[id] || {}), c: TINTS[(TINTS.indexOf(c) + 1) % TINTS.length] || undefined }; });
+      if (a === 'hide') write(l => { l[id] = { ...(l[id] || {}), h: !l[id]?.h }; });
+      emit('render');
+    };
+  });
+  // Ingen navigering eller avbockning medan rutorna redigeras.
+  g.addEventListener('click', e => { if (EDIT && !e.target.closest('.bt-tools')) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+
 /** Projektrutor: fas, nästa milstolpe och inspelningens framsteg. Bara aktiva projekt med registerpost. */
 function projNext(p) {
   const t = todayStr(), c = p.cfg || {};
