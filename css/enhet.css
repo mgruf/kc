@@ -1,0 +1,139 @@
+/* =====================================================================
+   ENHET – ett gemensamt formspråk för hela KC, efter bento-skisserna 261208.
+   Grå mark, vita rutor, samma rundning och skugga överallt, rubriker i samma storlek.
+   Färg kommer bara från etiketter (projekt, kalendrar, personer). Laddas sist.
+   ===================================================================== */
+:root {
+  --bg: #EEEDE9; --canvas: #EEEDE9;
+  --tile: #FFFFFF; --tile-r: 22px; --tile-r-sm: 16px;
+  --emb: 0 0 0 1px rgba(0, 0, 0, .035), 0 1px 2px rgba(0, 0, 0, .04);
+  --emb-h: 0 0 0 1px rgba(0, 0, 0, .06), 0 6px 18px -8px rgba(0, 0, 0, .14);
+  --field: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E0E10; --canvas: #0E0E10; --tile: #1A1A1D;
+    --emb: 0 0 0 1px rgba(255, 255, 255, .055);
+    --emb-h: 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 20px -10px rgba(0, 0, 0, .6);
+    --field: #1A1A1D;
+  }
+}
+
+/* ---------- marken: hela appen ligger på samma grå yta ---------- */
+html, body { background: var(--canvas); }
+@media (min-width: 900px) {
+  main { background: var(--canvas) !important; box-shadow: none !important; }
+  .view { padding: 30px 44px 90px; }
+}
+.topbar { background: color-mix(in srgb, var(--canvas) 86%, transparent) !important; border-bottom: 0 !important; box-shadow: none !important; }
+
+/* ---------- rutorna: en sorts ruta överallt ---------- */
+.tile, .oc, .hw, .ntile, .nfold, .pgroup, .fcard, .fcard2, .flink, .hz, .pcard, .os-proj > a, .up-day, .card, .dw, .rtile,
+.bt, .ik2-tile, .rd-art, .os-files .fcard, .mf {
+  background: var(--tile); box-shadow: var(--emb); border: 0;
+}
+.oc, .tile, .hw, .ntile, .pgroup, .fcard2, .hz, .pcard, .card, .dw, .nfold, .up-day { border-radius: var(--tile-r-sm); }
+.bt, .rd-art { border-radius: var(--tile-r); }
+/* Färgade kantlinjer ersätts av en liten prick – färgen bor i etiketten, inte i kortet. */
+.pcard::before, .ntile::before { display: none !important; }
+.mf { border: 0 !important; }
+
+/* ---------- rubriker: samma storlek och luft i alla vyer ---------- */
+.vhead { margin: 0 0 18px; align-items: flex-end; }
+.vhead h1, .tp-hh, .kbar h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; }
+.vhead .vsub { font-size: 14px; color: var(--ink-3); margin-top: 4px; }
+.os-sec > h3, .sec > h2, .mp-h h3 { font-size: 15px; font-weight: 650; letter-spacing: -.005em; }
+@media (max-width: 899px) { .vhead h1, .tp-hh, .kbar h1 { font-size: 28px; } }
+
+/* ---------- fält och knappar mot den grå marken ---------- */
+.tsearch, .nsearch, input.wide, .ek-add input, .toolbar input {
+  background: var(--field) !important; box-shadow: var(--emb); border: 0 !important; border-radius: 12px !important;
+}
+.btn { background: var(--tile); box-shadow: var(--emb); border: 0; border-radius: 12px; }
+.btn.solid { background: var(--ink); color: var(--canvas); box-shadow: none; }
+.seg, .seg.small { background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 11px; }
+.seg button.on, .seg a.on { background: var(--tile); box-shadow: var(--emb); }
+
+/* ---------- menyn: enfärgade ikoner, vald sida som vit pill ---------- */
+.side { background: var(--canvas) !important; }
+.side .nav a .ic { color: var(--ink-2) !important; }
+.side .nav a.on .ic { color: var(--ink) !important; }
+.side .nav a.on { background: var(--tile); box-shadow: var(--emb); }
+.side .nav a .sw { color: var(--tc) !important; }
+
+/* ---------- Uppgifter: listor och innehåll i var sin ruta ---------- */
+@media (min-width: 900px) {
+  .v-uppgifter.view { padding: 24px 32px 60px !important; }
+  .v-uppgifter .tp { gap: 16px; align-items: flex-start; }
+  .v-uppgifter .tpside { background: var(--tile) !important; box-shadow: var(--emb) !important; border-radius: var(--tile-r); border: 0 !important; padding: 18px 12px !important; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .v-uppgifter .tpmain { background: var(--tile); box-shadow: var(--emb); border-radius: var(--tile-r); padding: 22px 28px 40px !important; min-height: calc(100vh - 110px); }
+  .v-uppgifter .tpnav a.on { background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: none; }
+}
+.v-uppgifter .tpnav a .tic, .v-uppgifter .tpnav a .lic, .v-uppgifter .tpnav a .ic, .v-uppgifter .tpnav a .ico-b { background: none !important; color: var(--ink-2) !important; }
+.v-uppgifter .tpnav a.rtile { background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: none; }
+
+/* ---------- Kalender: rutnätet i en ruta ---------- */
+@media (min-width: 900px) {
+  .v-kalender .kmainwrap { background: var(--tile); box-shadow: var(--emb); border-radius: var(--tile-r); overflow: hidden; }
+  .v-kalender .kpanel, .v-kalender .kplan { background: var(--tile); box-shadow: var(--emb); border-radius: var(--tile-r); border: 0; }
+}
+
+/* ---------- Personer, anteckningar och listor: innehållet i rutor ---------- */
+.plist { background: var(--tile); box-shadow: var(--emb); border-radius: var(--tile-r); padding: 6px 18px 12px; }
+.plist .pletter { padding-top: 14px; }
+.ntile { min-height: 132px; }
+.ntile .nt-f::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 4px; background: var(--tc, currentColor); margin-right: 6px; vertical-align: 1px; }
+.pcard .pc-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: var(--tc, currentColor); margin-right: 7px; vertical-align: 0; }
+.pcard { border-radius: var(--tile-r); padding: 18px 20px; }
+
+/* ---------- Telefon: samma mark och rutor, mer luft ---------- */
+@media (max-width: 899px) {
+  main { background: var(--canvas); }
+  .view { padding-left: 16px; padding-right: 16px; }
+  .tabs { background: color-mix(in srgb, var(--tile) 92%, transparent) !important; }
+  .v-uppgifter .tpside .tpnav { background: var(--tile); border-radius: var(--tile-r); box-shadow: var(--emb); padding: 6px; }
+  .v-uppgifter .tpmain .tpbody { background: var(--tile); border-radius: var(--tile-r); box-shadow: var(--emb); padding: 4px 14px; }
+  .v-kalender .kmainwrap { background: var(--tile); border-radius: 18px; box-shadow: var(--emb); overflow: hidden; }
+}
+
+/* Undantag: den mörka rutan och valda filter behåller sin mörka yta. */
+.bt.bt-hero { background: var(--ink) !important; box-shadow: none !important; }
+.ik2-tile.on { background: var(--ink) !important; box-shadow: none !important; }
+
+/* Uppgifter: listorna i menyn är enfärgade, rubriken svart. Färg bara på etiketter i raderna. */
+.v-uppgifter .tpnav a { --tc: var(--ink-2) !important; }
+.v-uppgifter .tpnav a > span:first-child:not(.avatar) { background: none !important; color: var(--ink-2) !important; box-shadow: none !important; }
+.v-uppgifter .tpnav a.on > span:first-child:not(.avatar) { color: var(--ink) !important; }
+.v-uppgifter .tphead { --tc: var(--ink) !important; }
+.v-uppgifter .tphead h1, .v-uppgifter .tphead .tpn { color: var(--ink) !important; }
+.v-uppgifter .tphead .tpn { color: var(--ink-3) !important; font-weight: 500; }
+.v-uppgifter .tpnav .rl-ic { --tc: var(--ink-3) !important; background: none !important; color: var(--ink-2) !important; box-shadow: none !important; }
+.v-uppgifter .tpnav .rl-ic .ico { width: 15px; height: 15px; }
+.v-uppgifter .tpnav a.rtile { background: transparent; }
+.v-uppgifter .tpnav a.rtile.on { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+
+/* Andra hjärnan: varje kolumn är en vit ruta, posterna är rader – inga kort i kort. */
+.hj-col { background: var(--tile) !important; box-shadow: var(--emb) !important; border-radius: var(--tile-r) !important; padding: 16px 14px 12px !important; }
+.hj-ic { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; color: var(--ink-2) !important; }
+.hj-it { background: transparent !important; box-shadow: none !important; border-radius: 10px; padding: 8px 8px !important; }
+.hj-it:hover { background: var(--sel) !important; }
+.hj-g + .hj-g, .hj-it + .hj-it { border-top: 1px solid var(--line); border-radius: 0; }
+.hj-g .hj-gh { padding-top: 10px; }
+
+/* Veckan: grupperna neutrala, bara pricken bär färgen; staplarna enfärgade. */
+.vk-grp { background: color-mix(in srgb, var(--ink) 4%, transparent) !important; }
+.vk-grp li::before { border-color: var(--ink-3) !important; }
+.vk-sec, .vk-week, .vk-stats { background: var(--tile); }
+.vkb-bars i.dn, .vkb-leg i.dn { background: var(--ink) !important; }
+.hj-g { background: transparent !important; box-shadow: none !important; padding: 0 !important; margin-bottom: 6px !important; }
+
+/* Anteckningen: texten på ett vitt ark, sidopanelens rutor bredvid. */
+.v-anteckning .npage article { background: var(--tile); box-shadow: var(--emb); border-radius: var(--tile-r); padding: 30px 38px 40px; max-width: 760px; }
+.v-anteckning .nside .sec, .v-anteckning .nside section.kp, .v-anteckning .nside .ngraph { border-radius: var(--tile-r-sm); box-shadow: var(--emb); background: var(--tile); }
+@media (max-width: 640px) { .v-anteckning .npage article { padding: 20px 18px 28px; } }
+
+/* Projektsidan: ingen färgtoning bakom rubriken; huvudspalten i en ruta som sidospalten. */
+.v-projekt.view { background-image: none !important; }
+.pmain > .w, .pband.full > .w { background: var(--tile) !important; box-shadow: var(--emb) !important; border-radius: var(--tile-r-sm) !important; padding: 16px 18px !important; }
+.pmain > .w h4 { border-bottom: 0 !important; }
+@media (max-width: 899px) { .ik2 .vhead .vact, .v-personer .vhead .vact .btn.solid { display: none; } }
