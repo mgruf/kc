@@ -958,3 +958,4 @@ a.bt-hero:hover { box-shadow: none; opacity: .94; }
 @media (max-width: 640px) { .ek-spw { display: none; } .ek-row { grid-template-columns: minmax(0, 1fr) auto auto; } }
 .cap-prev .pv-fack { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font: inherit; font-size: 12.5px; height: 26px; padding: 0 10px; border-radius: 13px; cursor: pointer; }
 .cap-prev .pv-fack.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.rd-sub:empty { display: none; }

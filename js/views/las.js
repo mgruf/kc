@@ -64,7 +64,7 @@ function fitFrame(fr) {
 
 function readerShell(kicker, title, sub, acts) {
   return `<div class="os mp rd"><a class="rd-back" href="#/las/${esc(store.get('las_k', 'lasa'))}">${icon('left', 16)}Läslistan</a>
-    <article class="rd-art"><header class="rd-h"><span class="rd-k">${kicker}</span><h1>${esc(title)}</h1>${sub ? `<div class="rd-sub">${sub}</div>` : ''}<div class="rd-acts">${acts}</div></header>
+    <article class="rd-art"><header class="rd-h"><span class="rd-k">${kicker}</span><h1>${esc(title)}</h1><div class="rd-sub">${sub}</div><div class="rd-acts">${acts}</div></header>
     <div class="rd-body" id="rdBody"><p class="rd-wait">Hämtar …</p></div></article></div>`;
 }
 
