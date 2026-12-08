@@ -194,11 +194,13 @@ export function render(el) {
       ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
       ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${privOn ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
+      ${projTiles()}
+      ${noteTile()}
       ${qi ? `<blockquote class="bt bt-quote" data-bt="quote"><p>${esc(qi[0])}</p><cite>${esc(qi[1])}</cite></blockquote>` : ''}
       ${hasDrive() ? tile('files', 'bt-files', 'Senaste filer', 'folder', 0, `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}
     </div>
-    <div class="os-sec"><h3>${pc.priv ? 'Livsområden' : 'Projekt'}</h3><a href="#/projekt">Alla</a></div>
-    <div class="os-proj">${pc.html}</div>
+    ${pc.priv ? `<div class="os-sec"><h3>Livsområden</h3><a href="#/projekt">Alla</a></div>
+    <div class="os-proj">${pc.html}</div>` : ''}
     <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
     ${upcoming()}
     <div class="os-sec"><h3>Mer</h3></div>
@@ -227,6 +229,32 @@ function cover(mid = '') {
     ${mid}
     ${S.data ? widget('capture') : ''}
   </header>`;
+}
+/** Projektrutor: fas, nästa milstolpe och inspelningens framsteg. Bara aktiva projekt med registerpost. */
+function projNext(p) {
+  const t = todayStr(), c = p.cfg || {};
+  return [...(c.deadlines || []).map(x => ({ date: x.date, name: x.name })),
+    ...(c.phases || []).filter(x => x.milestone).map(x => ({ date: x.start, name: (x.film ? 'F' + x.film + ' ' : '') + x.name })),
+    ...(c.shoot?.lastDay ? [{ date: c.shoot.lastDay, name: 'Sista inspelningsdag' }] : [])]
+    .filter(x => x.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+function projTiles() {
+  return activeProjects().filter(p => p.cfg && visible(p)).slice(0, 4).map(p => {
+    const sh = p.cfg.shoot, nx = projNext(p), open = p.tasks.filter(x => !S.done[x.id]).length;
+    const phase = sh ? `Inspelning dag ${sh.doneDays} av ${sh.totalDays}` : (S.data?.summaries?.[p.tag] || p.cfg.phase || '').split('\n')[0];
+    const pct = sh && sh.totalDays ? Math.round(sh.doneDays / sh.totalDays * 100) : null;
+    return `<a class="bt w2 bt-proj ${modeCls(p.mode) || ''}" data-bt="p-${esc(p.tag)}" href="#/projekt/${encodeURIComponent(p.tag)}" style="--tc:${tagColor(p.tag)}">
+      <span class="bt-k"><i class="bt-dot"></i>${esc(p.name)}</span>
+      <b class="bt-pn">${nx ? esc(nx.name) : open ? `${open} öppna uppgifter` : 'Inget planerat'}</b>
+      <span class="bt-s">${nx ? esc(dayLabel(nx.date)) + (phase ? ' · ' : '') : ''}${esc(phase || '')}</span>
+      ${pct != null ? `<span class="bt-bar"><i style="width:${pct}%"></i></span>` : ''}</a>`;
+  }).join('');
+}
+function noteTile() {
+  const ns = notes().filter(n => n.modified).sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 4);
+  if (!ns.length) return '';
+  return `<section class="bt bt-notes" data-bt="notes"><header class="mp-h"><span class="mp-ic">${icon('note', 15)}</span><h3>Senaste anteckningar</h3><span class="sp"></span><a class="qb icon sm" href="#/anteckningar" title="Alla anteckningar">${icon('out', 13)}</a></header>
+    <div class="bt-b">${ns.map(n => `<a class="bt-nr" href="#/anteckning/${encodeURIComponent(n.id)}"><span>${esc(n.title)}</span><small>${esc(relTime(n.modified))}</small></a>`).join('')}</div></section>`;
 }
 /** Bento-packning: varje ruta får exakt den höjd innehållet kräver och rutorna fyller luckorna (rader om 8 px). */
 function pack(el) {
