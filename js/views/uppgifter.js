@@ -148,11 +148,11 @@ export function render(el, args) {
     </div></details>`;
   const body = !S.data ? empty('Ingen data än.') : layout === 'tavla' ? board(v, items) : listBody(v, items);
   const addRow = canAdd ? `<form class="tpadd" data-tpadd><span class="tpadd-c" style="--tc:${color}"></span><input placeholder="${v.kind === 'lista' ? 'Ny påminnelse' : 'Ny påminnelse' + (v.kind === 'idag' ? ' för idag' : '')}" autocomplete="off" aria-label="Ny påminnelse"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
-  el.innerHTML = `<div class="tp ${home ? 'home' : ''} ${pref('t2_compact', false) ? 'compact' : ''}">
+  el.innerHTML = `<div class="tp ${home ? 'home' : ''} ${pref('t2_compact', false) ? 'compact' : ''} ${pref('t2_fold', false) && !home ? 'folded' : ''}">
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
-      <header class="tphead"><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
+      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>`;
   bind(el, v);
@@ -410,6 +410,8 @@ function bind(el, v) {
   }
   el.querySelector('[data-tdone]')?.addEventListener('click', () => { setPref('t2_done', !showDone()); emit('render'); });
   if (0) el.querySelector('[data-tdone]').onclick = () => { setPref('t2_done', !showDone()); emit('render'); };
+  el.querySelector('[data-tpfold]')?.addEventListener('click', () => { setPref('t2_fold', !pref('t2_fold', false)); emit('render'); });
+  el.querySelector('.tp.folded .tpside')?.addEventListener('click', e => { if (!e.target.closest('a')) { setPref('t2_fold', false); emit('render'); } });
   el.querySelector('[data-tcompact]')?.addEventListener('click', () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); });
   if (0) el.querySelector('[data-tcompact]').onclick = () => { setPref('t2_compact', !pref('t2_compact', false)); emit('render'); };
   el.querySelector('[data-tquick]')?.addEventListener('click', () => openQuick());

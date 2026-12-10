@@ -49,13 +49,13 @@ function noteRow(n) {
 function savedRow(t, f) {
   const u = urlOf(t);
   return `<a class="ik2-row" href="#/las/${f.key}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon(f.icon, 16)}</span>
-    <span class="ik2-main"><span class="ik2-t">${esc(cleanTitle(t.title))}</span><span class="ik2-s">${esc(f.label)}${u ? ' · ' + esc(siteOf(u)) : ''}</span></span></a>`;
+    <span class="ik2-main"><span class="ik2-t">${esc(cleanTitle(t.title))}</span><span class="ik2-s">${esc(f.label)}${u ? ' · ' + esc(siteOf(u)) : ''}</span></span><button class="ik2-arch" data-arch="${esc(t.id)}" title="Klar – arkivera" aria-label="Arkivera länken">${icon('done', 15)}</button></a>`;
 }
 function strayRow(t) {
   const st = strayLink(t), f = fackOf(st.fack);
   return `<div class="ik2-row ik2-stray"><span class="ik2-ic">${icon(f.icon, 16)}</span>
     <span class="ik2-main"><a class="ik2-t" href="${esc(st.url)}" target="_blank" rel="noopener">${esc(st.title || siteOf(st.url))}</a><span class="ik2-s">${esc(st.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</span></span>
-    <span class="ik2-fk" role="group" aria-label="Spara i">${FACK.map(x => `<button data-stray="${esc(t.id)}" data-f="${x.key}" class="${x.key === st.fack ? 'on' : ''}" title="${esc(x.label)}">${icon(x.icon, 14)}<span>${esc(x.short)}</span></button>`).join('')}</span></div>`;
+    <span class="ik2-fk" role="group" aria-label="Spara i">${FACK.map(x => `<button data-stray="${esc(t.id)}" data-f="${x.key}" class="${x.key === st.fack ? 'on' : ''}" title="${esc(x.label)}">${icon(x.icon, 14)}<span>${esc(x.short)}</span></button>`).join('')}</span><button class="ik2-arch" data-arch="${esc(t.id)}" title="Klar – arkivera" aria-label="Arkivera länken">${icon('done', 15)}</button></div>`;
 }
 function letterRow(t) {
   return `<a class="ik2-row ${modeCls(t.mode) || ''}" href="#/las/brev/${encodeURIComponent(t._src)}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon('mail', 16)}</span>
@@ -112,6 +112,7 @@ export function render(el, args = []) {
     try { await api('updateTask', { listId: t.listId, taskId: t.id, newListId: s.value }, true, t._src); toast('Flyttad till ' + cleanName(l?.title || 'listan')); refresh(); } catch (e) { toast('Gick inte – ' + e.message); }
   }; });
   el.querySelectorAll('[data-inew]').forEach(b => b.onclick = () => import('../ui.js').then(m => m.openAdd('task')));
+  import('./las.js').then(m => m.bindArchive(el));
   const fileOne = async (t, f) => { try { await fileStray(t, f); } catch (e) { toast(/okänd action/.test(e.message) ? 'Lägg in den nya backend-koden först, så kan KC skapa facken.' : 'Gick inte – ' + e.message); } };
   el.querySelectorAll('[data-stray]').forEach(b => b.onclick = e => { e.preventDefault(); const t = (S.data.tasks || []).find(x => x.id === b.dataset.stray); if (t) { b.closest('.ik2-stray').style.opacity = .4; fileOne(t, b.dataset.f); } });
   el.querySelector('[data-strayall]')?.addEventListener('click', async e => { e.target.disabled = true; for (const t of strayLinks()) await fileOne(t, strayLink(t).fack); });

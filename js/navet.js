@@ -160,3 +160,76 @@ export async function fileStray(t, fack) {
   await api('complete', { listId: t.listId, taskId: t.id, done: true }, true, t._src);
   S.done[t.id] = true; refresh();
 }
+
+// ---------- flöden (RSS) och Feedly ----------
+// Flödeslistan sparas per konto i layouten _RSS ({ feeds: [{ url, title }] }). Lästa artiklar sparas i webbläsaren.
+const srcOf = id => googleSources().find(s => s.id === id);
+export const feedSources = () => googleSources().filter(s => modeCls(s.id === 'privat' ? 'privat' : 'jobb') !== null);
+export const feedsOf = srcId => ((S.data?.layouts || {})[srcId === 'privat' ? '_RSS_P' : '_RSS'] || store.get('rss_' + srcId, null) || { feeds: [] }).feeds || [];
+function setFeeds(srcId, feeds) {
+  const tag = srcId === 'privat' ? '_RSS_P' : '_RSS', d = { feeds };
+  store.set('rss_' + srcId, d);
+  if (S.data) (S.data.layouts ||= {})[tag] = d;
+  api('setLayout', { tag, layout: d }, true, srcId).catch(() => toast('Sparades bara på den här enheten'));
+  live['rss|' + srcId] = { t: 0 }; emit('render');
+}
+const homeSrc = () => (S.mode === 'privat' && srcOf('privat')) ? 'privat' : (googleSources().find(s => s.id !== 'privat')?.id || googleSources()[0]?.id || 'jobb');
+/** Lägger till ett flöde: hittar flödet på sidan om adressen är en vanlig webbsida. */
+export async function addFeed(url, src = homeSrc()) {
+  const r = await api('feedFind', { url }, false, src);
+  if (!r || r.ok === false) throw new Error(r?.error || 'Hittade inget flöde.');
+  const fs = feedsOf(src);
+  if (fs.some(f => f.url === r.url)) { toast('Flödet finns redan'); return; }
+  setFeeds(src, [...fs, { url: r.url, title: r.title || siteOf(url) }]);
+  toast('Lade till ' + (r.title || siteOf(r.url)));
+}
+export function removeFeed(src, url) { setFeeds(src, feedsOf(src).filter(f => f.url !== url)); }
+/** OPML (till exempel exporterat från Feedly): alla flöden läggs till på en gång. */
+export function importOpml(text, src = homeSrc()) {
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  const add = [...doc.querySelectorAll('outline[xmlUrl], outline[xmlurl]')].map(o => ({ url: o.getAttribute('xmlUrl') || o.getAttribute('xmlurl'), title: o.getAttribute('title') || o.getAttribute('text') || '' })).filter(f => /^https?:/i.test(f.url));
+  const have = new Set(feedsOf(src).map(f => f.url)), fresh = add.filter(f => !have.has(f.url));
+  if (fresh.length) setFeeds(src, [...feedsOf(src), ...fresh]);
+  return fresh.length;
+}
+const READ = () => new Set(store.get('rss_read', []));
+export const isRead = id => READ().has(id);
+export function markRead(ids, read = true) {
+  const s = READ(); ids.forEach(i => read ? s.add(i) : s.delete(i));
+  store.set('rss_read', [...s].slice(-3000));
+  const fl = ids.filter(i => i.startsWith('fl:')).map(i => i.slice(3));
+  if (read && fl.length) { const src = googleSources().find(x => C['feedly|' + x.id]?.connected); if (src) api('feedlyRead', { ids: fl.join('\n') }, true, src.id).catch(() => {}); }
+  emit('render');
+}
+/** Alla artiklar från flödena och Feedly, nyast först. */
+export function feedItems() {
+  const out = [], st = { loading: false, error: '', feedly: null, feeds: 0 };
+  feedSources().forEach(s => {
+    const fs = feedsOf(s.id); st.feeds += fs.length;
+    const k = 'rss|' + s.id, l = live[k] || (live[k] = { t: 0 });
+    if (fs.length && !l.loading && Date.now() - l.t > 15 * 60e3) {
+      l.loading = true;
+      api('feedsFetch', { urls: fs.map(f => f.url).join('\n') }, false, s.id).then(r => { if (r?.ok === false) throw new Error(r.error); C[k] = r; l.error = ''; persist(); })
+        .catch(e => { l.error = String(e.message || e); }).finally(() => { l.loading = false; l.t = Date.now(); emit('render'); });
+    }
+    if (l.loading && !C[k]) st.loading = true;
+    if (l.error) st.error = l.error;
+    (C[k]?.feeds || []).forEach(f => {
+      const name = fs.find(x => x.url === f.url)?.title || f.title;
+      (f.items || []).forEach(it => out.push({ ...it, feed: name, feedUrl: f.url, _src: s.id, mode: s.id === 'privat' ? 'privat' : 'jobb' }));
+    });
+    // Feedly, om nyckeln finns på det här kontot.
+    const fk = 'feedly|' + s.id, fl = live[fk] || (live[fk] = { t: 0 });
+    if (!fl.loading && Date.now() - fl.t > 15 * 60e3) {
+      fl.loading = true;
+      api('feedly', { count: 80 }, false, s.id).then(r => { if (r?.ok === false) throw new Error(r.error); C[fk] = r; persist(); })
+        .catch(() => {}).finally(() => { fl.loading = false; fl.t = Date.now(); emit('render'); });
+    }
+    if (C[fk]?.connected) { st.feedly = true; (C[fk].items || []).forEach(it => out.push({ ...it, feedUrl: 'feedly', _src: s.id, mode: s.id === 'privat' ? 'privat' : 'jobb' })); }
+    else if (C[fk]?.expired) st.feedly = 'expired';
+  });
+  const seen = new Set();
+  const items = out.filter(x => { const k = x.link || x.id; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return { items, ...st };
+}
+export const findFeedItem = id => feedItems().items.find(x => x.id === id);

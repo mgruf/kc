@@ -184,16 +184,17 @@ export function render(el, args) {
   const nav = `<div class="knav"><button class="qb icon" data-kgo="prev" aria-label="Föregående">${icon('left', 15)}</button><button class="qb" data-kgo="today">Idag</button><button class="qb icon" data-kgo="next" aria-label="Nästa">${icon('right', 15)}</button></div>`;
   const set = activeSet();
   const planOn = pref('k_plan', false), planN = S.data ? (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id] && (isFire(x) || isLate(x) || x.due === todayStr())).length : 0;
-  const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
+  const head = `<header class="kbar"><button class="tpfold kfold ${pref('k_panel', false) ? 'on' : ''}" data-kpanel title="${pref('k_panel', false) ? 'Dölj kalendrarna' : 'Visa kalendrarna'}" aria-label="Visa eller dölj kalendrarna">${icon('rail', 17)}</button>${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
     <div class="ksets">${allSets().map(s => `<button class="chip ${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>${seg('kalmode', MODES, mode)}</header>`;
   const tools = `<div class="ktools">
     <div class="krow2">
       <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
       <div class="kbtns">
-        <button class="qb ${pref('k_panel', false) ? 'on' : ''}" data-kpanel title="Välj kalendrar, färg och ordning">${icon('eye', 14)}Kalendrar</button>
-        <button class="qb" data-kfind title="Hitta ledig tid (f)">Hitta tid</button>
-        <button class="qb" data-kblock title="Blocka nästa lediga timme (b)">Block</button>
-        <button class="qb ${hideWE() ? 'on' : ''}" data-khidewe title="Dölj helger (h)">${hideWE() ? 'Visa helger' : 'Dölj helger'}</button>
+        <button class="qb kmob-only" data-kpanel title="Välj kalendrar, färg och ordning">${icon('eye', 14)}Kalendrar</button>
+        <details class="kmore"><summary class="qb" title="Fler verktyg">${icon('dots', 15)}<span class="sr">Fler</span></summary><div class="kmore-m">
+          <button data-kfind>Hitta ledig tid <kbd>F</kbd></button>
+          <button data-kblock>Blocka nästa lediga timme <kbd>B</kbd></button>
+          <button data-khidewe>${hideWE() ? 'Visa helger' : 'Dölj helger'} <kbd>H</kbd></button></div></details>
         <button class="qb ${planOn ? 'on' : ''}" data-kplan title="Uppgifter att dra in i kalendern">${icon('check', 14)}Att planera${planN ? `<b class="kpn">${planN}</b>` : ''}</button>
       </div>
     </div>
@@ -253,7 +254,7 @@ function panelHtml() {
   const cs = calendars(), shown = shownCals(), set = activeSet();
   const group = m => cs.filter(c => (c.mode || 'jobb') === m);
   const row = c => `<div class="kcal" draggable="true" data-kcalrow="${esc(c.id)}"><span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span><button class="kdot" data-kcolor="${esc(c.id)}" style="--tc:${calColor(c)}" title="Byt färg" aria-label="Byt färg på ${esc(c.name)}"></button><label><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>${c.writable ? '' : '<small title="Läses bara">läs</small>'}</div>`;
-  return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
+  return `<div class="kp-top"><b>Kalendrar</b><button class="kp-hide" data-kpanel title="Dölj kalendrarna">${icon('rail', 15)}</button></div><div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
       <button class="kp-add" data-ksaveset>+ Spara bockade som set</button></div>
     ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
     <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
@@ -569,6 +570,7 @@ function bind() {
     if (cb) { e.preventDefault(); return colorPop(cb); }
     if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
     const t = e.target.closest('[data-kset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
+    if (t && t.closest('.kmore')) t.closest('.kmore').open = false;
     if (!t) return;
     if (t.dataset.kset) setSet(t.dataset.kset);
     else if (t.dataset.kdelset) delSet(t.dataset.kdelset);
