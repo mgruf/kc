@@ -200,3 +200,15 @@ html, body { background: var(--canvas); }
   .bt-tools button { min-width: 34px; height: 34px; }
 }
 @media (max-width: 700px) { .os-cover .oc-top > div:first-child { padding-right: 44px; } .oc-ritual { top: 14px; } }
+
+/* Delade länkar som hamnat i inkorgen: ett tryck lägger dem i rätt fack. */
+.ik2-strayhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 4px 0 10px; font-size: 13px; color: var(--ink-3); }
+.ik2-stray { align-items: center; flex-wrap: wrap; }
+.ik2-stray .ik2-t { color: var(--ink); text-decoration: none; }
+.ik2-stray .ik2-t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ik2-fk { display: flex; gap: 4px; flex: none; }
+.ik2-fk button { height: 30px; padding: 0 9px; border: 0; border-radius: 15px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 550; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.ik2-fk button.on { background: var(--ink); color: var(--canvas); }
+.ik2-fk button:hover { color: var(--ink); }
+.ik2-fk button.on:hover { color: var(--canvas); }
+@media (max-width: 640px) { .ik2-fk { width: 100%; padding-left: 46px; box-sizing: border-box; } .ik2-fk button span { display: none; } .ik2-fk button { width: 40px; justify-content: center; padding: 0; } }

@@ -131,6 +131,32 @@ export function linkCapture(raw) {
   const m = /^\s*(?:(läs|läsa|titta|se|lyssna|köp|köpa)\b\s*:?\s*)?(https?:\/\/\S+)\s*(.*)$/i.exec(String(raw || ''));
   if (!m) return null;
   const w = (m[1] || '').toLowerCase();
-  const fack = /^(titta|se)$/.test(w) ? 'titta' : w === 'lyssna' ? 'lyssna' : /^köp/.test(w) ? 'kopa' : 'lasa';
-  return { url: m[2].replace(/[).,;]+$/, ''), fack, title: m[3].trim(), explicit: !!w };
+  const url = m[2].replace(/[).,;]+$/, '');
+  const fack = /^(titta|se)$/.test(w) ? 'titta' : w === 'lyssna' ? 'lyssna' : /^köp/.test(w) ? 'kopa' : w ? 'lasa' : guessFack(url);
+  return { url, fack, title: m[3].trim(), explicit: !!w };
+}
+
+/** Gissar fack från adressen: video till Titta, ljud till Lyssna, butiker till Köpa, resten till Läsa. */
+export function guessFack(url) {
+  const h = siteOf(url).toLowerCase();
+  if (/(^|\.)(youtube\.com|youtu\.be|vimeo\.com|netflix\.com|svtplay\.se|tv4play\.se|play\.max\.com|max\.com|disneyplus\.com|primevideo\.com|viaplay\.se|imdb\.com|letterboxd\.com|mubi\.com|twitch\.tv|tiktok\.com|appletv\.apple\.com|tv\.apple\.com)$/.test(h)) return 'titta';
+  if (/(^|\.)(spotify\.com|podcasts\.apple\.com|music\.apple\.com|soundcloud\.com|sverigesradio\.se|acast\.com|overcast\.fm|pocketcasts\.com|bandcamp\.com|storytel\.com|bookbeat\.com)$/.test(h)) return 'lyssna';
+  if (/(^|\.)(amazon\.[a-z.]+|ikea\.com|blocket\.se|tradera\.com|zalando\.[a-z]+|apple\.com\/shop|clasohlson\.com|elgiganten\.se|webhallen\.com|komplett\.se|prisjakt\.nu|etsy\.com|ebay\.[a-z.]+|biltema\.se|jula\.se|hm\.com|cdon\.se|adlibris\.com|bokus\.com)$/.test(h)) return 'kopa';
+  return 'lasa';
+}
+/** Uppgift i inkorgen som egentligen är en delad länk (titeln är en adress, eller bara en adress och en länkrad). */
+export function strayLink(t) {
+  const title = String(t.title || '').trim(), notes = String(t.notes || '').replace(/^(Länk|Från|Typ):.*$/gim, '').trim();
+  const u = urlOf(t); if (!u) return null;
+  const titleIsUrl = /^https?:\/\/\S+$/i.test(title);
+  const notesOnlyUrl = !notes || /^https?:\/\/\S+$/i.test(notes);
+  if (!titleIsUrl && !(notesOnlyUrl && /^https?:/i.test(String(t.notes || '').replace(/^Länk:\s*/i, '').trim()))) return null;
+  return { url: u, fack: guessFack(u), title: titleIsUrl ? '' : title };
+}
+/** Flyttar en sådan uppgift till rätt fack: sparar länken där och bockar av originalet. */
+export async function fileStray(t, fack) {
+  const st = strayLink(t); if (!st) return;
+  await saveLink(st.url, fack || st.fack, t._src, st.title);
+  await api('complete', { listId: t.listId, taskId: t.id, done: true }, true, t._src);
+  S.done[t.id] = true; refresh();
 }

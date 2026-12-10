@@ -4,12 +4,15 @@
 import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
-import { mailInbox, readingMail, loading, errorOf, FACK, fackItems, urlOf, siteOf } from '../navet.js';
+import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
-export const inboxTasks = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting);
+const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting);
+/** Uppgifter i inkorgen, utom delade länkar – de visas under Sparat och flyttas till rätt fack. */
+export const inboxTasks = () => inboxAll().filter(t => !strayLink(t));
+export const strayLinks = () => inboxAll().filter(t => strayLink(t));
 export const inboxNotes = () => notes().filter(n => /^\W*(inbox|inkorg)\b/i.test(cleanName(n.folder || '')));
-export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length : 0;
+export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length + strayLinks().length : 0;
 
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
 export async function setDue(id, due) {
@@ -48,6 +51,12 @@ function savedRow(t, f) {
   return `<a class="ik2-row" href="#/las/${f.key}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon(f.icon, 16)}</span>
     <span class="ik2-main"><span class="ik2-t">${esc(cleanTitle(t.title))}</span><span class="ik2-s">${esc(f.label)}${u ? ' · ' + esc(siteOf(u)) : ''}</span></span></a>`;
 }
+function strayRow(t) {
+  const st = strayLink(t), f = fackOf(st.fack);
+  return `<div class="ik2-row ik2-stray"><span class="ik2-ic">${icon(f.icon, 16)}</span>
+    <span class="ik2-main"><a class="ik2-t" href="${esc(st.url)}" target="_blank" rel="noopener">${esc(st.title || siteOf(st.url))}</a><span class="ik2-s">${esc(st.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</span></span>
+    <span class="ik2-fk" role="group" aria-label="Spara i">${FACK.map(x => `<button data-stray="${esc(t.id)}" data-f="${x.key}" class="${x.key === st.fack ? 'on' : ''}" title="${esc(x.label)}">${icon(x.icon, 14)}<span>${esc(x.short)}</span></button>`).join('')}</span></div>`;
+}
 function letterRow(t) {
   return `<a class="ik2-row ${modeCls(t.mode) || ''}" href="#/las/brev/${encodeURIComponent(t._src)}/${encodeURIComponent(t.id)}"><span class="ik2-ic">${icon('mail', 16)}</span>
     <span class="ik2-main"><span class="ik2-t">${esc(t.subject)}</span><span class="ik2-s">Nyhetsbrev · ${esc(t.from)}</span></span>
@@ -67,7 +76,8 @@ export function render(el, args = []) {
   const f = FILTERS.some(x => x.key === args[0]) ? args[0] : store.get('ik_filter', 'alla');
   const ts = inboxTasks(), ns = inboxNotes(), ms = mailInbox().filter(mailIsMine), ls = readingMail().filter(mailIsMine);
   const saved = FACK.map(k => ({ f: k, items: fackItems(k.key) }));
-  const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length;
+  const strays = strayLinks();
+  const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length + strays.length;
   const count = { alla: ts.length + ns.length + ms.length + nSaved, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
   const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
   const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
@@ -79,7 +89,8 @@ export function render(el, args = []) {
     : mailErr ? none('Kunde inte hämta mejlen.', 'mail') : none('Inget i mejlinkorgen', 'done');
   const taskBody = ts.slice(0, f === 'uppgifter' ? 60 : 8).map(t => taskBlock(t, lists)).join('') + (f !== 'uppgifter' && ts.length > 8 ? `<a class="oc-more" href="#/inkorg/uppgifter">${ts.length - 8} till</a>` : '') || none('Inga osorterade uppgifter', 'done');
   const noteBody = ns.map(noteRow).join('') || none('Inga anteckningar i inkorgen', 'note');
-  const savedBody = [...ls.slice(0, 6).map(letterRow), ...saved.flatMap(x => x.items.slice(0, f === 'sparat' ? 20 : 3).map(t => savedRow(t, x.f)))].join('')
+  const strayBody = strays.length ? `<div class="ik2-strayhead"><span>${strays.length === 1 ? 'En delad länk' : strays.length + ' delade länkar'} att lägga i rätt fack</span><button class="btn sm" data-strayall>Lägg alla där KC föreslår</button></div>${strays.map(strayRow).join('')}` : '';
+  const savedBody = strayBody + [...ls.slice(0, 6).map(letterRow), ...saved.flatMap(x => x.items.slice(0, f === 'sparat' ? 20 : 3).map(t => savedRow(t, x.f)))].join('')
     || none('Inget sparat. Dela en länk till KC från iPhone, eller klistra in den i Fånga.', 'book');
   const parts = {
     uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
@@ -101,6 +112,9 @@ export function render(el, args = []) {
     try { await api('updateTask', { listId: t.listId, taskId: t.id, newListId: s.value }, true, t._src); toast('Flyttad till ' + cleanName(l?.title || 'listan')); refresh(); } catch (e) { toast('Gick inte – ' + e.message); }
   }; });
   el.querySelectorAll('[data-inew]').forEach(b => b.onclick = () => import('../ui.js').then(m => m.openAdd('task')));
+  const fileOne = async (t, f) => { try { await fileStray(t, f); } catch (e) { toast(/okänd action/.test(e.message) ? 'Lägg in den nya backend-koden först, så kan KC skapa facken.' : 'Gick inte – ' + e.message); } };
+  el.querySelectorAll('[data-stray]').forEach(b => b.onclick = e => { e.preventDefault(); const t = (S.data.tasks || []).find(x => x.id === b.dataset.stray); if (t) { b.closest('.ik2-stray').style.opacity = .4; fileOne(t, b.dataset.f); } });
+  el.querySelector('[data-strayall]')?.addEventListener('click', async e => { e.target.disabled = true; for (const t of strayLinks()) await fileOne(t, strayLink(t).fack); });
 }
 export function context() {
   const ts = inboxTasks(), ms = mailInbox().filter(mailIsMine);
