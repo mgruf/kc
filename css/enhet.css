@@ -544,3 +544,73 @@ dialog.kn-move h3 { margin: 0; font-size: 17px; }
 .v-kalender .kwrap.vecka .kcol.today { background: color-mix(in srgb, var(--fire, #E5484D) 3%, transparent); }
 .v-kalender .kgrid { border: 0 !important; box-shadow: var(--emb); border-radius: var(--tile-r) !important; background: var(--tile) !important; }
 .v-kalender .kbody { gap: 0 !important; column-gap: 0 !important; }
+
+/* ---------- Kalender 261211: kalendrarna som meny under en knapp ---------- */
+.v-kalender .kcalbtn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }
+.v-kalender .kcalbtn:hover, .v-kalender .kcalbtn.on { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.v-kalender .kcalbtn svg { transition: transform .15s; } .v-kalender .kcalbtn.on svg { transform: rotate(180deg); }
+@media (max-width: 899px) { .kdesk-only { display: none !important; } }
+.kcalpop { position: fixed; z-index: 120; width: 300px; max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 8px 12px !important; border-radius: 16px; background: var(--tile) !important; border: 0 !important; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 22px 48px -16px rgba(0,0,0,.3) !important; opacity: 0; transform: translateY(-6px); pointer-events: none; visibility: hidden; transition: opacity .14s, transform .14s, visibility 0s .14s; }
+.kcalpop.open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .14s, transform .14s; }
+.kcalpop .kp-sec + .kp-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+.kcalpop .kp-h { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 8px 4px; }
+@media (prefers-reduced-motion: reduce) { .kcalpop { transition: none; } }
+
+/* =====================================================================
+   261211 b – navigering ligger på bakgrunden, innehållet i en vit yta.
+   Gäller Anteckningar (mappar) och Uppgifter (listor), som Kalenderns meny.
+   ===================================================================== */
+.v-anteckningar.view > * { max-width: none !important; }
+@media (min-width: 761px) {
+  .kn { height: calc(100dvh - 88px); grid-template-columns: 220px minmax(280px, 340px) minmax(0, 1fr); gap: 0; }
+  .kn.folded { grid-template-columns: 0 minmax(280px, 340px) minmax(0, 1fr); gap: 0; }
+  .kn-side { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 4px 14px 14px 0 !important; }
+  .kn-list { border-radius: var(--tile-r) 0 0 var(--tile-r) !important; box-shadow: none !important; border-right: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+  .kn-ed { border-radius: 0 var(--tile-r) var(--tile-r) 0 !important; box-shadow: none !important; }
+  .kn-list, .kn-ed { position: relative; }
+  .kn::after { content: none; }
+  .kn > .kn-list { box-shadow: -1px 0 0 0 transparent; }
+  .kn { filter: drop-shadow(0 1px 1px rgba(0,0,0,.04)); }
+}
+.kn-f.on { background: var(--tile); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.kn-f:hover:not(.on) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.kn-f .ic, .kn-f svg { color: var(--ink-2); } .kn-f.on svg { color: var(--kn-y); }
+.kn-sh b { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.kn-ah { padding-top: 6px; }
+.kn-it.on { background: color-mix(in srgb, #E8B10E 15%, var(--tile)); }
+.kn-it { margin: 0 2px; }
+.kn-lh { padding-top: 16px; }
+.kn-tb { padding: 12px 16px 4px; }
+.kn-scroll > .kn-date { padding-top: 6px; }
+@media (max-width: 1180px) and (min-width: 761px) { .kn { grid-template-columns: 190px minmax(250px, 300px) minmax(0, 1fr); } .kn.folded { grid-template-columns: 0 minmax(250px, 300px) minmax(0, 1fr); } }
+@media (max-width: 960px) and (min-width: 761px) { .kn, .kn.folded { grid-template-columns: 0 270px minmax(0, 1fr); } }
+
+/* Uppgifter: listorna på bakgrunden, vald lista som vit kapsel (som huvudmenyn) */
+@media (min-width: 900px) {
+  .v-uppgifter .tpside { background: transparent !important; box-shadow: none !important; padding: 6px 4px !important; }
+  .v-uppgifter .tpside .tpnav { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+  .v-uppgifter .tpnav a.on, .v-uppgifter .tpnav a.rtile.on { background: var(--tile) !important; box-shadow: 0 1px 2px rgba(0,0,0,.06) !important; color: var(--ink) !important; }
+  .v-uppgifter .tpnav a:hover:not(.on) { background: color-mix(in srgb, var(--ink) 5%, transparent) !important; }
+  .v-uppgifter .tp { gap: 18px !important; }
+}
+/* Tavlan: lugnare kort, inga färgkanter, verktyg först när man pekar */
+.v-uppgifter .tpboard { overflow-x: auto; padding-bottom: 10px; scroll-padding-left: 0; }
+.v-uppgifter .tpboard .kcol { background: color-mix(in srgb, var(--ink) 3.5%, transparent) !important; border: 0 !important; border-radius: 14px !important; padding: 6px !important; }
+.v-uppgifter .tpboard .kh { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 650; color: var(--ink) !important; padding: 6px 8px 8px !important; }
+.v-uppgifter .tpboard .tprow .rib { display: none !important; }
+.v-uppgifter .tpboard .tprow.item { background: var(--tile) !important; border: 0 !important; border-radius: 11px !important; box-shadow: 0 0 0 1px rgba(0,0,0,.045), 0 1px 2px rgba(0,0,0,.05) !important; padding: 10px 10px 10px 8px !important; margin-bottom: 6px; }
+.v-uppgifter .tpboard .tprow.item:hover { box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 3px 10px -4px rgba(0,0,0,.14) !important; }
+.v-uppgifter .tpboard .tprow .meta:not(:has(.tdate:not(.ghost), .tdl, .flg)) { display: none; }
+.v-uppgifter .tpboard .tprow:hover .meta { display: flex; }
+.v-uppgifter .tpboard .tprow .more, .v-uppgifter .tpboard .tprow .tdate.ghost { opacity: 0; transition: opacity .12s; }
+.v-uppgifter .tpboard .tprow:hover .more, .v-uppgifter .tpboard .tprow:hover .tdate.ghost { opacity: 1; }
+.v-uppgifter .tpboard .tprow .title { font-size: 14px; line-height: 1.35; }
+.v-uppgifter .tpboard .tprow .sn { -webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.v-uppgifter .tpboard .kadd, .v-uppgifter .tpboard .kcol > .add, .v-uppgifter .tpboard [data-kadd] { color: var(--ink-3); }
+.v-uppgifter .tpboard .kcol { box-shadow: none !important; outline: 0; }
+.v-uppgifter .tpboard .tprow .meta { border: 0 !important; padding: 0 !important; margin: 6px 0 0 28px !important; width: auto !important; justify-content: flex-start !important; gap: 10px !important; font-size: 12px; align-self: auto !important; flex-basis: 100%; }
+.v-uppgifter .tpboard .tprow .meta .more { margin-left: auto; }
+.v-uppgifter .tpboard .tprow .tdate { font-size: 12px; color: var(--ink-3); }
+.v-uppgifter .tpboard .tprow .tdate.red { color: #D5352B; }
+.v-uppgifter .tpboard .tprow.item { flex-wrap: wrap !important; }
+.v-uppgifter .tpboard .tprow .meta { box-shadow: none !important; }

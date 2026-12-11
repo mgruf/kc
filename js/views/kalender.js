@@ -184,7 +184,8 @@ export function render(el, args) {
   const nav = `<div class="knav"><button class="qb icon" data-kgo="prev" aria-label="Föregående">${icon('left', 15)}</button><button class="qb" data-kgo="today">Idag</button><button class="qb icon" data-kgo="next" aria-label="Nästa">${icon('right', 15)}</button></div>`;
   const set = activeSet();
   const planOn = pref('k_plan', false), planN = S.data ? (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id] && (isFire(x) || isLate(x) || x.due === todayStr())).length : 0;
-  const head = `<header class="kbar"><button class="tpfold kfold ${pref('k_panel', false) ? 'on' : ''}" data-kpanel title="${pref('k_panel', false) ? 'Dölj kalendrarna' : 'Visa kalendrarna'}" aria-label="Visa eller dölj kalendrarna">${icon('rail', 17)}</button>${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
+  const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
+    <button class="kcalbtn kdesk-only" data-kpanel aria-haspopup="true" title="Välj kalendrar, färg och ordning">Kalendrar<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="ksets">${allSets().map(s => `<button class="chip ${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>${seg('kalmode', MODES, mode)}</header>`;
   const tools = `<div class="ktools">
     <div class="krow2">
@@ -208,8 +209,8 @@ export function render(el, args) {
     const strip = mode === 'dag' ? weekStrip(d) : '';
     body = `<div class="kwrap ${mode} ${planOn || !isDesk() ? '' : 'noplan'}">${strip ? `<div class="kstrip-wrap">${strip}</div>` : ''}<div class="kgridwrap">${gridHtml(r.days)}</div>${planOn || !isDesk() ? planHtml(r, mode) : ''}</div>`;
   }
-  const panelOpen = pref('k_panel', false) && isDesk();
-  el.innerHTML = `<div class="kal ${panelOpen ? 'withpanel' : ''}" data-mode="${mode}" data-date="${date}">${head}${tools}<div class="kmainwrap">${panelOpen ? `<aside class="kpanel">${panelHtml()}</aside>` : ''}<div class="kcontent">${body}</div></div></div>`;
+  el.innerHTML = `<div class="kal" data-mode="${mode}" data-date="${date}">${head}${tools}<div class="kmainwrap"><div class="kcontent">${body}</div></div></div>`;
+  if ($('#kcalPop')?.classList.contains('open')) { const btn = el.querySelector('.kcalbtn'); btn?.classList.add('on'); placePop(btn); }
 
   const sc = el.querySelector('.kscroll');
   fitHeight(el);
@@ -254,7 +255,7 @@ function panelHtml() {
   const cs = calendars(), shown = shownCals(), set = activeSet();
   const group = m => cs.filter(c => (c.mode || 'jobb') === m);
   const row = c => `<div class="kcal" draggable="true" data-kcalrow="${esc(c.id)}"><span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span><button class="kdot" data-kcolor="${esc(c.id)}" style="--tc:${calColor(c)}" title="Byt färg" aria-label="Byt färg på ${esc(c.name)}"></button><label><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>${c.writable ? '' : '<small title="Läses bara">läs</small>'}</div>`;
-  return `<div class="kp-top"><b>Kalendrar</b><button class="kp-hide" data-kpanel title="Dölj kalendrarna">${icon('rail', 15)}</button></div><div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
+  return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
       <button class="kp-add" data-ksaveset>+ Spara bockade som set</button></div>
     ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
     <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
@@ -267,7 +268,7 @@ function colorPop(btn) {
   pop.innerHTML = `<div class="kcp-g">${SWATCH.map(h => `<button style="--tc:${h}" data-kpick="${h}" class="${cur.toLowerCase() === h.toLowerCase() ? 'on' : ''}" aria-label="${h}"></button>`).join('')}</div><label class="kcp-own">Egen färg<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#3A78D6'}"></label>${own ? '<button class="kcp-reset" data-kpick="">Kalenderns egen färg</button>' : ''}`;
   document.body.appendChild(pop);
   const r = btn.getBoundingClientRect(); pop.style.left = Math.min(window.innerWidth - 216, r.left - 6) + 'px'; pop.style.top = Math.min(window.innerHeight - pop.offsetHeight - 10, r.bottom + 6) + 'px';
-  const done = v => { pop.remove(); setCalColor(c, v); if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml(); };
+  const done = v => { pop.remove(); setCalColor(c, v); refreshPanels(); };
   pop.addEventListener('click', e => { const b = e.target.closest('[data-kpick]'); if (b) done(b.dataset.kpick || null); });
   pop.querySelector('input[type=color]').addEventListener('change', e => done(e.target.value));
   setTimeout(() => document.addEventListener('pointerdown', function h(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', h); } }), 0);
@@ -522,6 +523,23 @@ function delSet(id) {
   const s = userSets().find(x => x.id === id); if (!s || !confirm(`Ta bort setet "${s.name}"?`)) return;
   setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) setPref('k_set', 'alla'); emit('render');
 }
+/** Kalendrarna som en meny under knappen på datorn – inte en panel som tar plats. */
+function togglePop(btn) {
+  let p = $('#kcalPop');
+  if (!p) { document.body.insertAdjacentHTML('beforeend', '<div id="kcalPop" class="kcalpop kpanel" role="dialog" aria-label="Kalendrar"></div>'); p = $('#kcalPop'); }
+  const open = !p.classList.contains('open');
+  p.classList.toggle('open', open);
+  btn?.classList.toggle('on', open);
+  if (open) { p.innerHTML = panelHtml(); placePop(btn); }
+}
+function placePop(btn) {
+  const p = $('#kcalPop'); if (!p || !btn) return;
+  const r = btn.getBoundingClientRect();
+  p.style.top = (r.bottom + 8) + 'px';
+  p.style.left = Math.max(12, Math.min(innerWidth - p.offsetWidth - 12, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px';
+}
+function refreshPanels() { if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml(); const p = $('#kcalPop'); if (p?.classList.contains('open')) { const st = p.scrollTop; p.innerHTML = panelHtml(); p.scrollTop = st; } }
+function closePop() { const p = $('#kcalPop'); if (p?.classList.contains('open')) { p.classList.remove('open'); $$('.kcalbtn.on').forEach(b => b.classList.remove('on')); } }
 function openPanelSheet() {
   let d = $('#kcalDlg');
   if (!d) {
@@ -553,7 +571,7 @@ function bind() {
   let calDrag = null;
   document.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-kcalrow]'); if (!r) return; calDrag = r; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/kc-cal', r.dataset.kcalrow); r.classList.add('dragging'); });
   document.addEventListener('dragover', e => { if (!calDrag) return; const r = e.target.closest?.('[data-kcalrow]'); if (!r || r === calDrag || r.parentElement !== calDrag.parentElement) return; e.preventDefault(); const b = r.getBoundingClientRect(); r.parentElement.insertBefore(calDrag, e.clientY < b.top + b.height / 2 ? r : r.nextSibling); });
-  document.addEventListener('dragend', () => { if (!calDrag) return; calDrag.classList.remove('dragging'); const ids = $$('[data-kcalrow]', calDrag.closest('.kpanel')).map(x => x.dataset.kcalrow); calDrag = null; const all = calendars(); setCalOrder(ids.map(id => all.find(c => c.id === id)).filter(Boolean)); if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml(); });
+  document.addEventListener('dragend', () => { if (!calDrag) return; calDrag.classList.remove('dragging'); const ids = $$('[data-kcalrow]', calDrag.closest('.kpanel')).map(x => x.dataset.kcalrow); calDrag = null; const all = calendars(); setCalOrder(ids.map(id => all.find(c => c.id === id)).filter(Boolean)); refreshPanels(); });
 
   // Klick: navigering, verktyg, panel, förslag
   document.addEventListener('click', e => {
@@ -575,19 +593,23 @@ function bind() {
     if (t.dataset.kset) setSet(t.dataset.kset);
     else if (t.dataset.kdelset) delSet(t.dataset.kdelset);
     else if (t.hasAttribute('data-ksaveset')) saveSet();
-    else if (t.hasAttribute('data-kpanel')) { if (isDesk()) { setPref('k_panel', !pref('k_panel', false)); emit('render'); } else openPanelSheet(); }
+    else if (t.hasAttribute('data-kpanel')) { if (isDesk()) togglePop(t); else openPanelSheet(); }
     else if (t.hasAttribute('data-kfind')) findTime(slots?.len || 60);
     else if (t.dataset.kfindlen) findTime(Number(t.dataset.kfindlen));
     else if (t.hasAttribute('data-kslotclose')) { slots = null; emit('render'); }
     else if (t.hasAttribute('data-kblock')) quickBlock();
     else if (t.hasAttribute('data-khidewe')) { setPref('k_hidewe', !hideWE()); emit('render'); }
     else if (t.dataset.kslot) { const [d, a, b] = t.dataset.kslot.split('|'); slots = null; openEvent(null, null, { date: d, time: fmtMin(+a), endTime: fmtMin(+b) }); }
-    if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml();
+    refreshPanels();
   });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#kcalPop, .kcalbtn, .kcolpop')) closePop(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+  addEventListener('hashchange', closePop);
+  addEventListener('resize', () => placePop($('.kcalbtn.on')));
   document.addEventListener('change', e => {
     const c = e.target.closest('[data-kcal]'); if (!c) return;
     toggleCal(c.dataset.kcal, c.checked);
-    if ($('#kcalDlg')?.open) $('#kcalBody').innerHTML = panelHtml();
+    refreshPanels();
   });
 
   // Händelse i kalendern → detaljpanel (före main.js globala klick som öppnar redigeraren)

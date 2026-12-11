@@ -40,7 +40,7 @@ export const refreshList = () => { noteSources().forEach(s => { live['list_' + s
 /** Texten i en anteckning. Svarar direkt med det sparade och hämtar det färska i bakgrunden. */
 export function noteText(src, id, onFresh) {
   const dirty = get('dirty', {})[id];
-  if (dirty) return { content: dirty.content, modified: dirty.base, unsaved: true };
+  if (dirty) return { content: dirty.content, unsaved: true };
   const c = get('t_' + id, null);
   if (!String(id).startsWith('ny-')) api('noteGet', { id }, false, src).then(r => {
     if (!c || r.modified !== c.modified) { put('t_' + id, { content: r.content, modified: r.modified }); onFresh?.(r); }
@@ -56,7 +56,8 @@ const inflight = {};
 export function edit(src, id, patch) {
   id = renamed[id] || id;
   const dirty = get('dirty', {});
-  const prev = dirty[id] || { id, src, base: get('t_' + id, null)?.modified || '' };
+  const t0 = get('t_' + id, null);
+  const prev = dirty[id] || { id, src, base: t0 ? hash(t0.content || '') : '' };
   dirty[id] = { ...prev, ...patch, at: new Date().toISOString() };
   put('dirty', dirty);
   clearTimeout(timers[id]); timers[id] = setTimeout(() => flush(id), 1200);
@@ -67,12 +68,12 @@ export async function flush(id) {
   inflight[id] = true;
   try {
     const isNew = String(id).startsWith('ny-');
-    const r = await api('noteSave', { id: isNew ? '' : id, title: d.title, content: d.content ?? get('t_' + id, null)?.content ?? '', folder: d.folder, pinned: d.pinned, base: isNew ? '' : d.base }, true, d.src);
+    const r = await api('noteSave', { id: isNew ? '' : id, title: d.title, content: d.content ?? get('t_' + id, null)?.content ?? '', folder: d.folder, pinned: d.pinned, baseHash: isNew ? '' : d.base }, true, d.src);
     const cur = get('dirty', {});
     const later = cur[id] && cur[id].at !== d.at;          // skrev mer medan vi sparade
     const realId = r.id;
     put('t_' + realId, { content: (later ? cur[id].content : d.content) ?? '', modified: r.modified });
-    if (later) { cur[realId] = { ...cur[id], id: realId, base: r.modified }; if (realId !== id) delete cur[id]; }
+    if (later) { cur[realId] = { ...cur[id], id: realId, base: hash(d.content ?? '') }; if (realId !== id) delete cur[id]; }
     else delete cur[id];
     put('dirty', cur);
     if (realId !== id) { del('t_' + id); renamed[id] = realId; emit('noteid', { from: id, to: realId }); }
@@ -104,6 +105,8 @@ addEventListener('pagehide', flushAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); });
 setTimeout(flushAll, 3000);
 
+/** Kort fingeravtryck av texten (FNV-1a), samma som i backend – avgör om någon annan ändrat. */
+export function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
 export function excerptOf(md) {
   return String(md || '').replace(/```ritning[\s\S]*?```/g, '[ritning]').replace(/!\[[^\]]*\]\([^)]*\)/g, '[bild]').split('\n').slice(1)
     .map(l => l.replace(/^\s*([-*+]|\d+\.)\s+(\[[ xX]\]\s+)?/, '').replace(/^\|?\s*-{3,}.*$/, '').replace(/^#{1,3}\s+|^>\s?/, '')).join(' ')
