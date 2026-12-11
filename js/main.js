@@ -21,6 +21,7 @@ import * as plan from './views/plan.js';
 import * as inkorg from './views/inkorg.js';
 import * as las from './views/las.js';
 import { lasCount, saveLink } from './navet.js';
+import { navHtml, viewLabel, initNavMenu } from './meny.js';
 import * as ekonomi from './views/ekonomi.js';
 import * as hjarnan from './views/hjarnan.js';
 import { contractFire } from './views/team.js';
@@ -47,48 +48,12 @@ const VIEWS = {
   projekt, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi,
 };
 
-// ---------- navigering ----------
-function navHtml() {
-  const r = S.route, v = r.view;
-  const n = S.data ? fireCount() : 0;
-  const link = (href, label, ic, on, extra = '', col = '', cls = '') => `<a href="#/${href}" class="${on ? 'on' : ''} ${cls}" data-tip="${esc(label)}" aria-label="${esc(label)}"${col ? ` style="--ic:${col}"` : ''}><span class="ic">${ic}</span><span class="lb">${esc(label)}</span>${extra}</a>`;
-  const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg).sort((a, b) => (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1)) : [];
-  const colls = (S.data?.collections || []).filter(c => c.name !== 'Projekt');
-  return [
-    link('idag', 'Idag', icon('sun'), v === 'idag', n ? `<span class="cnt" style="color:var(--fire)">${n}</span><span class="rbadge">${n}</span>` : '', '#E8833A'),
-    link('inkorg', 'Inkorg', icon('inbox'), v === 'inkorg', (() => { const c = S.data ? inkorg.inboxCount() : 0; return c ? `<span class="cnt">${c}</span><span class="rbadge soft">${c}</span>` : ''; })(), '#6E6E73'),
-    `<div class="grp plain"><span>Arbeta</span></div>`,
-    link('kalender', 'Kalender', icon('calendar'), v === 'kalender', '', '#E5484D'),
-    link('uppgifter', 'Uppgifter', icon('check'), v === 'uppgifter', S.data ? `<span class="cnt">${(S.data.tasks || []).filter(visible).length}</span>` : '', '#3A78D6'),
-    link('anteckningar', 'Anteckningar', icon('note'), v === 'anteckningar' || v === 'anteckning', '', '#D9A21B'),
-    link('las', 'Läslistan', icon('book'), v === 'las', (() => { const c = S.data ? lasCount() : 0; return c ? `<span class="cnt">${c}</span>` : ''; })(), '#B5651D'),
-    link('personer', 'Personer', icon('people'), v === 'personer' || v === 'person', '', '#8E5CD9'),
-    `<div class="grp plain"><span>Överblick</span></div>`,
-    link('horisont', 'Horisont', icon('horizon'), v === 'horisont', '', '#12A594'),
-    link('vecka', 'Veckan', icon('week'), v === 'vecka', '', '#5B5BD6'),
-    link('hjarnan', 'Andra hjärnan', icon('brain'), v === 'hjarnan', '', '#D97757'),
-    link('plan', 'Produktionsplan', icon('plan'), v === 'plan', '', '#30A46C'),
-    ...(sources().some(x => x.id === 'privat') ? [link('ekonomi', 'Ekonomi', icon('chart'), v === 'ekonomi', '', '#2E8B57')] : []),
-    ...(() => {
-      const pl = p => link('projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}">${icon('tag', 18)}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
-      const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
-      const gA = `<div class="grp"><span>Livsområden</span><button data-newarea title="Nytt livsområde">+</button></div>`, gP = `<div class="grp"><span>Projekt</span><button data-newproject title="Nytt projekt">+</button></div>`;
-      const A = (S.mode === 'privat' || areas.length) ? [gA, ...areas.map(pl)] : [], P = [gP, ...work.map(pl)];
-      return S.mode === 'privat' ? [...A, ...P] : [...P, ...A];
-    })(),
-    link('projekt', 'Alla projekt', icon('folder'), v === 'projekt' && !r.args[0], '', '#A0703C'),
-    `<div class="grp coll"><span>Samlingar</span><button data-newcoll title="Ny samling">+</button></div>`,
-    ...colls.filter(c => c.rows.length || (v === 'samling' && r.args[0] === c.name)).map(c => link('samling/' + encodeURIComponent(c.name), cleanName(c.name), icon('table'), v === 'samling' && r.args[0] === c.name, `<span class="cnt">${c.rows.length}</span>`, '', 'coll')),
-    link('samling/Projekt', 'Projektregister', icon('table'), v === 'samling' && r.args[0] === 'Projekt', '', '', 'coll'),
-    link('mall', 'Mallar', icon('template'), v === 'mall', '', '#8A8A90', 'coll'),
-  ].join('');
-}
-
+// ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
 const TB_LABEL = { las: 'Läslistan', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
 function drawTopbar() {
   const tb = $('#topbar'); if (!tb) return;
   const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
-  const where = p ? `<i class="sw" style="color:${tagColor(p.tag)}">${icon('tag', 14)}</i>${esc(p.name)}` : esc(TB_LABEL[r.view] || 'KC');
+  const where = p ? `<i class="sw" style="color:${tagColor(p.tag)}">${icon('tag', 14)}</i>${esc(p.name)}` : esc(viewLabel(r.view) || TB_LABEL[r.view] || 'KC');
   const sync = $('#sync')?.textContent || '';
   const open = isClaudeOpen();
   tb.innerHTML = `<button class="qb icon tb-side" data-sidetoggle title="Visa eller dölj sidolistens namn (⌘\\)">${icon('rail', 17)}</button><span class="tb-where">${where}</span><span class="sp"></span>
@@ -243,7 +208,7 @@ setContextProvider(() => {
   const p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
 });
-initDialogs(); initClaude(); initInline();
+initDialogs(); initClaude(); initInline(); initNavMenu();
 // Panelen till höger: Dagen och Väntar (Claude ritar sin egen flik)
 setDockProvider(tab => {
   if (!S.data) return '<p class="dk-empty">Ingen data än.</p>';
