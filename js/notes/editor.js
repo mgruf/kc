@@ -1,0 +1,377 @@
+/* KC-anteckningar: skrivytan. Fungerar som i Apple Notes: första raden är titeln, format via Aa-menyn eller
+   kortkommandon, checklistor man bockar av med ett tryck, tabeller, bilder, ritningar med Apple Pencil,
+   [[länkar]] till andra anteckningar och rubriker som kan fällas ihop. Texten sparas som Markdown. */
+import { mdToHtml, htmlToMd } from './md.js';
+import * as draw from './draw.js';
+
+const BLOCK = 'P,DIV,H1,H2,H3,LI,PRE,BLOCKQUOTE,TD,TH';
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS/.test(navigator.userAgent);
+
+export function createEditor(host, o) {
+  const ed = document.createElement('div');
+  ed.className = 'kne-doc';
+  ed.contentEditable = o.readOnly ? 'false' : 'true';
+  ed.spellcheck = true;
+  ed.setAttribute('role', 'textbox'); ed.setAttribute('aria-multiline', 'true'); ed.setAttribute('aria-label', 'Anteckning');
+  ed.innerHTML = mdToHtml(o.md || '');
+  if (!o.md?.trim()) ed.innerHTML = '<h1><br></h1>';
+  host.appendChild(ed);
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, false); } catch {}
+
+  let sketch = null, lastMd = o.md || '', t = null;
+  const changed = (now) => {
+    clearTimeout(t);
+    const go = () => { normalize(); const md = htmlToMd(ed); if (md !== lastMd) { lastMd = md; o.onChange?.(md); } };
+    now ? go() : (t = setTimeout(go, 500));
+  };
+
+  // ---------- visning av bilder och ritningar ----------
+  function hydrate(root = ed) {
+    root.querySelectorAll('figure.kc-draw').forEach(f => { if (!f.classList.contains('editing')) draw.show(f); });
+    root.querySelectorAll('img[data-kcimg]:not([src])').forEach(img => o.image?.(img.dataset.kcimg).then(u => { if (u) img.src = u; }));
+    root.querySelectorAll('a.kc-wl').forEach(a => a.setAttribute('contenteditable', 'false'));
+  }
+  hydrate();
+
+  // ---------- städning efter webbläsarens egna ändringar ----------
+  function normalize() {
+    ed.querySelectorAll('ul.chk > li:not([data-done])').forEach(li => li.dataset.done = '0');
+    ed.querySelectorAll('ul:not(.chk) > li[data-done], ol > li[data-done]').forEach(li => li.removeAttribute('data-done'));
+    ed.querySelectorAll('[style]:not(canvas):not(figure):not(figure *)').forEach(n => n.removeAttribute('style'));
+    ed.querySelectorAll('font').forEach(f => f.replaceWith(...f.childNodes));
+    ed.querySelectorAll('span:not([class]):not(figure *)').forEach(s => s.replaceWith(...s.childNodes));
+    if (!ed.firstElementChild) ed.innerHTML = '<h1><br></h1>';
+  }
+
+  // ---------- markering ----------
+  const sel = () => getSelection();
+  const blockAt = (node) => { let n = node?.nodeType === 3 ? node.parentNode : node; while (n && n !== ed) { if (n.matches?.(BLOCK) && n.parentNode) { if (n.tagName === 'DIV' && n.parentNode !== ed) { n = n.parentNode; continue; } return n; } n = n.parentNode; } return null; };
+  const curBlock = () => { const s = sel(); return s.rangeCount && ed.contains(s.anchorNode) ? blockAt(s.anchorNode) : null; };
+  const inEd = () => { const s = sel(); return s.rangeCount && ed.contains(s.anchorNode); };
+  let saved = null;
+  const save = () => { const s = sel(); if (s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
+  const restore = () => { if (!inEd() && saved) { const s = sel(); s.removeAllRanges(); s.addRange(saved); } ed.focus({ preventScroll: true }); };
+  document.addEventListener('selectionchange', () => { if (inEd()) { save(); o.onSelection?.(state()); } });
+
+  /** Läget vid markören – för att visa vilka format som är på. */
+  function state() {
+    const b = curBlock(), li = b?.closest?.('li'), list = li?.parentNode;
+    let q = (k) => { try { return document.queryCommandState(k); } catch { return false; } };
+    return {
+      block: b ? (li ? (list.classList.contains('chk') ? 'chk' : list.tagName.toLowerCase()) : b.tagName.toLowerCase()) : 'p',
+      bold: q('bold'), italic: q('italic'), underline: q('underline'), strike: q('strikeThrough'),
+      table: !!b?.closest?.('table'),
+    };
+  }
+
+  // ---------- kommandon ----------
+  const X = (c, v) => { try { return document.execCommand(c, false, v); } catch { return false; } };
+  function setBlock(kind) {
+    restore();
+    const b = curBlock(), li = b?.closest?.('li'), list = li?.parentNode;
+    // Ur en lista först om det ska bli något annat.
+    if (list && !['ul', 'ol', 'chk'].includes(kind)) { list.tagName === 'OL' ? X('insertOrderedList') : X('insertUnorderedList'); }
+    if (kind === 'chk' || kind === 'ul' || kind === 'ol') {
+      const cur = list ? (list.classList.contains('chk') ? 'chk' : list.tagName.toLowerCase()) : null;
+      if (cur === kind) { kind === 'ol' ? X('insertOrderedList') : X('insertUnorderedList'); }   // av
+      else {
+        if (!list || (cur === 'ol') !== (kind === 'ol')) kind === 'ol' ? X('insertOrderedList') : X('insertUnorderedList');
+        const nl = curBlock()?.closest?.('ul,ol');
+        if (nl) { nl.classList.toggle('chk', kind === 'chk'); if (!nl.classList.length) nl.removeAttribute('class'); }
+        if (nl) liftOut(nl);
+      }
+    } else X('formatBlock', kind === 'quote' ? 'blockquote' : kind);
+    changed(true); o.onSelection?.(state());
+  }
+  function inline(k) { restore(); X(k === 'strike' ? 'strikeThrough' : k); changed(); o.onSelection?.(state()); }
+  function indent(dir) {
+    restore();
+    const li = curBlock()?.closest?.('li');
+    if (li) X(dir > 0 ? 'indent' : 'outdent');
+    // Nästlade listor ärver checklistan.
+    ed.querySelectorAll('ul.chk li > ul:not(.chk)').forEach(u => u.classList.add('chk'));
+    ed.querySelectorAll('blockquote > ul, blockquote > ol').forEach(() => {});
+    changed();
+  }
+  /** Flyttar ut ett block som hamnat inuti ett stycke, utan att markören tappas. */
+  function liftOut(node) {
+    const p = node.parentNode; if (!p || p === ed || !/^(P|H[1-3])$/.test(p.tagName)) return;
+    const s = sel(), a = s.anchorNode, o2 = s.anchorOffset;
+    const after = document.createElement(p.tagName);
+    while (node.nextSibling) after.appendChild(node.nextSibling);
+    p.after(node); node.after(after);
+    [p, after].forEach(x => { if (!x.textContent.trim() && !x.querySelector('img,a')) x.remove(); });
+    if (a && ed.contains(a)) { const r = document.createRange(); r.setStart(a, Math.min(o2, a.nodeType === 3 ? a.length : a.childNodes.length)); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+  }
+  function toggleCheck(li) { li.dataset.done = li.dataset.done === '1' ? '0' : '1'; changed(true); }
+
+  function insertHTML(html) { restore(); X('insertHTML', html); hydrate(); changed(true); }
+  function afterBlock(node) {
+    let b = curBlock() || ed.lastElementChild;
+    while (b && b.parentNode !== ed) b = b.parentNode;
+    if (b) b.after(node); else ed.appendChild(node);
+    if (!node.nextElementSibling) node.after(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
+  }
+  function table() {
+    const t = document.createElement('table');
+    t.innerHTML = `<thead><tr><th><br></th><th><br></th><th><br></th></tr></thead><tbody>${'<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(2)}</tbody>`;
+    restore(); afterBlock(t);
+    const r = document.createRange(); r.setStart(t.querySelector('th'), 0); r.collapse(true); sel().removeAllRanges(); sel().addRange(r);
+    changed(true);
+  }
+  function tableOp(op) {
+    restore();
+    const cell = curBlock()?.closest?.('td,th'); if (!cell) return;
+    const tr = cell.parentNode, tbl = tr.closest('table'), ci = [...tr.children].indexOf(cell);
+    const blank = tag => Object.assign(document.createElement(tag), { innerHTML: '<br>' });
+    if (op === 'row') { const nr = document.createElement('tr'); [...tr.children].forEach(() => nr.appendChild(blank('td'))); (tr.parentNode.tagName === 'THEAD' ? tbl.tBodies[0] || tbl.createTBody() : tr.parentNode).insertBefore(nr, tr.parentNode.tagName === 'THEAD' ? (tbl.tBodies[0]?.firstChild || null) : tr.nextSibling); }
+    if (op === 'col') tbl.querySelectorAll('tr').forEach(r => r.children[ci].after(blank(r.parentNode.tagName === 'THEAD' ? 'th' : 'td')));
+    if (op === 'delrow') { if (tr.parentNode.tagName !== 'THEAD') tr.remove(); else return; }
+    if (op === 'delcol') { if (tr.children.length < 2) return; tbl.querySelectorAll('tr').forEach(r => r.children[ci]?.remove()); }
+    if (op === 'deltable') tbl.remove();
+    changed(true); o.onSelection?.(state());
+  }
+  function link() {
+    restore();
+    const s = sel(), txt = s.toString();
+    const url = prompt('Länk (webbadress) – eller namnet på en anteckning:', /^https?:/.test(txt) ? txt : '');
+    if (!url) return;
+    if (/^(https?:|mailto:|tel:|kc:|mailpro:)/i.test(url)) { if (txt) X('createLink', url); else X('insertHTML', `<a href="${escA(url)}">${escH(url)}</a>&nbsp;`); }
+    else X('insertHTML', `<a class="kc-wl" data-wl="${escA(url)}" href="#" contenteditable="false">${escH(url)}</a>&nbsp;`);
+    changed(true);
+  }
+  async function image(files) {
+    for (const f of files) {
+      if (!/^image\//.test(f.type)) continue;
+      const tmp = document.createElement('img'); tmp.src = URL.createObjectURL(f); tmp.className = 'kne-up';
+      restore();
+      const b = curBlock(); const p = document.createElement('p'); p.appendChild(tmp);
+      if (b && b.parentNode === ed) b.after(p); else afterBlock(p);
+      try { const id = await o.upload(f); tmp.dataset.kcimg = id; tmp.classList.remove('kne-up'); changed(true); }
+      catch (e) { tmp.closest('p')?.remove(); o.toast?.('Kunde inte ladda upp bilden – ' + e.message); }
+    }
+  }
+
+  // ---------- ritningar ----------
+  function editDrawing(fig, ev) {
+    if (o.readOnly) return;
+    if (sketch && sketch.fig === fig) return;
+    sketch?.close();
+    sketch = new draw.Sketch(fig, { onChange: () => changed(), onDone: () => { sketch = null; changed(true); } });
+    if (ev) sketch.down(ev);
+  }
+  function newDrawing(beforeEl, ev) {
+    const fig = document.createElement('figure'); fig.className = 'kc-draw'; fig.contentEditable = 'false';
+    fig.dataset.json = draw.serialize({ h: 420, s: [] });
+    if (beforeEl) beforeEl.before(fig); else { restore(); afterBlock(fig); }
+    editDrawing(fig, ev);
+    fig.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    return fig;
+  }
+
+  // ---------- inmatning ----------
+  const SHORT = [
+    [/^#$/, 'h1'], [/^##$/, 'h2'], [/^###$/, 'h3'], [/^[-*•]$/, 'ul'], [/^1[.)]$/, 'ol'],
+    [/^(-\s?)?\[\s?\]$/, 'chk'], [/^>$/, 'quote'], [/^```$/, 'pre'],
+  ];
+  ed.addEventListener('input', e => {
+    if (e.inputType === 'insertText' && e.data === ' ') {
+      const b = curBlock(), s = sel();
+      if (b && s.isCollapsed && !b.closest('li,pre,td,th')) {
+        const r = document.createRange(); r.setStart(b, 0); r.setEnd(s.anchorNode, s.anchorOffset);
+        const before = r.toString().replace(/ /g, ' ').trimEnd();
+        if (before === '---') { r.deleteContents(); const hr = document.createElement('hr'); b.before(hr); changed(true); return; }
+        const hit = SHORT.find(([re]) => re.test(before));
+        if (hit) { r.deleteContents(); if (!b.textContent) b.innerHTML = '<br>'; const rr = document.createRange(); rr.setStart(b, 0); rr.collapse(true); s.removeAllRanges(); s.addRange(rr); save(); setBlock(hit[1]); return; }
+      }
+    }
+    if (e.inputType === 'insertText' && (e.data === '*' || e.data === '~')) {
+      const s = sel(), n = s.anchorNode;
+      if (n?.nodeType === 3 && s.isCollapsed) {
+        const before = n.nodeValue.slice(0, s.anchorOffset);
+        const m = /(\*\*|~~)([^*~\n]+?)\1$/.exec(before);
+        if (m && (m[1] === '**') === (e.data === '*')) {
+          const r = document.createRange(); r.setStart(n, s.anchorOffset - m[0].length); r.setEnd(n, s.anchorOffset);
+          s.removeAllRanges(); s.addRange(r);
+          X('insertHTML', `${m[1] === '**' ? '<b>' : '<s>'}${escH(m[2])}${m[1] === '**' ? '</b>' : '</s>'}\u200b`);
+          changed(); return;
+        }
+      }
+    }
+    if (e.inputType === 'insertParagraph') {
+      const li = curBlock()?.closest?.('li'); if (li && li.dataset.done === '1' && !li.textContent.trim()) li.dataset.done = '0';
+    }
+    if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') { sanitizePaste(); hydrate(); }
+    wikiPopup();
+    changed();
+  });
+  ed.addEventListener('paste', e => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.some(f => /^image\//.test(f.type))) { e.preventDefault(); image(files); return; }
+    const txt = e.clipboardData?.getData('text/plain') || '', html = e.clipboardData?.getData('text/html') || '';
+    // Markdown in → formaterat. HTML från webben → rensad. Annars vanlig text.
+    if (!html && /(^|\n)(#{1,3} |[-*] \[[ x]\] |[-*] |\d+\. |```|> )/.test(txt)) { e.preventDefault(); X('insertHTML', mdToHtml(txt)); hydrate(); changed(true); }
+  });
+  ed.addEventListener('drop', e => { const files = [...(e.dataTransfer?.files || [])]; if (files.length) { e.preventDefault(); image(files); } });
+  function sanitizePaste() {
+    ed.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(n => n.remove());
+    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up') && a.name === 'class')) n.removeAttribute(a.name); }); });
+    ed.querySelectorAll('h4,h5,h6').forEach(h => { const n = document.createElement('h3'); n.innerHTML = h.innerHTML; h.replaceWith(n); });
+  }
+
+  ed.addEventListener('keydown', e => {
+    if (wiki.open && wikiKey(e)) return;
+    const mod = isMac ? e.metaKey : e.ctrlKey;
+    const k = e.key.toLowerCase();
+    if (mod && e.shiftKey) {
+      const m = { t: 'h1', h: 'h2', j: 'h3', b: 'p', m: 'pre', l: 'chk', 7: 'ol', 8: 'ul' }[k] || { '&': 'ol', '*': 'ul', '/': 'ol', '(': 'ul' }[e.key];
+      if (m) { e.preventDefault(); save(); setBlock(m); return; }
+      if (k === 'u') { const li = curBlock()?.closest?.('ul.chk > li'); if (li) { e.preventDefault(); toggleCheck(li); } return; }
+      if (k === 'x') { e.preventDefault(); inline('strike'); return; }
+    }
+    if (mod && !e.shiftKey && (e.key === ']' || e.key === '[')) { e.preventDefault(); indent(e.key === ']' ? 1 : -1); return; }
+    if (mod && !e.shiftKey && k === 'k') { e.preventDefault(); save(); link(); return; }
+    if (e.key === 'Tab') {
+      const b = curBlock();
+      const cell = b?.closest?.('td,th');
+      if (cell) {
+        e.preventDefault();
+        const cells = [...cell.closest('table').querySelectorAll('th,td')], i = cells.indexOf(cell);
+        let next = cells[i + (e.shiftKey ? -1 : 1)];
+        if (!next && !e.shiftKey) { tableOp('row'); next = cell.closest('table').querySelector('tbody tr:last-child td'); }
+        if (next) { const r = document.createRange(); r.selectNodeContents(next); r.collapse(false); sel().removeAllRanges(); sel().addRange(r); }
+        return;
+      }
+      if (b?.closest?.('li')) { e.preventDefault(); indent(e.shiftKey ? -1 : 1); return; }
+      e.preventDefault(); X('insertText', '\t'); return;
+    }
+    if (e.key === 'Backspace') {
+      // Backsteg först i ett listobjekt eller en rubrik: gör om till brödtext, som i Notes.
+      const b = curBlock(), s = sel();
+      if (b && s.isCollapsed) {
+        const r = document.createRange(); r.setStart(b, 0); r.setEnd(s.anchorNode, s.anchorOffset);
+        if (!r.toString() && !r.cloneContents().querySelector?.('img')) {
+          if (b.closest('li') && !b.closest('li').previousElementSibling && !b.closest('li').parentNode.closest('li')) { e.preventDefault(); save(); setBlock('p'); return; }
+          if (/^(H2|H3|PRE|BLOCKQUOTE)$/.test(b.tagName)) { e.preventDefault(); save(); setBlock('p'); return; }
+        }
+      }
+    }
+  });
+
+  // ---------- tryck: checklistor, länkar, ritningar, ihopfällning ----------
+  ed.addEventListener('pointerdown', e => {
+    const fig = e.target.closest?.('figure.kc-draw');
+    if (fig) {
+      if (fig.classList.contains('editing')) return;
+      if (e.pointerType === 'pen' || !o.readOnly) { e.preventDefault(); editDrawing(fig, e.pointerType === 'pen' ? e : null); }
+      return;
+    }
+    // Apple Pencil på text: en ny ritning där pennan landar (går att stänga av för Scribble).
+    if (e.pointerType === 'pen' && !o.readOnly && o.pencil?.() !== 'text') {
+      window.__kcPen = true;
+      let b = blockAt(document.elementFromPoint(e.clientX, e.clientY)); while (b && b.parentNode !== ed) b = b.parentNode;
+      const last = ed.lastElementChild;
+      const below = !b && last && e.clientY > last.getBoundingClientRect().bottom;
+      e.preventDefault();
+      newDrawing(below ? null : b, e);
+      return;
+    }
+    const li = e.target.closest?.('ul.chk > li');
+    if (li && e.target === li) {
+      const r = li.getBoundingClientRect();
+      if (e.clientX < r.left + 26) { e.preventDefault(); toggleCheck(li); return; }
+    }
+    const h = e.target.closest?.('h1,h2,h3');
+    if (h && h.parentNode === ed && e.clientX < h.getBoundingClientRect().left) { e.preventDefault(); fold(h); return; }
+  });
+  ed.addEventListener('click', e => {
+    const a = e.target.closest?.('a'); if (!a) return;
+    if (a.classList.contains('kc-wl')) { e.preventDefault(); o.onLink?.(a.dataset.wl); return; }
+    const href = a.getAttribute('href'); if (!href || href === '#') return;
+    e.preventDefault();
+    if (/^(kc|mailpro):/.test(href)) location.href = href; else window.open(href, '_blank', 'noopener');
+  });
+  function fold(h) {
+    const lvl = +h.tagName[1], on = !h.classList.contains('folded');
+    h.classList.toggle('folded', on);
+    let n = h.nextElementSibling;
+    while (n && !(/^H[1-3]$/.test(n.tagName) && +n.tagName[1] <= lvl)) { n.classList.toggle('kne-hid', on); if (!n.classList.length) n.removeAttribute('class'); n = n.nextElementSibling; }
+  }
+
+  // ---------- [[länk]]-förslag ----------
+  const wiki = { open: false, el: null, i: 0, items: [], q: '' };
+  function wikiPopup() {
+    const s = sel(); if (!s.rangeCount || !s.isCollapsed) return wikiClose();
+    const n = s.anchorNode; if (n?.nodeType !== 3) return wikiClose();
+    const m = /\[\[([^\]\n]{0,40})$/.exec(n.nodeValue.slice(0, s.anchorOffset));
+    if (!m) return wikiClose();
+    wiki.q = m[1];
+    const all = o.titles?.() || [];
+    const ql = m[1].toLowerCase();
+    wiki.items = all.filter(x => x.toLowerCase().includes(ql)).sort((a, b) => a.toLowerCase().indexOf(ql) - b.toLowerCase().indexOf(ql)).slice(0, 7);
+    if (m[1] && !all.some(x => x.toLowerCase() === ql)) wiki.items.push(m[1]);
+    if (!wiki.items.length) return wikiClose();
+    if (!wiki.el) { wiki.el = document.createElement('div'); wiki.el.className = 'kne-wiki'; document.body.appendChild(wiki.el); wiki.el.addEventListener('pointerdown', ev => { const b = ev.target.closest('[data-i]'); if (b) { ev.preventDefault(); wikiPick(+b.dataset.i); } }); }
+    wiki.i = Math.min(wiki.i, wiki.items.length - 1);
+    wiki.el.innerHTML = wiki.items.map((x, i) => `<button type="button" data-i="${i}" class="${i === wiki.i ? 'on' : ''}">${i === wiki.items.length - 1 && !all.includes(x) ? 'Ny länk: ' : ''}${escH(x)}</button>`).join('');
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    wiki.el.style.left = Math.min(innerWidth - 270, Math.max(8, r.left)) + 'px'; wiki.el.style.top = (r.bottom + 6) + 'px';
+    wiki.open = true;
+  }
+  function wikiClose() { wiki.open = false; wiki.i = 0; if (wiki.el) { wiki.el.remove(); wiki.el = null; } }
+  function wikiKey(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); wiki.i = (wiki.i + (e.key === 'ArrowDown' ? 1 : -1) + wiki.items.length) % wiki.items.length; wikiPopup(); return true; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); wikiPick(wiki.i); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); wikiClose(); return true; }
+    return false;
+  }
+  function wikiPick(i) {
+    const title = wiki.items[i]; const s = sel(); const n = s.anchorNode, off = s.anchorOffset;
+    const start = n.nodeValue.slice(0, off).lastIndexOf('[[');
+    let end = off; if (n.nodeValue.slice(off, off + 2) === ']]') end += 2;
+    const r = document.createRange(); r.setStart(n, start); r.setEnd(n, end); s.removeAllRanges(); s.addRange(r);
+    r.deleteContents();
+    const a = document.createElement('a'); a.className = 'kc-wl'; a.dataset.wl = title; a.href = '#'; a.contentEditable = 'false'; a.textContent = title;
+    const sp = document.createTextNode('\u00a0');
+    r.insertNode(sp); r.insertNode(a);
+    const c = document.createRange(); c.setStart(sp, 1); c.collapse(true); s.removeAllRanges(); s.addRange(c);
+    wikiClose(); changed(true);
+  }
+  ed.addEventListener('blur', () => setTimeout(wikiClose, 150));
+
+  return {
+    el: ed, state, setBlock, inline, indent, table, tableOp, link, image, save,
+    drawing: () => newDrawing(null),
+    getMd: () => { normalize(); return htmlToMd(ed); },
+    flush: () => changed(true),
+    focusEnd() { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel().removeAllRanges(); sel().addRange(r); },
+    focusStart() { ed.focus(); const r = document.createRange(); r.setStart(ed.firstElementChild || ed, 0); r.collapse(true); sel().removeAllRanges(); sel().addRange(r); },
+    destroy() { clearTimeout(t); sketch?.close(); wikiClose(); },
+  };
+}
+const escH = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const escA = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** HTML för utskrift/PDF: bilder och ritningar bäddas in så att de följer med. */
+export async function printableHtml(ed, title) {
+  const c = ed.cloneNode(true);
+  c.querySelectorAll('.kne-hid').forEach(n => n.classList.remove('kne-hid'));
+  const figs = ed.querySelectorAll('figure.kc-draw'), cf = c.querySelectorAll('figure.kc-draw');
+  figs.forEach((f, i) => { const cv = f.querySelector('canvas'); cf[i].innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="width:100%">` : ''; });
+  const imgs = ed.querySelectorAll('img'), ci = c.querySelectorAll('img:not(figure img)');
+  await Promise.all([...imgs].map(async (im, i) => {
+    try { if (!im.src.startsWith('blob:')) return; const b = await (await fetch(im.src)).blob(); ci[i].src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch {}
+  }));
+  c.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+  return `<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>${escH(title)}</title><style>
+    @page{margin:18mm 18mm 20mm}body{font:11.5pt/1.55 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#1c1c1e;margin:0}
+    h1{font-size:22pt;line-height:1.2;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}h3{font-size:12.5pt;margin:12pt 0 4pt}
+    p{margin:0 0 6pt}ul,ol{margin:0 0 6pt;padding-left:20pt}ul.chk{list-style:none;padding-left:4pt}ul.chk li{position:relative;padding-left:20pt}
+    ul.chk li::before{content:"";position:absolute;left:0;top:3pt;width:10pt;height:10pt;border:1.2pt solid #8e8e93;border-radius:50%}
+    ul.chk li[data-done="1"]::before{background:#E8B10E;border-color:#E8B10E}ul.chk li[data-done="1"]{color:#8e8e93}
+    pre{font:10pt/1.45 ui-monospace,Menlo,monospace;background:#f2f2f7;padding:8pt;border-radius:6pt;white-space:pre-wrap}
+    blockquote{margin:0 0 6pt;padding-left:10pt;border-left:2.5pt solid #d1d1d6;color:#3a3a3c}
+    table{border-collapse:collapse;margin:6pt 0;width:100%}td,th{border:.6pt solid #c7c7cc;padding:4pt 6pt;text-align:left;vertical-align:top}
+    img{max-width:100%;border-radius:6pt}figure{margin:6pt 0}a{color:#2F6FDE;text-decoration:none}hr{border:0;border-top:.6pt solid #c7c7cc}
+  </style></head><body>${c.innerHTML}</body></html>`;
+}

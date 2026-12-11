@@ -58,10 +58,12 @@ export const readingLabelMissing = () => { const r = googleSources().map(s => C[
 /** Läs en artikel eller ett nyhetsbrev. Sparas i webbläsaren så att det går att läsa igen utan nät. */
 const RC = 'kc_read_';
 export async function readArticle(url, src) {
-  const k = RC + 'u_' + url;
+  const k = RC + 'u3_' + url;
   try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c) return c; } catch {}
   const s = src && googleSources().some(x => x.id === src) ? src : (googleSources()[0]?.id || 'jobb');
-  const r = await api('readUrl', { url }, false, s);
+  let r = null;
+  try { r = await readFull(url, s); } catch (e) { if (!/okänd action/.test(e.message)) console.warn('läsläge', e); }
+  if (!r) r = await api('readUrl', { url }, false, s);
   if (!r || r.ok === false) throw new Error(r?.error || 'Kunde inte läsa sidan.');
   try { localStorage.setItem(k, JSON.stringify(r)); } catch { prune(); }
   return r;
@@ -73,6 +75,31 @@ export async function readMail(id, src) {
   if (!r || r.ok === false) throw new Error(r?.error || 'Kunde inte hämta mejlet.');
   try { localStorage.setItem(k, JSON.stringify(r)); } catch { prune(); }
   return r;
+}
+/** Hela artikeln: sidan hämtas av backend och renodlas här med Mozillas Readability (samma motor som Firefox läsläge). */
+async function readFull(url, src) {
+  const r = await api('fetchHtml', { url }, false, src);
+  const { default: Readability } = await import('./vendor/readability.js');
+  const doc = new DOMParser().parseFromString(r.html || '', 'text/html');
+  const base = doc.createElement('base'); base.href = r.url || url; doc.head.prepend(base);
+  const meta = n => doc.querySelector(`meta[property="${n}"], meta[name="${n}"]`)?.getAttribute('content') || '';
+  // Bilder som laddas först när man skrollar: ta fram den riktiga adressen.
+  doc.querySelectorAll('img').forEach(i => {
+    const real = i.getAttribute('data-src') || i.getAttribute('data-lazy-src') || i.getAttribute('data-original') || i.getAttribute('data-srcset')?.split(/\s+/)[0];
+    if (real && (!i.getAttribute('src') || /data:image|blank|placeholder|spacer/i.test(i.getAttribute('src')))) i.setAttribute('src', real);
+    i.removeAttribute('loading');
+  });
+  const image = meta('og:image'), description = meta('og:description') || meta('description'), site = meta('og:site_name');
+  const a = new Readability(doc, { charThreshold: 400, keepClasses: false }).parse();
+  if (!a || !a.content || (a.textContent || '').trim().length < 300) return null;
+  const out = new DOMParser().parseFromString(`<div id="x">${a.content}</div>`, 'text/html').getElementById('x');
+  out.querySelectorAll('script,style,iframe,form,input,button,object,embed,noscript,svg[width="1"]').forEach(n => n.remove());
+  out.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(at => { if (/^on/i.test(at.name) || (/^(href|src)$/i.test(at.name) && /^\s*javascript:/i.test(at.value)) || /^(style|class|id|width|height)$/i.test(at.name) && n.tagName !== 'IMG') n.removeAttribute(at.name); }); if (n.tagName === 'IMG') { n.removeAttribute('style'); n.removeAttribute('width'); n.removeAttribute('height'); } });
+  out.querySelectorAll('a[href]').forEach(x => { try { x.href = new URL(x.getAttribute('href'), r.url || url).href; } catch {} });
+  out.querySelectorAll('img[src]').forEach(x => { try { x.src = new URL(x.getAttribute('src'), r.url || url).href; } catch {} x.removeAttribute('srcset'); });
+  const html = out.innerHTML.replace(/<h1\b/gi, '<h2').replace(/<\/h1>/gi, '</h2>');
+  const words = (a.textContent || '').split(/\s+/).filter(Boolean).length;
+  return { ok: true, url, title: a.title || meta('og:title'), site: site || a.siteName || siteOf(url), byline: a.byline || '', image, description: description || a.excerpt || '', minutes: Math.max(1, Math.round(words / 220)), html, full: true };
 }
 function prune() { try { Object.keys(localStorage).filter(k => k.startsWith(RC)).slice(0, 20).forEach(k => localStorage.removeItem(k)); } catch {} }
 

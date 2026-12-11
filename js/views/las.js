@@ -81,7 +81,7 @@ function feedArticle(el, id) {
       if (!x.link) return { title: x.title, kicker: esc(x.feed), html: `<p>${esc(x.snippet)}</p>`, text: 'x'.repeat(300) };
       try {
         const r = await readArticle(x.link, x._src);
-        return { title: r.title || x.title, kicker: esc(`${x.feed} · ${r.minutes} min läsning`), lede: r.description && !plain(r.html).startsWith(r.description.slice(0, 40)) ? r.description : '', image: r.image || x.image, html: r.html, base: x.link, text: plain(r.html) };
+        return { title: r.title || x.title, kicker: esc(`${x.feed} · ${r.minutes} min läsning`), lede: r.description && !plain(r.html).startsWith(r.description.slice(0, 40)) ? r.description : '', by: r.byline ? esc(r.byline) : '', image: r.image || x.image, html: r.html, base: x.link, text: plain(r.html) };
       } catch (e) { if (/okänd action/.test(e.message)) throw e; return { title: x.title, kicker: esc(x.feed), image: x.image, html: `<p>${esc(x.snippet)}</p><p><a href="${esc(x.link)}">Läs hela artikeln hos ${esc(siteOf(x.link))}</a></p>`, base: x.link, text: 'x'.repeat(300) }; }
     },
   });
@@ -124,7 +124,7 @@ const SANS = "-apple-system, 'Inter', system-ui, 'Helvetica Neue', sans-serif";
 function articleDoc(a, prefs, mail = false) {
   const th = THEMES[themeOf(prefs)], fs = SIZES[prefs.size] || 19, body = prefs.font === 'sans' ? SANS : SERIF;
   const head = a.title ? `<header class="ah">${a.kicker ? `<div class="kick">${a.kicker}</div>` : ''}<h1>${esc(a.title)}</h1>${a.lede ? `<p class="lede">${esc(a.lede)}</p>` : ''}${a.by ? `<div class="by">${a.by}</div>` : ''}</header>` : '';
-  const hero = a.image && !mail && !String(a.html || '').includes(a.image) ? `<figure class="hero"><img src="${esc(a.image)}" alt=""></figure>` : '';
+  const hero = a.image && !mail && !/<img\b/i.test(String(a.html || '').slice(0, 2500)) ? `<figure class="hero"><img src="${esc(a.image)}" alt=""></figure>` : '';
   return `<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>${esc(a.title || '')}</title><base href="${esc(a.base || '')}" target="_blank">
 <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
 <style>
@@ -223,7 +223,7 @@ function savedItem(el, k, id) {
       if (!u) return { title: cleanTitle(t.title), html: note ? `<p>${esc(note)}</p>` : '', text: note };
       if (k !== 'lasa') return { title: cleanTitle(t.title), kicker: esc(f.label + ' · ' + siteOf(u)), html: `<p>${esc(f.label)}: öppna originalet för att ${k === 'titta' ? 'titta' : k === 'lyssna' ? 'lyssna' : 'köpa'}.</p>${note ? `<p>${esc(note)}</p>` : ''}`, text: 'x'.repeat(300) };
       const r = await readArticle(u, t._src);
-      return { title: r.title || cleanTitle(t.title), kicker: esc(`${r.site || siteOf(u)} · ${r.minutes} min läsning`), lede: r.description && !plain(r.html).startsWith(r.description.slice(0, 40)) ? r.description : '', image: r.image, html: r.html, base: u, text: plain(r.html) };
+      return { title: r.title || cleanTitle(t.title), kicker: esc(`${r.site || siteOf(u)} · ${r.minutes} min läsning`), lede: r.description && !plain(r.html).startsWith(r.description.slice(0, 40)) ? r.description : '', by: r.byline ? esc(r.byline) : '', image: r.image, html: r.html, base: u, text: plain(r.html) };
     },
   });
 }

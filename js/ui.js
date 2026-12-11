@@ -453,6 +453,17 @@ function bindEvent() {
 // ---------- snabbinmatning (N) ----------
 let kind = 'task';
 export function openAdd(k, preset = {}) {
+  // En ny anteckning öppnas direkt i skrivytan, som i Notes.
+  if (k === 'note' && !preset.dialog) {
+    closeAll();
+    return import('./notes/store.js').then(m => {
+      const src = m.noteSources().find(s => s.id === (S.mode === 'privat' ? 'privat' : 'jobb'))?.id || m.noteSources()[0]?.id;
+      if (!src) { toast('Koppla ett konto först'); return; }
+      const id = m.newNote(src, '');
+      if (preset.title || preset.text) m.edit(src, id, { title: preset.title || 'Ny anteckning', content: `# ${preset.title || ''}\n\n${preset.text || ''}` });
+      location.hash = `#/anteckningar/${src}/${encodeURIComponent(id)}`;
+    });
+  }
   closeAll();
   $('#addForm').reset();
   setKind(k || 'task');

@@ -208,14 +208,14 @@ document.addEventListener('dragend', e => e.target.closest?.('[data-task]')?.cla
 
 // ---------- kortkommandon ----------
 document.addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openPalette(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !e.target.closest?.('.kne-doc')) { e.preventDefault(); return openPalette(); }
   if ((e.metaKey || e.ctrlKey) && (e.key === '\\' || e.code === 'Backslash' || e.key === "'")) { e.preventDefault(); return toggleSide(); }
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, dialog, [contenteditable]') || !$('#palette').hidden) return;
   const k = e.key.toLowerCase();
   const nav = { '1': 'idag', '2': 'kalender', '3': 'uppgifter', '4': 'anteckningar', '5': 'personer', '6': 'projekt', '7': 'horisont' }[k];
   if (nav) return go(nav);
   if (k === '/' ) { e.preventDefault(); return openPalette(); }
-  if (k === 'n') { e.preventDefault(); return openAdd(S.route.view === 'kalender' ? 'event' : 'task'); }
+  if (k === 'n') { e.preventDefault(); return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task'); }
   if (k === 'j' || k === 'p') { S.mode = k === 'j' ? 'jobb' : 'privat'; store.set('mode', S.mode); return render(); }
   if (k === 'd') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (k === 'r') return refresh();
