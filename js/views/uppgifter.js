@@ -244,7 +244,7 @@ function row(t, opt = {}) {
     </div>
     <div class="meta">
       ${fl ? `<span class="flg" title="Flaggad">${icon('flag', 14)}</span>` : ''}
-      ${dl ? `<span class="tdl ${dleft <= 0 ? 'red' : dleft <= 3 ? 'soon' : ''}" title="Deadline ${esc(dayLabel(dl))}">${icon('flag', 12)}${dleft < 0 ? `${-dleft} d sen` : dleft === 0 ? 'idag' : `${dleft} d kvar`}</span>` : ''}
+      ${dl ? `<span class="tdl ${dleft <= 0 ? 'red' : dleft <= 3 ? 'soon' : ''}" title="Deadline ${esc(dayLabel(dl))}">${icon('target', 12)}${dleft < 0 ? `${-dleft} d sen` : dleft === 0 ? 'idag' : `${dleft} d kvar`}</span>` : ''}
       ${date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
       ${opt.done ? '' : `<button class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}
     </div>

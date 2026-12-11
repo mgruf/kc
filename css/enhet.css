@@ -527,3 +527,20 @@ dialog.kn-move h3 { margin: 0; font-size: 17px; }
   .kn-tb .kn-pop .kn-aam { position: fixed; left: 10px !important; right: 10px !important; top: auto; bottom: 150px; min-width: 0; }
 }
 @media (max-width: 760px) { body:has(.kn.has-note) #capBar, body:has(.kn.has-note) .capbar { display: none !important; } body:has(.kn.has-note) .kn { height: calc(100dvh - 92px); } }
+
+/* ---------- finlir 261211: Uppgifter och Kalender ---------- */
+.v-uppgifter .tpnav a:not(.rtile), .v-uppgifter .tpnav .rtiles a.rtile { min-height: 32px; padding: 5px 10px !important; font-size: 13.5px !important; gap: 10px; border-radius: 9px; }
+.v-uppgifter .tpnav .cnt, .v-uppgifter .tpnav a.rtile b { font-size: 12.5px; color: var(--ink-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.v-uppgifter .tpnav .grp { margin: 18px 0 4px; padding: 0 10px; }
+.v-uppgifter .tpnav .grp span { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.v-uppgifter .tpmore > summary { display: flex; align-items: center; gap: 6px; padding: 14px 10px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); cursor: pointer; list-style: none; }
+.v-uppgifter .tpmore > summary::-webkit-details-marker { display: none; }
+.v-uppgifter .tpmore > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.v-uppgifter .tpmore[open] > summary::before { transform: rotate(45deg); }
+.v-uppgifter .tprow { border-radius: 12px; transition: background .12s; }
+.v-uppgifter .tprow:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.v-uppgifter .tpadd input { font-size: 15px; }
+.v-kalender .kq { background: var(--tile) !important; box-shadow: var(--emb) !important; border: 0 !important; border-radius: 12px !important; }
+.v-kalender .kwrap.vecka .kcol.today { background: color-mix(in srgb, var(--fire, #E5484D) 3%, transparent); }
+.v-kalender .kgrid { border: 0 !important; box-shadow: var(--emb); border-radius: var(--tile-r) !important; background: var(--tile) !important; }
+.v-kalender .kbody { gap: 0 !important; column-gap: 0 !important; }
