@@ -190,3 +190,20 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
   /* lugnare telefon: sånt som tar plats men sällan används här */
   .bento .bt-quote, .bento .os-sec, .bento .os-more, .bento .os-panels, .bento .hz-strip, .bento > .up, .bento .os-cover ~ .up { display: none !important; }
 }
+
+/* ---- iPhone: Inkorg som bento (riktning B) ---- */
+@media (max-width: 899px) {
+  .ik2-tiles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -6px -20px 16px 0 !important; padding: 2px 20px 2px 0 !important; scroll-snap-type: x proximity; }
+  .ik2-tiles::-webkit-scrollbar { display: none; }
+  .ik2-tile { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; scroll-snap-align: start; }
+  .ik2-tile .num { font-size: 15px; margin: 0; }
+  .ik2-tk { font-size: 14px; }
+  .ik2-cols { gap: 10px; }
+  .ik2-sec.is-empty { padding: 14px 18px !important; min-height: 0 !important; }
+  .ik2-sec.is-empty .bt-b { display: none; }
+  .ik2-sec.is-empty .mp-h { margin: 0; color: var(--ink-3); }
+  .ik2-sec.is-empty .mp-h h3 { font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .ik2-sec.is-empty .mp-h::after { content: "Tomt"; font-size: 13px; color: var(--ink-3); margin-left: auto; }
+  .ik2-sec.is-empty .mp-h .sp { display: none; }
+  .ik2-sec.is-empty .mp-h > :is(a, button) { margin-left: 8px; order: 2; }
+}

@@ -113,7 +113,7 @@ export function render(el, args = []) {
   const bOn = beeperPossible(), cs = bOn ? beeperChats() : [];
   const count = { alla: ts.length + ns.length + ms.length + nSaved + cs.length, meddelanden: cs.length, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
   const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
-  const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
+  const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec${n ? '' : ' is-empty'}" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
   const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
   const mailErr = errorOf('mailInbox');
   const mailBody = ms.length ? ms.slice(0, f === 'mejl' ? 40 : 6).map(mailRow).join('') + (f !== 'mejl' && ms.length > 6 ? `<a class="oc-more" href="#/inkorg/mejl">${ms.length - 6} till</a>` : '')
@@ -128,13 +128,14 @@ export function render(el, args = []) {
   const parts = {
     meddelanden: () => sec('meddelanden', 'Meddelanden', 'chat', cs.length, beeperBody(f), beeperState().connected ? `<span class="mp-hint">Via Beeper</span><button class="qb icon sm" data-breload title="Hämta igen">${icon('refresh', 13)}</button>` : ''),
     uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
-    mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody, `<span class="mp-hint">Öppnas i MailPro</span>`),
+    mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody),
     anteckningar: () => sec('anteckningar', 'Anteckningar', 'note', ns.length, noteBody),
     sparat: () => sec('sparat', 'Sparat att läsa, titta, lyssna, köpa', 'book', nSaved, savedBody, `<a class="qb icon sm" href="#/las" title="Öppna läslistan">${icon('out', 13)}</a>`),
   };
-  const order = (f === 'alla' ? ['meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn);
+  const order = (f === 'alla' ? ['meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn)
+    .sort((a, b) => (f === 'alla' ? (!count[a]) - (!count[b]) : 0));
   const total = count.alla;
-  el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} saker att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
+  el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
     `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
   bindInbox(el, ms);
