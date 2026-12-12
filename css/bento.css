@@ -670,3 +670,22 @@ dialog.tptiles-dlg::backdrop { background: rgba(0,0,0,.3); }
 .tpt-r { grid-template-columns: 26px 1fr auto auto 28px 60px; }
 .dk-lists { padding: 0 2px; }
 .pb-card > :last-child:not(span):not(small) { flex: none; width: 18px !important; height: 18px !important; }
+/* ---- Kalender-set: snabbväxling under rubriken (12 dec 2026) ---- */
+.ksetbar { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; padding: 2px 0; }
+.ksetbar::-webkit-scrollbar { display: none; }
+.ksetbar button { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border: 0; border-radius: 15px; background: var(--tile); box-shadow: var(--emb); color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.ksetbar button.on { background: var(--ink); color: var(--canvas); box-shadow: none; }
+.ksetbar button i { display: inline-grid; color: #FF9F0A; }
+.ksetbar .ksb-edit { width: 30px; padding: 0; justify-content: center; background: transparent; box-shadow: none; color: var(--ink-3); }
+.kp-set { display: flex; align-items: center; gap: 4px; }
+.kp-set > button:first-child { flex: 1; text-align: left; }
+.kp-idag { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: 0; border-radius: 11px; background: transparent; color: var(--ink-3); font-family: inherit; font-size: 11px; cursor: pointer; }
+.kp-idag.on { background: color-mix(in srgb, #FF9F0A 18%, transparent); color: #C77700; font-weight: 600; }
+.kp-set .x { display: inline-grid; place-items: center; }
+/* ---- Ny händelse: video, restid, påminnelse, deltagare direkt synliga (12 dec 2026) ---- */
+.evid { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-bg, rgba(0,0,0,.06)); }
+.evid button { height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-family: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.evid button.on { background: var(--tile); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.ehint { margin-left: 8px; color: var(--ink-3); font-size: 11.5px; }
+#evForm .prop[hidden] { display: none !important; }
+.ksetbar .ksb-edit, .ksetbar .ksb-edit:hover { background: transparent !important; color: var(--ink-3) !important; box-shadow: none !important; }

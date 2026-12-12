@@ -3,7 +3,7 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -64,8 +64,8 @@ function builtinSets() {
   const cs = calendars();
   return [
     { id: 'alla', name: 'Alla', cals: null, builtin: true },
-    { id: 'jobb', name: 'Jobb', cals: cs.filter(c => c.mode === 'jobb').map(c => c.id), builtin: true },
-    { id: 'privat', name: 'Privat', cals: cs.filter(c => c.mode === 'privat').map(c => c.id), builtin: true },
+    { id: 'jobb', name: 'Jobb', cals: cs.filter(c => c.mode === 'jobb' && !hiddenCals().has(c.id)).map(c => c.id), builtin: true },
+    { id: 'privat', name: 'Privat', cals: cs.filter(c => c.mode === 'privat' && !hiddenCals().has(c.id)).map(c => c.id), builtin: true },
   ];
 }
 const userSets = () => pref('k_sets', []);
@@ -80,7 +80,7 @@ function shownCals() {
 }
 let SHOWN = null;
 const calOn = e => !SHOWN || SHOWN.has(calKey(e)) || !calendars().some(c => c.id === calKey(e));
-const evs = () => events().filter(calOn);
+const evs = () => allEventsRaw().filter(calOn);
 
 // ---------- ihopslagning (MergeEngine) ----------
 const norm = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -191,7 +191,8 @@ export function render(el, args) {
   const planOn = pref('k_plan', false), planN = S.data ? (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id] && (isFire(x) || isLate(x) || x.due === todayStr())).length : 0;
   const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
     <button class="kcalbtn kdesk-only" data-kpanel aria-haspopup="true" title="Välj kalendrar, färg och ordning">Kalendrar<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="ksets">${allSets().map(s => `<button class="chip ${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>${seg('kalmode', MODES, mode)}</header>`;
+    ${seg('kalmode', MODES, mode)}</header>
+    <nav class="ksetbar" aria-label="Kalender-set">${allSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}${s.id === pref('k_set_idag', 'alla') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-edit" data-kpanel title="Skapa, döp om och välj set">${icon('edit', 12)}</button></nav>`;
   const tools = `<div class="ktools">
     <div class="krow2">
       <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
@@ -260,8 +261,12 @@ function panelHtml() {
   const cs = calendars(), shown = shownCals(), set = activeSet();
   const group = m => cs.filter(c => (c.mode || 'jobb') === m);
   const row = c => `<div class="kcal" draggable="true" data-kcalrow="${esc(c.id)}"><span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span><button class="kdot" data-kcolor="${esc(c.id)}" style="--tc:${calColor(c)}" title="Byt färg" aria-label="Byt färg på ${esc(c.name)}"></button><label><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>${c.writable ? '' : '<small title="Läses bara">läs</small>'}</div>`;
-  return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>${s.builtin ? '' : `<button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
-      <button class="kp-add" data-ksaveset>+ Spara bockade som set</button></div>
+  const idag = pref('k_set_idag', 'alla');
+  return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>
+        <button class="kp-idag ${s.id === idag ? 'on' : ''}" data-kidag="${esc(s.id)}" title="${s.id === idag ? 'Visas i Idag och resten av KC' : 'Visa det här setet i Idag och resten av KC'}">${icon('sun', 12)}${s.id === idag ? ' Idag' : ''}</button>
+        ${s.builtin ? '' : `<button class="x" data-krenset="${esc(s.id)}" title="Byt namn">${icon('edit', 12)}</button><button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
+      <button class="kp-add" data-ksaveset>+ Nytt set av det som är bockat</button>
+      <p class="kp-hint">${icon('sun', 11)} väljer vilket set som syns i Idag, Veckan och resten av KC.</p></div>
     ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
     <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
 }
@@ -620,9 +625,11 @@ function bind() {
     const cb = e.target.closest('[data-kcolor]');
     if (cb) { e.preventDefault(); return colorPop(cb); }
     if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
-    const t = e.target.closest('[data-kset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
+    const t = e.target.closest('[data-kset],[data-kidag],[data-krenset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
     if (t && t.closest('.kmore')) t.closest('.kmore').open = false;
     if (!t) return;
+    if (t.dataset.kidag) { setPref('k_set_idag', t.dataset.kidag); toast('Idag visar nu setet ' + (allSets().find(x => x.id === t.dataset.kidag)?.name || '')); return emit('render'); }
+    if (t.dataset.krenset) { const s0 = userSets().find(x => x.id === t.dataset.krenset); const n = s0 && prompt('Nytt namn på setet:', s0.name); if (n?.trim()) { setPref('k_sets', userSets().map(x => x.id === s0.id ? { ...x, name: n.trim() } : x)); emit('render'); } return; }
     if (t.dataset.kset) setSet(t.dataset.kset);
     else if (t.dataset.kdelset) delSet(t.dataset.kdelset);
     else if (t.hasAttribute('data-ksaveset')) saveSet();

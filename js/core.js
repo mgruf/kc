@@ -284,11 +284,22 @@ export function hiddenCals() {
   if (Array.isArray(own)) return new Set(own);
   return new Set((S.data?.calendars || []).filter(c => c.extra && !c.own).map(c => c.id));
 }
-export const events = () => { const h = hiddenCals(); return [...(S.data?.events || []), ...S.extraEvents].filter(visible).filter(e => !h.has(e.calId)); };
+/* Kalender-set (dec 2026): namngivna urval av kalendrar. Kalendervyn väljer set själv; resten av KC (Idag, Veckan …)
+   följer setet som valts för Idag (pref k_set_idag). Alla = alla utom dolda; Jobb/Privat = läget, utom dolda; egna set = exakt de kalendrarna. */
+export const calSets = () => store.get('pref_k_sets', []);
+export function setFilter(id) {
+  const h = hiddenCals();
+  if (id === 'jobb' || id === 'privat') return e => e.mode === id && !h.has(e.calId);
+  const s = calSets().find(x => x.id === id);
+  if (s && Array.isArray(s.cals)) { const c = new Set(s.cals); return e => c.has(e.calId || e.cal); }
+  return e => !h.has(e.calId);
+}
+export const allEventsRaw = () => [...(S.data?.events || []), ...S.extraEvents].filter(visible);
+export const events = () => allEventsRaw().filter(setFilter(store.get('pref_k_set_idag', 'alla')));
 /** Samma händelse i flera kalendrar (egen, kollegans, projektets) räknas en gång – den skrivbara/rikaste kopian vinner. Kalendervyn slår ihop själv. */
 let _eoKey = null, _eo = [], _eoSrc = null;
 export function eventsOnce() {
-  const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', '')].join('|');
+  const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', ''), store.get('pref_k_set_idag', ''), JSON.stringify(calSets())].join('|');
   if (key === _eoKey && S.data?.events === _eoSrc) return _eo;
   _eoSrc = S.data?.events; _eoKey = key;
   const b = new Map(), rich = e => (e.mode === S.mode ? 4 : 0) + (e.writable && !e.recurring ? 3 : 0) + (e.location ? 1 : 0) + ((e.tags || []).length ? 2 : 0);

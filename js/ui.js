@@ -90,9 +90,13 @@ const DIALOGS = `
     <div class="props">
       <div class="prop"><span class="pk">Tid</span><div class="pval"><div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="900" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="900" aria-label="Slut"><input type="date" id="eEndDate" aria-label="Sista dag" hidden></div><label class="inline"><input type="checkbox" id="eAllDay"> Heldag</label></div></div>
       <div class="prop"><span class="pk">Kalender</span><div class="pval"><select id="eCal" aria-label="Kalender"></select></div></div>
-      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Tom" autocomplete="off"></div></div>
+      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Adress eller plats" autocomplete="off"></div></div>
+      <div class="prop enew"><span class="pk">Video</span><div class="pval"><div class="evid" role="group" aria-label="Videomöte">${[['', 'Inget'], ['meet', 'Meet'], ['zoom', 'Zoom'], ['teams', 'Teams'], ['facetime', 'FaceTime']].map(([k, l]) => `<button type="button" data-evid="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div></div></div>
+      <div class="prop enew"><span class="pk">Restid</span><div class="pval"><select id="eTravel" aria-label="Restid"><option value="0">Ingen</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option></select><small class="ehint">Blockar tiden före i kalendern</small></div></div>
+      <div class="prop enew"><span class="pk">Påminn</span><div class="pval"><select id="eRemind" aria-label="Påminnelse"><option value="">Kalenderns standard</option><option value="none">Ingen</option><option value="0">När det börjar</option><option value="5">5 min före</option><option value="10">10 min före</option><option value="15">15 min före</option><option value="30">30 min före</option><option value="60">1 tim före</option><option value="1440">1 dag före</option></select></div></div>
+      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><input id="eGuests" placeholder="E-post, flera med komma – får en inbjudan" autocomplete="off"></div></div>
     </div>
-    <textarea id="eDesc" rows="4" placeholder="Beskrivning"></textarea>
+    <textarea id="eDesc" rows="3" placeholder="Anteckning"></textarea>
     <div class="escope" id="eScope" hidden><span>Återkommande:</span><label><input type="radio" name="eScope" value="one" checked> Bara den här</label><label><input type="radio" name="eScope" value="all"> Hela serien</label><small id="eScopeHint"></small></div>
     <div class="emore" id="eMore"></div>
     <p class="hint" id="eHint"></p>
@@ -310,6 +314,8 @@ export function openEvent(id, start, preset = {}) {
   $('#eCal').innerHTML = calOptions();
   const pref = cals.find(c => c.mode === S.mode); if (pref) $('#eCal').value = pref.id;
   $('#eCal').hidden = !isNew;
+  $$('#evForm .enew').forEach(x => x.hidden = !isNew);
+  $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
   setAllDay();
   $('#evForm').querySelectorAll('input, textarea').forEach(x => x.disabled = !editable);
   $('#eSave').hidden = !editable; $('#eDelete').hidden = !editable || isNew;
@@ -408,6 +414,7 @@ function bindEvent() {
     $('#eEnd').value = hhmm(new Date(s.getTime() + dur).toISOString());
   });
   $('#eCancel').addEventListener('click', () => $('#evDlg').close());
+  $('#evForm').addEventListener('click', ev => { const b = ev.target.closest('[data-evid]'); if (!b) return; $$('#evForm [data-evid]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#evForm').addEventListener('submit', async ev => {
     ev.preventDefault();
     const e = EVENT, before = { ...e };
@@ -418,7 +425,18 @@ function bindEvent() {
     $('#evDlg').close();
     if (!e.id) {
       const opt = $('#eCal').selectedOptions[0];
-      try { await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast('Sparat'); refresh(); }
+      const vid = $('#evForm [data-evid].on')?.dataset.evid || '';
+      if (vid === 'meet') p.meet = true;
+      else if (vid) {
+        const NAMES = { zoom: 'Zoom', teams: 'Teams', facetime: 'FaceTime' };
+        let link = pref('vlink_' + vid, '');
+        if (!link) { link = (prompt(`Klistra in din personliga ${NAMES[vid]}-länk. KC sparar den och använder den varje gång.`) || '').trim(); if (link) setPref('vlink_' + vid, link); }
+        if (link) { if (!p.location) p.location = link; else p.description = `${NAMES[vid]}: ${link}\n\n${p.description || ''}`.trim(); }
+      }
+      const tr = Number($('#eTravel').value || 0); if (tr && !allDay) p.travel = tr;
+      const rm = $('#eRemind').value; if (rm) p.reminders = rm;
+      const gs = $('#eGuests').value.split(/[,;\s]+/).map(x => x.trim()).filter(x => /@/.test(x)); if (gs.length) p.guests = gs.join(',');
+      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast(r?.meet ? 'Sparat med Meet-länk' : (p.meet ? 'Sparat – Meet kräver nya Kod.gs' : 'Sparat')); refresh(); }
       catch (err) { toast('Kunde inte spara – ' + err.message); }
       return;
     }
