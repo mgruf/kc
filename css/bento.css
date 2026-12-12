@@ -227,8 +227,6 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
   .ik2-tile { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-height: 64px; padding: 10px 12px; border-radius: 16px; min-width: 0; }
   .ik2-tk { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .ik2-tile .num { font-size: 20px; }
-  .ik2 { margin: 0 -8px; }
-  .ik2 .vhead { padding: 0 8px; }
   .ik2-sec:not(.is-empty) { padding: 16px 16px !important; }
   .ik2-mail .ik2-t { font-size: 15.5px; }
 }
@@ -333,4 +331,72 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .v-uppgifter .tp.home .tpnav a.rtile b { font-size: 24px; }
   .v-uppgifter .tp.home .tpnav { gap: 0 !important; display: flex; flex-direction: column; }
   .v-uppgifter .tp.home .tpnav > a:not(.rtile) { margin: 0 !important; }
+}
+
+/* ---- iPhone: använd ytan – smalare sidmarginaler i alla vyer, uppgifter som egna kort ---- */
+@media (max-width: 899px) {
+  main { padding-left: 12px !important; padding-right: 12px !important; }
+  .view { padding-left: 0 !important; padding-right: 0 !important; }
+  .vhead, .oc-top, .tphead, .tpback, .v-uppgifter .tp-hh, .kbar { padding-left: 6px; padding-right: 6px; }
+  .v-uppgifter .tpbody { background: transparent !important; padding: 0 !important; }
+  .v-uppgifter .tpbody .tprow { background: var(--tile); border-radius: 16px; margin: 0 0 8px !important; padding: 12px 12px 12px 10px !important; min-height: 0; border: 0 !important; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+  .v-uppgifter .tpbody .tprow::before, .v-uppgifter .tpbody .tprow::after { display: none !important; }
+  .v-uppgifter .tprow .tt { font-size: 15px !important; line-height: 1.3; font-weight: 500; }
+  .v-uppgifter .tprow .tsn { font-size: 12px; margin-top: 4px; }
+  .v-uppgifter .tprow .tsn :is(.mc, .tag, .cxc) { font-size: 11.5px; }
+  .v-uppgifter .tprow .meta { font-size: 12.5px; }
+  .v-uppgifter .tprow .avatar, .v-uppgifter .tprow .av { width: 26px !important; height: 26px !important; font-size: 10.5px; flex: none; }
+  .v-uppgifter .tpadd { background: var(--tile); border-radius: 16px; padding: 10px 12px; }
+  .v-uppgifter .tpgrp, .v-uppgifter .tpsec h3 { margin: 14px 6px 8px; font-size: 13px; }
+  /* större listrutor */
+  .v-uppgifter .tp.home .tpnav a.rtile { padding: 16px !important; min-height: 96px !important; align-content: space-between; }
+  .v-uppgifter .tp.home .tpnav a.rtile b { font-size: 30px; }
+  .v-uppgifter .tp.home .tpnav a.rtile .rt-l { font-size: 14px; }
+  .v-uppgifter .tp.home .tpnav > a:not(.rtile) { font-size: 15px; min-height: 48px; }
+}
+
+/* ---- iPhone: Kalender som Fantastical – kompakt månad + tät lista ---- */
+@media (min-width: 900px) { .kmob-cal { display: none !important; } }
+@media (max-width: 899px) {
+  .v-kalender .ktools { display: none; }
+  .v-kalender .kbar { margin-bottom: 8px; }
+  .v-kalender .knav { gap: 4px; }
+  .kmm { background: var(--tile); border-radius: var(--r-tile); padding: 8px 6px 6px; margin-bottom: 10px; }
+  .kmm-g { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+  .kmm-h { text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-3); padding: 2px 0 4px; }
+  .kmm-c { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 44px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .kmm-c b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; font-weight: 500; }
+  .kmm-c.out { color: var(--ink-3); opacity: .55; }
+  .kmm-c.today b { color: #E5383B; font-weight: 700; }
+  .kmm-c.sel b { background: var(--ink); color: var(--canvas); }
+  .kmm-c.today.sel b { background: #E5383B; color: #fff; }
+  .kmm-d { display: flex; gap: 2px; height: 5px; }
+  .kmm-d i { width: 5px; height: 5px; border-radius: 50%; background: var(--tc); }
+  .kmm-d i.tk { background: transparent; box-shadow: inset 0 0 0 1.2px var(--ink-3); }
+  .kmm-list { display: flex; flex-direction: column; gap: 8px; background: transparent !important; padding: 0 !important; }
+  .kmm-list .kag { display: block; background: var(--tile); border-radius: var(--r-tile); padding: 10px 14px 6px; margin: 0; border: 0 !important; }
+  .kmm-list .kag.emptyday { padding-bottom: 10px; }
+  .kmm-list .kag-h { display: flex; align-items: baseline; gap: 8px; padding: 0 0 6px; text-decoration: none; color: var(--ink); position: static !important; width: auto !important; }
+  .kmm-list .kag-h b { font-size: 15px; font-weight: 700; }
+  .kmm-list .kag-h span { font-size: 13px; color: var(--ink-3); text-transform: capitalize; }
+  .kmm-list .kag-h small { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+  .kmm-list .kag.today .kag-h b, .kmm-list .kag.today .kag-h span { color: #E5383B; }
+  .kmm-list .kag-b { padding: 0 !important; margin: 0 !important; }
+  .kmm-list .kag-b .item:not(.task) { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: start; padding: 7px 0 !important; border-top: 1px solid var(--line); min-height: 0; }
+  .kmm-list .kag-b .item.event { border-left: 0 !important; }
+  .kmm-list .kag-b .item .time { font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding-top: 1px; text-align: left; }
+  .kmm-list .kag-b .item.event .main { border-left: 3px solid var(--tc); padding-left: 9px; }
+  .kmm-list .kag-b .item .title { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+  .kmm-list .kag-b .item .sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kmm-list .kag-b .item.past { opacity: .5; }
+  .kmm-list .kag-b .empty { font-size: 13px; color: var(--ink-3); margin: 0; padding: 4px 0 2px; }
+  .kmm-list .kag-b .task { border-top: 1px solid var(--line); padding: 8px 0 !important; }
+  .kmm-list .kag-b .task .title { font-size: 14.5px; font-weight: 500; }
+  .kmm-list .kag-b .item, .kmm-list .kag-b .item .time { border-left: 0 !important; box-shadow: none !important; background: none !important; }
+  .kmm-list .kag-b .item::before, .kmm-list .kag-b .item .time::before, .kmm-list .kag::before { display: none !important; }
+  .kal[data-mode="manad"] :is(.kmainwrap, .kcontent) { background: transparent !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; }
+  .kmm-list .kag.emptyday .kag-b { display: none; }
+  .kmm-list .kag.emptyday { padding: 10px 14px; opacity: .8; }
+  .kmm-list .kag.emptyday .kag-h { padding: 0; }
+  .kmm-list .kag.emptyday .kag-h::after { content: "Inget inplanerat"; margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
 }

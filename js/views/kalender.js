@@ -20,7 +20,7 @@ let quickText = '';           // snabbinmatningen överlever omritningar
 
 const isDesk = () => window.innerWidth >= 900;
 function state(args) {
-  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'dag');   // iPhone: dagvy med veckoremsa som standard
+  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'manad');   // iPhone: kompakt månad + lista (som Fantastical) som standard
   let date = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') ? args[1] : todayStr();
   if (mode === 'dag' && hideWE()) { const d = parseYmd(date); if (d.getDay() === 6) date = ymd(addDays(d, 2)); if (d.getDay() === 0) date = ymd(addDays(d, 1)); }
   return { mode, date };
@@ -163,6 +163,7 @@ export function render(el, args) {
   const { mode, date } = state(args);
   const r = range(mode, date);
   if (S.data) ensureRange(ymd(r.from), ymd(r.to));
+  if (S.data && mode === 'manad' && !isDesk()) ensureRange(date, ymd(addDays(parseYmd(date), 21)));
   SHOWN = shownCals();
   const key = mode + date;
   const old = el.querySelector('.kscroll');
@@ -182,7 +183,7 @@ export function render(el, args) {
   const sub = mode === 'vecka' ? `${shortDate(ymd(r.from))} – ${shortDate(ymd(addDays(r.from, 6)))} ${r.from.getFullYear()}`
     : mode === 'dag' ? `Vecka ${week(d)}${date === todayStr() ? ' · idag' : ''}`
     : mode === 'agenda' ? `${shortDate(ymd(r.from))} – ${shortDate(ymd(addDays(r.to, -1)))}` : '';
-  const nav = `<div class="knav"><button class="qb icon" data-kgo="prev" aria-label="Föregående">${icon('left', 15)}</button><button class="qb" data-kgo="today">Idag</button><button class="qb icon" data-kgo="next" aria-label="Nästa">${icon('right', 15)}</button></div>`;
+  const nav = `<div class="knav"><button class="qb icon kmob-only kmob-cal" data-kpanel aria-label="Välj kalendrar">${icon('eye', 15)}</button><button class="qb icon" data-kgo="prev" aria-label="Föregående">${icon('left', 15)}</button><button class="qb" data-kgo="today">Idag</button><button class="qb icon" data-kgo="next" aria-label="Nästa">${icon('right', 15)}</button></div>`;
   const set = activeSet();
   const planOn = pref('k_plan', false), planN = S.data ? (S.data.tasks || []).filter(visible).filter(x => !S.done[x.id] && (isFire(x) || isLate(x) || x.due === todayStr())).length : 0;
   const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
@@ -204,7 +205,7 @@ export function render(el, args) {
   </div>`;
 
   let body;
-  if (mode === 'manad') body = monthHtml(r, date);
+  if (mode === 'manad') body = isDesk() ? monthHtml(r, date) : mobMonth(r, date);
   else if (mode === 'agenda') body = `<div class="kwrap agenda ${planOn || !isDesk() ? '' : 'noplan'}"><div class="kagenda">${agendaHtml(r)}</div>${planOn || !isDesk() ? planHtml(r, mode) : ''}</div>`;
   else {
     const strip = mode === 'dag' ? weekStrip(d) : '';
@@ -370,6 +371,23 @@ function planHtml(r, mode) {
   const html = sec('over', 'Förfallna', over, 'fire') + sec('idag', 'Idag', today) + sec('period', mode === 'dag' ? 'Kommande vecka' : 'Den här perioden', period) + sec('utan', 'Utan datum', undated);
   if (!isDesk()) return section('kp-mobil', 'Att planera', over.length + today.length + period.length + undated.length, html || empty('Inget att planera.'), 'kplan');
   return `<aside class="kplan"><div class="kplan-h"><b>Att planera</b><span>Dra in i kalendern</span></div>${html || empty('Inget att planera.')}</aside>`;
+}
+
+/** iPhone: kompakt månadsrutnät med prickar överst, under det en tät lista från vald dag (som Fantastical/Calendars). */
+function mobMonth(r, date) {
+  const t = todayStr();
+  const head = ['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<div class="kmm-h">${x}</div>`).join('');
+  const weeks = Math.ceil(r.days.filter((x, i) => i < 7 || x.getMonth() === r.month).length / 7);
+  const cells = r.days.slice(0, weeks * 7).map(x => {
+    const s = ymd(x);
+    const list = [...allDayOn(s), ...timedOn(s)];
+    const dots = list.slice(0, 4).map(e => `<i style="--tc:${edge(e)}"></i>`).join('') + (shootOn(s).length ? `<i style="--tc:#D5352B"></i>` : '');
+    const due = (S.data?.tasks || []).filter(visible).some(x2 => x2.due === s && !S.done[x2.id]);
+    return `<button class="kmm-c ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${s === date ? 'sel' : ''}" data-kpick="${s}" aria-label="${x.getDate()} ${MONTHS[x.getMonth()]}"><b>${x.getDate()}</b><span class="kmm-d">${dots}${due ? '<i class="tk"></i>' : ''}</span></button>`;
+  }).join('');
+  const d = parseYmd(date);
+  const days = [...Array(10)].map((_, i) => addDays(d, i));
+  return `<div class="kmm"><div class="kmm-g">${head}${cells}</div></div><div class="kmm-list kagenda">${agendaHtml({ days })}</div>`;
 }
 
 function monthHtml(r, date) {
@@ -555,6 +573,8 @@ function openPanelSheet() {
 let bound = false, drag = null, create = null, suppressClick = false;
 function bind() {
   if (bound) return; bound = true;
+  // iPhone-månad: tryck på en dag för att visa den i listan
+  document.addEventListener('click', e => { const b = e.target.closest('[data-kpick]'); if (!b) return; e.preventDefault(); location.hash = '#/kalender/manad/' + b.dataset.kpick; });
 
   // Snabbinmatning
   document.addEventListener('input', e => {
