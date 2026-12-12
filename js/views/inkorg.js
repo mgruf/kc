@@ -6,6 +6,7 @@ import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
 import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
+import { openMail, openDeck, mailAct, isHandled } from '../triage.js';
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
@@ -44,12 +45,15 @@ function mailRow(t) {
   if (READ.has(t.id)) t = { ...t, unread: false };
   const c = contactByEmail(t.fromEmail);
   return `<div class="ik2-row ik3-row ik2-mail ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}">
-    <a class="ik3-hit" href="${esc(t.url)}" title="Öppna i MailPro">
+    <a class="ik3-hit" href="${esc(t.web || t.url)}" data-mview="${esc(t.id)}" data-src="${esc(t._src)}" title="Förhandsgranska">
     <span class="ik2-av" style="${c?.color ? `--av:${c.color}` : ''}">${esc(initials(c?.name || t.from))}<i class="ik3-net" style="--net:#EA4335" title="Mejl">${icon('mail', 9)}</i></span>
     <span class="ik2-main"><span class="ik2-top"><b>${esc(c?.name || t.from)}</b><span class="ik3-when">${esc(relTime(t.date))}</span></span>
       <span class="ik2-t">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</span>
       <span class="ik2-s">${esc(t.snippet)}</span></span></a>
-    ${actBtns('m', t.id, t._src, !t.unread)}</div>`;
+    <span class="ik3-acts">
+      <button data-mact="archive" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Arkivera">${icon('archive', 15)}<span>Arkivera</span></button>
+      <button data-mact="task" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Gör uppgift och arkivera">${icon('check', 15)}<span>Uppgift</span></button>
+      <button data-mact="trash" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Släng">${icon('trash', 15)}<span>Släng</span></button></span></div>`;
 }
 function chatRow(c) {
   return `<div class="ik2-row ik3-row unread" data-chat="${esc(c.id)}">
@@ -106,7 +110,7 @@ function taskBlock(t, lists) {
 export function render(el, args = []) {
   if (!S.data) { el.innerHTML = head('Inkorg') + '<p class="empty">Ingen data än.</p>'; return; }
   const f = FILTERS.some(x => x.key === args[0]) ? args[0] : store.get('ik_filter', 'alla');
-  const ts = inboxTasks(), ns = inboxNotes(), ms = mailInbox().filter(mailIsMine), ls = readingMail().filter(mailIsMine);
+  const ts = inboxTasks(), ns = inboxNotes(), ms = mailInbox().filter(mailIsMine).filter(t => !isHandled(t)), ls = readingMail().filter(mailIsMine);
   const saved = FACK.map(k => ({ f: k, items: fackItems(k.key) }));
   const strays = strayLinks();
   const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length + strays.length;
@@ -137,6 +141,7 @@ export function render(el, args = []) {
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
     `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
+    ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">Vänster släng · höger arkivera · upp uppgift</span></button>` : ''}
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
   bindInbox(el, ms);
   el.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', () => store.set('ik_filter', a.dataset.filter)));
@@ -168,6 +173,10 @@ function bindInbox(el, ms) {
   on('[data-breload]', () => reloadBeeper());
   el.querySelector('[data-bsetup]')?.addEventListener('submit', e => { e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (v) { setBeeperToken(v); reloadBeeper(); } });
   const mail = b => ms.find(t => t.id === b.dataset[Object.keys(b.dataset).find(k => /^m(read|task|open)$/.test(k))] && t._src === b.dataset.src);
+  const byId = b => ms.find(t => t.id === b.dataset.id && t._src === b.dataset.src);
+  on('[data-mview]', b => { const t = ms.find(x => x.id === b.dataset.mview && x._src === b.dataset.src); if (t) openMail(t); });
+  on('[data-mact]', b => { const t = byId(b); if (t) mailAct(t, b.dataset.mact); });
+  on('[data-deck]', () => openDeck(ms));
   on('[data-mopen]', b => { const t = mail(b); if (t) location.href = t.url; });
   on('[data-mtask]', b => { const t = mail(b); if (!t) return; b.disabled = true;
     addInboxTask(`Mejl: ${t.subject}`, [`Från ${t.from}${t.fromEmail ? ' <' + t.fromEmail + '>' : ''}`, t.snippet ? `"${t.snippet}"` : '', `Tråd: ${t.id}`, `Öppna i MailPro: mailpro://thread/${t.id}`, t.web || ''].filter(Boolean).join('\n'), t._src); });
