@@ -373,7 +373,8 @@ export function contactOf(t) {
 export const contactLine = p => p.name && p.name.toLowerCase() !== p.email.toLowerCase() ? `Kontakt: ${p.name} <${p.email}>` : `Kontakt: <${p.email}>`;
 export function threadOf(t) {
   const s = (t.notes || '') + ' ' + (t.mail || '');
-  let m = /mailpro:\/\/thread\/([A-Za-z0-9]+)/.exec(s); if (m) return m[1];
+  // Hela id:t fram till blanksteg eller radslut (MailPro-id kan innehålla _ och -).
+  let m = /mailpro:\/\/thread\/([^\s<>"')\]]+)/.exec(s); if (m) { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }
   m = /mail\.google\.com\/mail\/[^\s#]*#[^\s\/]+\/([A-Fa-f0-9]{10,})/.exec(s);
   return m ? m[1] : null;
 }
