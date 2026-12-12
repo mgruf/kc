@@ -400,3 +400,43 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .kmm-list .kag.emptyday .kag-h { padding: 0; }
   .kmm-list .kag.emptyday .kag-h::after { content: "Inget inplanerat"; margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
 }
+
+/* ---- iPhone Uppgifter v2: tät vy – filter och listor överst, uppgifterna direkt under (inga extra klick) ---- */
+@media (max-width: 899px) {
+  .v-uppgifter .tp:not(.home) .tpside { display: block !important; position: static !important; max-height: none !important; overflow: visible !important; padding: 0 !important; }
+  .v-uppgifter .tp:not(.home) .tpback { display: none !important; }
+  .v-uppgifter .tp:not(.home) .tpnav { display: flex !important; flex-wrap: wrap; gap: 6px !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+  .v-uppgifter .tp:not(.home) .rtiles { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; width: 100%; margin: 4px 0 4px !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile { display: flex !important; align-items: center; gap: 8px; min-height: 0 !important; height: 44px; padding: 0 10px !important; border-radius: 14px !important; background: var(--tile) !important; box-shadow: none !important; color: var(--ink) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile .rt-ic { width: 24px !important; height: 24px !important; flex: none; background: var(--rc, var(--tc)) !important; color: #fff !important; border-radius: 50%; display: grid; place-items: center; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile .rt-ic .ico { width: 13px; height: 13px; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile .rt-l { order: 1; font-size: 13px; font-weight: 600; color: var(--ink-2) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile b { order: 2; font-size: 15px; font-weight: 650; color: var(--ink) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile.on { background: var(--ink) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile.on :is(.rt-l, b) { color: var(--canvas) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile[href$="/klart"] { display: none !important; }
+  /* listorna som en rad med chips */
+  .v-uppgifter .tp:not(.home) .tpnav { flex-direction: row; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding-bottom: 2px !important; }
+  .v-uppgifter .tp:not(.home) .tpnav::-webkit-scrollbar { display: none; }
+  .v-uppgifter .tp:not(.home) .rtiles { flex: 0 0 100%; }
+  .v-uppgifter .tp:not(.home) .tpnav { flex-wrap: wrap; overflow: visible; }
+  .v-uppgifter .tp:not(.home) .tpnav > :is(.grp, details, p, button) { display: none !important; }
+  .v-uppgifter .tp:not(.home) .tpnav > a:not(.rtile) { display: inline-flex !important; align-items: center; gap: 6px; height: 32px; min-height: 0 !important; padding: 0 12px !important; border-radius: 16px !important; background: var(--tile) !important; border: 0 !important; font-size: 13px !important; flex: none; margin: 0 !important; }
+  .v-uppgifter .tp:not(.home) .tpnav > a:not(.rtile) .ic { display: none; }
+  .v-uppgifter .tp:not(.home) .tpnav > a:not(.rtile) .cnt { font-size: 12px; color: var(--ink-3); margin-left: 2px; }
+  .v-uppgifter .tp:not(.home) .tpnav > a:not(.rtile).on { background: var(--ink) !important; color: var(--canvas) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav > a.on .cnt { color: inherit; opacity: .7; }
+  .v-uppgifter .tp:not(.home) .tphead { padding: 12px 6px 0 !important; margin-bottom: 8px !important; }
+  .v-uppgifter .tp:not(.home) .tphead h1 { font-size: 22px !important; }
+  .v-uppgifter .tp:not(.home) .tphead .tpfold { display: none; }
+  .v-uppgifter .tp { gap: 0 !important; }
+}
+@media (max-width: 899px) {
+  .v-uppgifter .tp:not(.home) .rtiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile { min-width: 0; gap: 6px; padding: 0 8px !important; }
+  .v-uppgifter .tp:not(.home) .tpnav a.rtile .rt-ic { width: 20px !important; height: 20px !important; }
+  .v-uppgifter .tp:not(.home) .tpnav > a[href*="person%3A"], .v-uppgifter .tp:not(.home) .tpnav > a[href*="kontext%3A"], .v-uppgifter .tp:not(.home) .tpnav > a[href*="tagg%3A"], .v-uppgifter .tp:not(.home) .tpnav > a[href*="smart%3A"] { display: none !important; }
+  .v-uppgifter .tp:not(.home) .tphead h1 { font-size: 19px !important; }
+  .v-uppgifter .tp:not(.home) .tphead .tpn { font-size: 15px; }
+}
+@media (max-width: 899px) { .v-uppgifter .tpbody .tprow { padding: 10px 10px 10px 8px !important; margin-bottom: 6px !important; } .v-uppgifter .tprow .tsn { margin-top: 3px; } }

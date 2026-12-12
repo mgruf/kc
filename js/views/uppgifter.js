@@ -121,7 +121,7 @@ const showDone = () => pref('t2_done', false);
 // ---------- rendering ----------
 let POPOPEN = false;
 export function render(el, args) {
-  const home = !args[0];
+  const home = !args[0] && matchMedia('(min-width: 900px)').matches;   // iPhone: ingen separat startsida, listan visas direkt med filter överst
   const v = parseView(args[0]);
   CUR = v; if (!home) setPref('t2_last', v.raw);
   const layout = v.kind === 'klart' ? 'lista' : pref('t2_view', 'lista');
