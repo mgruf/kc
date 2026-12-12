@@ -69,7 +69,9 @@ function builtinSets() {
   ];
 }
 const userSets = () => pref('k_sets', []);
-const allSets = () => [...builtinSets(), ...userSets()];
+const sortedSets = () => { const o = pref('k_setorder', []), all = [...builtinSets(), ...userSets()]; const ix = id => { const i = o.indexOf(id); return i < 0 ? 1e3 + all.findIndex(x => x.id === id) : i; }; return all.sort((a, b) => ix(a.id) - ix(b.id)); };
+const allSets = () => sortedSets();
+const barSets = () => { const h = new Set(pref('k_sethide', [])), cur = effSet('k_set'); return sortedSets().filter(s => !h.has(s.id) || s.id === cur); };
 const activeSet = () => allSets().find(s => s.id === effSet('k_set')) || builtinSets()[0];
 /** Kalendrar som syns just nu: setets kalendrar, minus de man bockat ur i "Alla". */
 function shownCals() {
@@ -192,7 +194,7 @@ export function render(el, args) {
   const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
     <button class="kcalbtn kdesk-only" data-kpanel aria-haspopup="true" title="Välj kalendrar, färg och ordning">Kalendrar<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     ${seg('kalmode', MODES, mode)}</header>
-    <nav class="ksetbar" aria-label="Kalender-set">${allSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}${s.id === effSet('k_set_idag') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-auto ${autoOn() ? 'on' : ''}" data-kautoset title="${autoOn() ? 'Byter själv: Jobb vardagar 8–18, annars Privat. Klicka för att stänga av.' : 'Slå på automatiskt byte: Jobb vardagar 8–18, annars Privat'}">Auto</button><button class="ksb-edit" data-kpanel title="Skapa, döp om och välj set">${icon('edit', 12)}</button></nav>`;
+    <nav class="ksetbar" aria-label="Kalender-set">${barSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}" draggable="true">${esc(s.name)}${s.id === effSet('k_set_idag') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-auto ${autoOn() ? 'on' : ''}" data-kautoset title="${autoOn() ? 'Byter själv: Jobb vardagar 8–18, annars Privat. Klicka för att stänga av.' : 'Slå på automatiskt byte: Jobb vardagar 8–18, annars Privat'}">Auto</button><button class="ksb-edit" data-ksetnew title="Nytt set">+</button><button class="ksb-edit" data-ksetedit title="Redigera set: namn, kalendrar, ordning">${icon('edit', 12)}</button></nav>`;
   const tools = `<div class="ktools">
     <div class="krow2">
       <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
@@ -270,7 +272,7 @@ function panelHtml() {
   return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>
         <button class="kp-idag ${s.id === idag ? 'on' : ''}" data-kidag="${esc(s.id)}" title="${s.id === idag ? 'Visas i Idag och resten av KC' : 'Visa det här setet i Idag och resten av KC'}">${icon('sun', 12)}${s.id === idag ? ' Idag' : ''}</button>
         ${s.builtin ? '' : `<button class="x" data-krenset="${esc(s.id)}" title="Byt namn">${icon('edit', 12)}</button><button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
-      <button class="kp-add" data-ksaveset>+ Nytt set av det som är bockat</button>
+      <div class="kp-setbtns"><button class="kp-add" data-ksetnew>+ Nytt set</button><button class="kp-add" data-ksetedit>Redigera set …</button></div>
       <p class="kp-hint">${icon('sun', 11)} väljer vilket set som syns i Idag, Veckan och resten av KC.</p></div>
     ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
     <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
@@ -634,6 +636,7 @@ function bind() {
     if (sg) return go(`kalender/${sg.dataset.seg}/${date}`);
     const cb = e.target.closest('[data-kcolor]');
     if (cb) { e.preventDefault(); return colorPop(cb); }
+    { const se = e.target.closest('[data-ksetedit],[data-ksetnew]'); if (se) { e.preventDefault(); closePop(); return openSetEditor(se.hasAttribute('data-ksetnew')); } }
     if (e.target.closest('[data-kautoset]')) { setPref('k_auto', !autoOn()); toast(autoOn() ? `Auto på: just nu ${autoSet() === 'jobb' ? 'Jobb' : 'Privat'} (vardagar 8–18 Jobb, annars Privat)` : 'Auto av: setet byts bara när du väljer'); return emit('render'); }
     if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
     const bl = e.target.closest('[data-kblocklen],[data-kblockproj]');
@@ -852,3 +855,82 @@ export function context(args) {
   return [`Kalender ${mode} ${from} – ${ymd(addDays(r.to, -1))} (set: ${activeSet().name}):`, ...list.slice(0, 60).map(e => `- ${e.allDay ? e.start + ' heldag' : new Date(e.start).toLocaleString('sv-SE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}: ${e.title}${e.location ? ' (' + e.location + ')' : ''}`)].join('\n');
 }
 document.addEventListener('pointerdown', e => { const m = document.querySelector('.kblockm[open]'); if (m && !m.contains(e.target)) m.open = false; });
+
+
+/* ---------- Redigera kalender-set (dec 2026): allt på ett ställe, inga prompt-rutor ---------- */
+let SE_SEL = null;
+function seSave(sets) { setPref('k_sets', sets); emit('render'); }
+function seOrder(ids) { setPref('k_setorder', ids); emit('render'); }
+function openSetEditor(createNew) {
+  let d = $('#ksetDlg');
+  if (!d) {
+    document.body.insertAdjacentHTML('beforeend', '<dialog id="ksetDlg" class="sheet kset-dlg" aria-label="Kalender-set"><div id="ksetBody"></div></dialog>');
+    d = $('#ksetDlg'); bindSetEditor(d);
+  }
+  SE_SEL = effSet('k_set');
+  if (createNew) SE_SEL = seNew();
+  seRender();
+  if (!d.open) d.showModal();
+  if (createNew) setTimeout(() => { const i = d.querySelector(`[data-sename="${SE_SEL}"]`); i?.focus(); i?.select(); }, 30);
+}
+function seNew() {
+  const n = userSets().length + 1;
+  const s = { id: 's' + Date.now().toString(36), name: 'Nytt set' + (n > 1 ? ' ' + n : ''), cals: [...shownCals()] };
+  setPref('k_sets', [...userSets(), s]); pickSet('k_set', s.id); emit('render');
+  return s.id;
+}
+function seRender() {
+  const box = $('#ksetBody'); if (!box) return;
+  const sets = allSets(), sel = sets.find(x => x.id === SE_SEL) || sets[0]; SE_SEL = sel.id;
+  const hide = new Set(pref('k_sethide', [])), idag = effSet('k_set_idag'), cs = calendars();
+  const on = sel.cals ? new Set(sel.cals) : new Set(cs.map(c => c.id).filter(id => !hiddenCals().has(id)));
+  const row = st => `<div class="kse-s ${st.id === sel.id ? 'on' : ''}" draggable="true" data-sesel="${esc(st.id)}">
+      <span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span>
+      ${st.builtin ? `<span class="kse-n">${esc(st.name)}</span>` : `<input class="kse-n" data-sename="${esc(st.id)}" value="${esc(st.name)}" aria-label="Namn på setet">`}
+      <button class="kse-i ${st.id === idag ? 'on' : ''}" data-seidag="${esc(st.id)}" title="${st.id === idag ? 'Visas i Idag' : 'Visa i Idag'}">${icon('sun', 13)}</button>
+      <button class="kse-i ${hide.has(st.id) ? '' : 'on'}" data-sehide="${esc(st.id)}" title="${hide.has(st.id) ? 'Dold i raden – klicka för att visa' : 'Syns i raden – klicka för att dölja'}">${icon('eye', 13)}</button>
+      ${st.builtin ? '<span class="kse-i ph"></span>' : `<button class="kse-i del" data-sedel="${esc(st.id)}" title="Ta bort setet">×</button>`}</div>`;
+  const grp = m => { const l = cs.filter(c => (c.mode || 'jobb') === m); return l.length ? `<div class="kse-g"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}<span class="sp"></span>${sel.builtin && sel.id !== 'alla' ? '' : `<button data-seall="${m}">Alla</button><button data-senone="${m}">Inga</button>`}</div>
+      ${l.map(c => `<label class="kse-c"><input type="checkbox" data-secal="${esc(c.id)}" ${on.has(c.id) ? 'checked' : ''} ${sel.builtin && sel.id !== 'alla' ? 'disabled' : ''}><i style="--tc:${calColor(c)}"></i><span>${esc(c.name)}</span></label>`).join('')}</div>` : ''; };
+  box.innerHTML = `<header class="kse-h"><h2>Kalender-set</h2><span class="sp"></span><button class="kse-done" data-seclose>Klar</button></header>
+    <div class="kse-cols">
+      <div class="kse-l">${sets.map(row).join('')}<button class="kse-add" data-seadd>+ Nytt set</button>
+        <p class="kp-hint">Dra för att ändra ordning. ${icon('sun', 11)} = det som syns i Idag. ${icon('eye', 11)} = syns i raden.</p></div>
+      <div class="kse-r"><div class="kse-rh">Kalendrar i <b>${esc(sel.name)}</b></div>
+        ${sel.builtin && sel.id !== 'alla' ? `<p class="kp-hint">${esc(sel.name)} visar alla ${sel.id === 'jobb' ? 'jobb' : 'privata'}kalendrar. Gör ett eget set om du vill välja själv.</p>` : ''}
+        ${sel.id === 'alla' ? '<p class="kp-hint">Det du bockar ur här göms överallt.</p>' : ''}
+        ${grp('jobb')}${grp('privat')}</div></div>`;
+}
+function seSetCals(id, fn) {
+  if (id === 'alla') { const cur = new Set(calendars().map(c => c.id).filter(x => !hiddenCals().has(x))); fn(cur); setPref('k_hidden', calendars().map(c => c.id).filter(x => !cur.has(x))); emit('render'); return; }
+  seSave(userSets().map(s => { if (s.id !== id) return s; const c = new Set(s.cals); fn(c); return { ...s, cals: [...c] }; }));
+}
+function bindSetEditor(d) {
+  let dragId = null;
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.closest('[data-seclose]')) return d.close();
+    const t = e.target.closest('[data-seadd],[data-seidag],[data-sehide],[data-sedel],[data-seall],[data-senone],[data-sesel]'); if (!t) return;
+    if (t.hasAttribute('data-seadd')) { SE_SEL = seNew(); seRender(); const i = d.querySelector(`[data-sename="${SE_SEL}"]`); i?.focus(); i?.select(); return; }
+    if (t.dataset.seidag) { pickSet('k_set_idag', t.dataset.seidag); emit('render'); return seRender(); }
+    if (t.dataset.sehide) { const h = new Set(pref('k_sethide', [])); h.has(t.dataset.sehide) ? h.delete(t.dataset.sehide) : h.add(t.dataset.sehide); setPref('k_sethide', [...h]); emit('render'); return seRender(); }
+    if (t.dataset.sedel) { if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Ta bort?'; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = '×'; } }, 3000); return; }
+      const id = t.dataset.sedel; setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) pickSet('k_set', 'alla'); if (SE_SEL === id) SE_SEL = 'alla'; emit('render'); return seRender(); }
+    if (t.dataset.seall || t.dataset.senone) { const m = t.dataset.seall || t.dataset.senone, ids = calendars().filter(c => (c.mode || 'jobb') === m).map(c => c.id); seSetCals(SE_SEL, c => ids.forEach(x => t.dataset.seall ? c.add(x) : c.delete(x))); return seRender(); }
+    if (t.dataset.sesel && !e.target.closest('input,button')) { SE_SEL = t.dataset.sesel; pickSet('k_set', SE_SEL); emit('render'); return seRender(); }
+  });
+  d.addEventListener('change', e => { const c = e.target.closest('[data-secal]'); if (c) { seSetCals(SE_SEL, s => c.checked ? s.add(c.dataset.secal) : s.delete(c.dataset.secal)); } });
+  d.addEventListener('input', e => { const i = e.target.closest('[data-sename]'); if (!i) return; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); });
+  d.addEventListener('focusout', e => { const i = e.target.closest?.('[data-sename]'); if (!i) return; if (!i.value.trim()) { i.value = 'Namnlöst set'; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); } emit('render'); seRender(); });
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-sename]')) { e.preventDefault(); e.target.blur(); } });
+  d.addEventListener('focusin', e => { const i = e.target.closest?.('[data-sename]'); if (i && SE_SEL !== i.dataset.sename) { SE_SEL = i.dataset.sename; d.querySelectorAll('.kse-s').forEach(r => r.classList.toggle('on', r.dataset.sesel === SE_SEL)); } });
+  d.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-sesel]'); if (!r) return; dragId = r.dataset.sesel; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+  d.addEventListener('dragover', e => { if (!dragId) return; const r = e.target.closest?.('[data-sesel]'), dr = d.querySelector(`[data-sesel="${dragId}"]`); if (!r || !dr || r === dr) return; e.preventDefault(); const b = r.getBoundingClientRect(); r.parentElement.insertBefore(dr, e.clientY > b.top + b.height / 2 ? r.nextSibling : r); });
+  d.addEventListener('dragend', () => { if (!dragId) return; dragId = null; seOrder([...d.querySelectorAll('[data-sesel]')].map(x => x.dataset.sesel)); seRender(); });
+}
+// Dra set direkt i raden (dator)
+(() => {
+  let id = null;
+  document.addEventListener('dragstart', e => { const b = e.target.closest?.('.ksetbar [data-kset]'); if (!b) return; id = b.dataset.kset; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); });
+  document.addEventListener('dragover', e => { if (!id) return; const b = e.target.closest?.('.ksetbar [data-kset]'), dr = document.querySelector(`.ksetbar [data-kset="${id}"]`); if (!b || !dr || b === dr) return; e.preventDefault(); const r = b.getBoundingClientRect(); b.parentElement.insertBefore(dr, e.clientX > r.left + r.width / 2 ? b.nextSibling : b); });
+  document.addEventListener('dragend', () => { if (!id) return; id = null; const shown = [...document.querySelectorAll('.ksetbar [data-kset]')].map(x => x.dataset.kset); const rest = allSets().map(x => x.id).filter(x => !shown.includes(x)); seOrder([...shown, ...rest]); });
+})();

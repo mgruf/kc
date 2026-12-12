@@ -810,3 +810,47 @@ a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
 .kdh .wx i, .kmwx { font-style: normal; }
 .kdh .wx i { margin-right: 2px; opacity: .8; }
 .kmwx { font-size: 10px; color: var(--ink-3, #6b6b73); margin-left: auto; margin-right: 4px; font-weight: 500; }
+
+/* ---------- Redigera kalender-set ---------- */
+.kset-dlg { width: min(760px, 96vw); padding: 0; }
+.kset-dlg #ksetBody { padding: 18px 20px 20px; }
+.kse-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.kse-h h2 { margin: 0; font-size: 20px; }
+.kse-h .sp, .kse-g .kp-h .sp { flex: 1; }
+.kse-done { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 7px 16px; background: var(--ink); color: var(--canvas, #fff); cursor: pointer; }
+.kse-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .kse-cols { grid-template-columns: 1fr; } }
+.kse-l { display: flex; flex-direction: column; gap: 4px; }
+.kse-s { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; cursor: pointer; }
+.kse-s:hover { background: var(--tile, #f2f2f5); }
+.kse-s.on { background: color-mix(in srgb, var(--accent, #FF5B45) 10%, transparent); }
+.kse-s.dragging { opacity: .4; }
+.kse-s .kgrip { cursor: grab; color: var(--ink-3); display: inline-grid; }
+.kse-n { flex: 1; min-width: 0; font: inherit; font-size: 14px; font-weight: 500; border: 1px solid transparent; background: transparent; color: inherit; border-radius: 7px; padding: 5px 7px; }
+input.kse-n:hover { border-color: var(--line, #e5e5ea); }
+input.kse-n:focus { border-color: var(--accent, #FF5B45); background: var(--card, #fff); outline: none; }
+.kse-i { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--ink-3); opacity: .45; cursor: pointer; font: inherit; flex: none; }
+.kse-i.on { opacity: 1; color: var(--ink); }
+.kse-i[data-seidag].on { color: #FF9F0A; }
+.kse-i.del { font-size: 16px; opacity: .6; }
+.kse-i.del.sure { width: auto; padding: 0 8px; font-size: 12px; font-weight: 600; color: #fff; background: #E5484D; opacity: 1; }
+.kse-i.ph { visibility: hidden; }
+.kse-add { font: inherit; font-size: 13px; font-weight: 600; text-align: left; border: 1px dashed var(--line, #d5d5dc); background: transparent; color: var(--ink-2, #3a3a40); border-radius: 10px; padding: 8px 10px; margin-top: 6px; cursor: pointer; }
+.kse-r { background: var(--tile, #f5f5f7); border-radius: 12px; padding: 12px 14px; max-height: 60vh; overflow: auto; }
+.kse-rh { font-size: 13px; color: var(--ink-3); margin-bottom: 8px; }
+.kse-rh b { color: var(--ink); }
+.kse-g { margin-bottom: 10px; }
+.kse-g .kp-h { display: flex; align-items: center; gap: 6px; }
+.kse-g .kp-h button { font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--accent, #FF5B45); cursor: pointer; padding: 2px 4px; }
+.kse-c { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
+.kse-c i { width: 10px; height: 10px; border-radius: 3px; background: var(--tc); flex: none; }
+.kse-c input:disabled + i { opacity: .5; }
+.kp-setbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.ksetbar [data-kset].dragging { opacity: .4; }
+.ksetbar [data-ksetnew] { font-size: 17px !important; font-weight: 400 !important; }
+.kse-c { justify-content: flex-start !important; }
+.kse-c input { width: 16px !important; height: 16px; margin: 0 !important; flex: none; accent-color: var(--accent, #FF5B45); }
+.kse-c span { flex: 1; text-align: left; }
+.kset-dlg .kp-hint { font-size: 12px; color: var(--ink-3); line-height: 1.5; margin: 8px 2px 0; }
+.kset-dlg .kp-hint svg { vertical-align: -1px; }
+.kse-g .kp-h { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: none; margin: 4px 0; }
