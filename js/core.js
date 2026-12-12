@@ -226,7 +226,7 @@ export const relTime = iso => { const m = Math.round((Date.now() - new Date(iso)
 
 // ---------- taggar (enda färgen utöver rött) ----------
 export const TAG_RE = /#[0-9A-Za-zÅÄÖåäö_-]+/g;
-const TAG_COLORS = ['#3A78D6', '#8460E0', '#11A27F', '#D98A1F', '#D4497E', '#5C9E31', '#1196AE', '#C5653E'];
+const TAG_COLORS = ['#2F6BFF', '#B14BF4', '#00B386', '#FF9F0A', '#FF2D78', '#00A3C4', '#5DB300', '#5856D6'];
 export const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
 // ---------- kalendrarnas färg och ordning (egna val i KC – Google och Apple ändras inte) ----------
 // Jobbkalendrar sparas på jobbkontot (_KCAL), privata på det privata kontot (_KCALP) och annars bara på enheten.

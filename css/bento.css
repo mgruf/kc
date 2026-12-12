@@ -532,3 +532,12 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .ik2-deckhero { border-radius: 14px; padding: 14px 16px; }
   .ik2-deckhero b { font-size: 18px; }
 }
+/* ---- Palett "Grafit och korall" på dator (12 dec 2026) ---- */
+@media (min-width: 900px) {
+  :root { --canvas: #F2F2F5; --bg: #F2F2F5; --tile: #FFFFFF; --surface: #FFFFFF; --card: #FFFFFF; --field: #FFFFFF; --sunk: #F4F4F7;
+    --ink: #121214; --ink-2: #4E4E55; --ink-3: #727277; --accent: #FF5B45; --acc: #FF5B45;
+    --line: rgba(18,18,20,.09); --line-2: rgba(18,18,20,.15); --sel: rgba(18,18,20,.06); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --canvas: #0A0A0B; --bg: #0A0A0B; --tile: #1C1C1E; --surface: #1C1C1E; --card: #1C1C1E; --field: #1C1C1E; --sunk: #161618;
+    --ink: #F5F5F7; --ink-2: #AEAEB4; --ink-3: #8C8C93; --accent: #FF6A55; --acc: #FF6A55;
+    --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.15); --sel: rgba(255,255,255,.06); } }
+}
