@@ -237,7 +237,7 @@ const isMob = () => matchMedia('(max-width: 899px)').matches;
 const BKEY = () => isMob() ? 'bento_mobil2' : 'bento_stor';
 // iPhone: Mathias ordning (dec 2026). Härnäst och projekt är dolda som standard men kan slås på under Redigera rutor.
 const MOB_ORDER = ['quote', 'cal', 'follow', 'inbox', 'wait', 'late', 'todo', 'vanor', 'need', 'bday', 'notes', 'files'];
-const mobDefault = id => isMob() ? { o: MOB_ORDER.includes(id) ? MOB_ORDER.indexOf(id) : 50, h: id === 'next' || id.startsWith('p-') } : {};
+const mobDefault = id => isMob() ? { o: MOB_ORDER.includes(id) ? MOB_ORDER.indexOf(id) : 50, h: id === 'next' || id.startsWith('p-') } : { h: id.startsWith('p-') }; // projekt hör hemma i projektvyn (Mathias, dec 2026)
 const TINTS = ['', 'sand', 'salvia', 'dimma', 'rosa', 'lila'];
 const TNAME = { '': 'Vit', sand: 'Sand', salvia: 'Salvia', dimma: 'Dimma', rosa: 'Rosa', lila: 'Lila' };
 let EDIT = false;
