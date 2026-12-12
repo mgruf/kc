@@ -274,7 +274,7 @@ function toolbar(box, src, id, waiting) {
           <div class="kn-annh">Penna – stryk under, stryk över, ringa in</div>
           <div class="kn-annr">${ANN_INKS.map(([k, c]) => `<button type="button" data-ann="pen:${k}" class="${pencil === 'annotate' && ann.tool === 'pen' && ann.k === k ? 'on' : ''}" style="--c:${c}" aria-label="Penna"><i class="ink"></i></button>`).join('')}</div>
           <p class="kn-annp">Dra över en rad för att stryka över, under raden för att stryka under, och en ögla runt ett ord för att ringa in. Tryck på en markering för att ta bort den.</p>
-          ${pencil === 'annotate' ? '<button type="button" data-annoff class="kn-annoff">Klar – pennan skriver och ritar igen</button>' : ''}
+          ${pencil === 'annotate' ? '<button type="button" data-annoff class="kn-annoff">Klar – tillbaka till tangentbordet (Esc)</button>' : ''}
         </div></details>
       <button class="kn-ib" data-link title="Länk (⌘K)" aria-label="Länk">${svg(IC.link)}</button>
     </div>
@@ -303,8 +303,13 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; };
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();
-  tb.querySelectorAll('[data-ann]').forEach(b => b.onclick = () => { const [tool, k] = b.dataset.ann.split(':'); setPref('kn_ann', { tool, k }); setPref('kn_pencil', 'annotate'); close(); toast(tool === 'marker' ? 'Pennan stryker över texten' : 'Pennan stryker under, stryker över och ringar in'); toolbar(box, src, id); });
-  tb.querySelector('[data-annoff]')?.addEventListener('click', () => { setPref('kn_pencil', 'draw'); close(); toolbar(box, src, id); });
+  // Annotera: klick på valt verktyg igen, på ikonen när läget är på, Escape eller att börja skriva = tillbaka till tangentbordet.
+  const annOff = () => { if (pref('kn_pencil', 'draw') !== 'annotate') return; setPref('kn_pencil', pref('kn_pencil_prev', 'draw')); close(); toolbar(box, src, id); toast('Tangentbordet igen'); E?.el?.focus?.(); };
+  box._annOff = annOff;
+  tb.querySelectorAll('[data-ann]').forEach(b => b.onclick = () => { if (b.classList.contains('on')) return annOff(); const [tool, k] = b.dataset.ann.split(':'); if (pencil !== 'annotate') setPref('kn_pencil_prev', pencil); setPref('kn_ann', { tool, k }); setPref('kn_pencil', 'annotate'); close(); toast((tool === 'marker' ? 'Pennan stryker över texten' : 'Pennan stryker under, stryker över och ringar in') + ' – Esc för tangentbordet'); toolbar(box, src, id); });
+  tb.querySelector('[data-annot] > summary')?.addEventListener('click', e => { if (pencil === 'annotate') { e.preventDefault(); annOff(); } });
+  if (!box._annKey) { box._annKey = true; document.addEventListener('keydown', e => { if (!box.isConnected || pref('kn_pencil', 'draw') !== 'annotate') return; if (e.key === 'Escape' || (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && (box.contains(e.target) || e.target === document.body))) box._annOff?.(); }, true); }
+  tb.querySelector('[data-annoff]')?.addEventListener('click', annOff);
   tb.querySelector('[data-pin]').onclick = () => { close(); st.setPinned(n(), !n().pinned); };
   tb.querySelector('[data-move]').onclick = () => { close(); moveDlg(n()); };
   tb.querySelector('[data-pdf]').onclick = async () => { close(); if (!E) return; printHtml(await printableHtml(E.el, n().title), n().title); };
