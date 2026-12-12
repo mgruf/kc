@@ -600,3 +600,19 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .tpsheet .tpmore summary { padding: 14px 4px 6px; font-size: 13px; color: var(--ink-3); }
 }
 @media (min-width: 900px) { .tpsheet .rtiles { display: none !important; } .v-uppgifter .tpbody { margin: 0 !important; max-width: none !important; } }
+/* Mac Uppgifter: listor, kontexter och personer som val under rutorna */
+.tpdchips { display: none; }
+@media (min-width: 900px) {
+  .v-uppgifter .tphead .tpm-lists { display: none !important; }
+  .tpdchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: -6px 0 16px; }
+  .tpdg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tpdg-h { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-right: 2px; }
+  .tpdc { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 15px; background: var(--tile); box-shadow: var(--emb); color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .tpdc b { font-weight: 600; font-size: 12px; color: var(--ink-3); }
+  .tpdc:hover { box-shadow: var(--emb-h); }
+  .tpdc.on { background: var(--ink); color: var(--canvas); box-shadow: none; }
+  .tpdc.on b { color: inherit; opacity: .7; }
+  .tpdc-d { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+  .tpdc .av { margin-left: -4px; }
+  .tpdc.more { background: transparent; box-shadow: none; color: var(--ink-3); padding: 0 4px; }
+}

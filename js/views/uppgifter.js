@@ -170,7 +170,13 @@ export function render(el, args) {
 function deskTiles(v) {
   const all = allOpen();
   const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
-  return `<nav class="tpdt" aria-label="Smarta listor">${TILES.map(([k, l, ic, c]) => `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cnt(k)}</b><span class="tpdt-l">${l}</span></a>`).join('')}</nav>`;
+  const chip = (raw, label, lead, n, extra = '') => `<a class="tpdc ${v.raw === raw ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(raw)}" ${extra}>${lead}<span>${esc(label)}</span>${n ? `<b>${n}</b>` : ''}</a>`;
+  const ls = lists().map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
+  const cx = allContexts().map(c => chip('kontext:' + c, c, `<i class="tpdc-d" style="--tc:${tagColor(':' + c.toLowerCase())}"></i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('');
+  const ps = taggedPeople().map(({ c, n }) => chip('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 18, false), n)).join('');
+  const grp = (h, x) => x ? `<div class="tpdg"><span class="tpdg-h">${h}</span>${x}</div>` : '';
+  return `<nav class="tpdt" aria-label="Smarta listor">${TILES.map(([k, l, ic, c]) => `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cnt(k)}</b><span class="tpdt-l">${l}</span></a>`).join('')}</nav>
+    <div class="tpdchips">${grp('Listor', ls)}${grp('Kontexter', cx)}${grp('Personer', ps)}<button class="tpdc more" data-tpsheet>Etiketter och smarta listor …</button></div>`;
 }
 const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
 const isSeg = v => SEG.some(x => x[0] === v.raw);
