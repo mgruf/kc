@@ -784,3 +784,29 @@ a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
 .rv-ok { font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ink, #121214); color: #fff; cursor: pointer; }
 .rv-more summary { cursor: pointer; font-size: 13px; color: var(--ink-3, #6b6b73); margin: 6px 0 10px; }
 .tdeadl { font-size: 11px; font-weight: 600; color: #FF3B30; background: #FF3B3014; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+.ksetbar .ksb-auto { font-size: 11px; font-weight: 700; letter-spacing: .02em; opacity: .55; }
+.ksetbar .ksb-auto.on { opacity: 1; color: var(--accent, #FF5B45); }
+.etpls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.etpl { display: inline-flex; align-items: center; border: 1px solid var(--line, #e5e5ea); border-radius: 999px; overflow: hidden; }
+.etpl button { font: inherit; font-size: 12px; border: 0; background: transparent; color: inherit; padding: 4px 4px 4px 10px; cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; }
+.etpl button small { color: var(--ink-3, #6b6b73); font-size: 11px; }
+.etpl button.on { color: var(--accent, #FF5B45); font-weight: 600; }
+.etpl .x { padding: 4px 8px 4px 4px; opacity: 0; color: var(--ink-3, #6b6b73); }
+.etpl:hover .x, .etpl .x:focus-visible { opacity: 1; }
+.etpl-save { font: inherit; font-size: 12px; border: 1px dashed var(--line, #d5d5dc); background: transparent; color: var(--ink-3, #6b6b73); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+@media (hover: none) { .etpl .x { opacity: .6; } }
+/* Anslut till videomöte (5 min före tills slut) */
+.kjoin { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #00B386; color: #fff !important; font-size: 11px; font-weight: 700; cursor: pointer; vertical-align: middle; animation: kjoinp 2s ease-in-out infinite; }
+.kjoin.big { margin: 10px 0 0; padding: 7px 14px; font-size: 13px; align-self: flex-start; }
+.kjoin:hover { filter: brightness(1.08); }
+@keyframes kjoinp { 50% { box-shadow: 0 0 0 4px rgba(0, 179, 134, .22); } }
+@media (prefers-reduced-motion: reduce) { .kjoin { animation: none; } }
+/* Helgdagar och väder per dag */
+.kad.holi { background: transparent; color: var(--ink-3, #6b6b73); font-weight: 600; box-shadow: none; border: 1px dashed var(--line, #dcdce2); }
+.kad.holi.red, .kml.holi.red { color: #E5484D; border-color: #E5484D44; }
+.kml.holi { font-weight: 600; color: var(--ink-3, #6b6b73); }
+.kdh.red .kdn, .kdh.red .wd, .kmc.red .kmd b, .kag.red .kag-h b, .kag.red .kag-h span { color: #E5484D; }
+.kag-holi { font-style: normal; font-size: 12px; font-weight: 600; color: #E5484D; margin-left: 6px; }
+.kdh .wx i, .kmwx { font-style: normal; }
+.kdh .wx i { margin-right: 2px; opacity: .8; }
+.kmwx { font-size: 10px; color: var(--ink-3, #6b6b73); margin-left: auto; margin-right: 4px; font-weight: 500; }

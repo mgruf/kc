@@ -3,7 +3,7 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, allEventsRaw, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -70,7 +70,7 @@ function builtinSets() {
 }
 const userSets = () => pref('k_sets', []);
 const allSets = () => [...builtinSets(), ...userSets()];
-const activeSet = () => allSets().find(s => s.id === pref('k_set', 'alla')) || builtinSets()[0];
+const activeSet = () => allSets().find(s => s.id === effSet('k_set')) || builtinSets()[0];
 /** Kalendrar som syns just nu: setets kalendrar, minus de man bockat ur i "Alla". */
 function shownCals() {
   const s = activeSet();
@@ -192,7 +192,7 @@ export function render(el, args) {
   const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
     <button class="kcalbtn kdesk-only" data-kpanel aria-haspopup="true" title="Välj kalendrar, färg och ordning">Kalendrar<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     ${seg('kalmode', MODES, mode)}</header>
-    <nav class="ksetbar" aria-label="Kalender-set">${allSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}${s.id === pref('k_set_idag', 'alla') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-edit" data-kpanel title="Skapa, döp om och välj set">${icon('edit', 12)}</button></nav>`;
+    <nav class="ksetbar" aria-label="Kalender-set">${allSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}">${esc(s.name)}${s.id === effSet('k_set_idag') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-auto ${autoOn() ? 'on' : ''}" data-kautoset title="${autoOn() ? 'Byter själv: Jobb vardagar 8–18, annars Privat. Klicka för att stänga av.' : 'Slå på automatiskt byte: Jobb vardagar 8–18, annars Privat'}">Auto</button><button class="ksb-edit" data-kpanel title="Skapa, döp om och välj set">${icon('edit', 12)}</button></nav>`;
   const tools = `<div class="ktools">
     <div class="krow2">
       <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
@@ -266,7 +266,7 @@ function panelHtml() {
   const cs = calendars(), shown = shownCals(), set = activeSet();
   const group = m => cs.filter(c => (c.mode || 'jobb') === m);
   const row = c => `<div class="kcal" draggable="true" data-kcalrow="${esc(c.id)}"><span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span><button class="kdot" data-kcolor="${esc(c.id)}" style="--tc:${calColor(c)}" title="Byt färg" aria-label="Byt färg på ${esc(c.name)}"></button><label><input type="checkbox" data-kcal="${esc(c.id)}" ${shown.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>${c.writable ? '' : '<small title="Läses bara">läs</small>'}</div>`;
-  const idag = pref('k_set_idag', 'alla');
+  const idag = effSet('k_set_idag');
   return `<div class="kp-sec"><div class="kp-h">Set</div>${allSets().map(s => `<div class="kp-set ${s.id === set.id ? 'on' : ''}"><button data-kset="${esc(s.id)}">${esc(s.name)}</button>
         <button class="kp-idag ${s.id === idag ? 'on' : ''}" data-kidag="${esc(s.id)}" title="${s.id === idag ? 'Visas i Idag och resten av KC' : 'Visa det här setet i Idag och resten av KC'}">${icon('sun', 12)}${s.id === idag ? ' Idag' : ''}</button>
         ${s.builtin ? '' : `<button class="x" data-krenset="${esc(s.id)}" title="Byt namn">${icon('edit', 12)}</button><button class="x" data-kdelset="${esc(s.id)}" title="Ta bort setet">×</button>`}</div>`).join('')}
@@ -301,15 +301,18 @@ function weekStrip(d) {
 
 function dayHead(x) {
   const s = ymd(x), w = weatherOn(s);
-  return `<div class="kdh ${s === todayStr() ? 'today' : ''}" data-date="${s}">
+  const hd = holidayOn(s);
+  return `<div class="kdh ${s === todayStr() ? 'today' : ''} ${hd?.red ? 'red' : ''}" data-date="${s}">
     <a href="#/kalender/dag/${s}"><span class="wd">${DAYS[x.getDay()].slice(0, 3)}</span><span class="kdn">${x.getDate()}</span></a>
-    ${w ? `<span class="wx" title="${esc(WX(w.code))} · ${Math.round(w.min)}°/${Math.round(w.max)}°">${Math.round(w.max)}°</span>` : ''}
+    ${w ? `<span class="wx" title="${esc(WX(w.code))} · ${Math.round(w.min)}°/${Math.round(w.max)}°"><i>${wxGlyph(w.code)}</i>${Math.round(w.max)}°</span>` : ''}
   </div>`;
 }
 
 function allDayCell(x) {
   const s = ymd(x);
+  const hd = holidayOn(s);
   const chips = [
+    ...(hd ? [`<div class="kad holi ${hd.red ? 'red' : ''}" title="${hd.red ? 'Helgdag' : 'Afton'}">${esc(hd.name)}</div>`] : []),
     ...shootOn(s).map(({ p, x: sd }) => `<a class="kad shoot" style="--tc:${tagColor(p.tag)}" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}" title="${esc(p.name)} · inspelningsdag ${sd.day}${sd.hours ? ' · ' + esc(sd.hours) : ''}">Dag ${sd.day}${sd.note ? ' · ' + esc(sd.note) : ''}</a>`),
     ...allDayOn(s).map(e => `<div class="item kad ${modeCls(e.mode)} ${e.pending ? 'pending' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}" title="${esc(e.title)}">${esc(cleanTitle(e.title))}${badge(e)}</div>`),
     ...birthdaysOn(s).map(b => `<div class="kad bday" title="Fyller år">◦ ${esc(b.title)}</div>`),
@@ -329,12 +332,12 @@ function gridHtml(days) {
       const short = h < 34;
       return `<div class="item kev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${can ? 'can' : ''} ${short ? 'short' : ''} ${new Date(e.end) < now ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}"
         style="top:${top}px;height:${h}px;left:calc(${col / n * 100}% + 2px);width:calc(${100 / n}% - 4px);--tc:${edge(e)}">
-        <div class="kt">${esc(cleanTitle(e.title))}${badge(e)}</div>${short ? '' : `<div class="km">${hhmm(e.start)}–${hhmm(e.end)}${e.location ? ' · ' + esc(e.location) : ''}</div>`}
+        <div class="kt">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}</div>${short ? '' : `<div class="km">${hhmm(e.start)}–${hhmm(e.end)}${e.location ? ' · ' + esc(e.location) : ''}</div>`}
         ${can ? '<div class="kres" title="Dra för att ändra längd"></div>' : ''}</div>`;
     }).join('');
     const sl = (slots?.list || []).filter(z => z.date === s).map(z => `<button class="kslot" data-kslot="${s}|${z.a}|${z.b}" style="top:${z.a / 60 * H}px;height:${(z.b - z.a) / 60 * H - 2}px" title="Ledigt ${fmtMin(z.a)}–${fmtMin(z.b)} – klicka för att boka">${fmtMin(z.a)}<span> ledigt</span></button>`).join('');
     const nowLine = s === nowS ? `<div class="know" style="top:${nowM / 60 * H}px"></div>` : '';
-    return `<div class="kcol ${s === nowS ? 'today' : ''} ${isWE(x) ? 'we' : ''}" data-date="${s}">${items}${sl}${nowLine}</div>`;
+    return `<div class="kcol ${s === nowS ? 'today' : ''} ${isWE(x) || holidayOn(s)?.red ? 'we' : ''}" data-date="${s}">${items}${sl}${nowLine}</div>`;
   }).join('');
   return `<div class="kgrid" style="--cols:${cols}">
     <div class="khead"><div class="kgut">v.${week(days[0])}</div>${days.map(dayHead).join('')}</div>
@@ -354,16 +357,17 @@ function agendaHtml(r) {
     const sl = (slots?.list || []).filter(z => z.date === s);
     const n = all.length + timed.length + sh.length + bd.length + ts.length + sl.length;
     const w = weatherOn(s);
-    out += `<div class="kag ${s === t ? 'today' : ''} ${n ? '' : 'emptyday'}">
-      <a class="kag-h" href="#/kalender/dag/${s}"><b>${x.getDate()}</b><span>${DAYS[x.getDay()]}${s === t ? ' · idag' : ''}</span>${x.getDay() === 1 || x === r.days[0] ? `<em class="kag-wk">v.${week(x)}</em>` : ''}${w ? `<small>${Math.round(w.max)}° ${esc(WX(w.code))}</small>` : ''}</a>
+    const hd = holidayOn(s);
+    out += `<div class="kag ${s === t ? 'today' : ''} ${n || hd ? '' : 'emptyday'} ${hd?.red ? 'red' : ''}">
+      <a class="kag-h" href="#/kalender/dag/${s}"><b>${x.getDate()}</b><span>${DAYS[x.getDay()]}${s === t ? ' · idag' : ''}</span>${x.getDay() === 1 || x === r.days[0] ? `<em class="kag-wk">v.${week(x)}</em>` : ''}${hd ? `<em class="kag-holi">${esc(hd.name)}</em>` : ''}${w ? `<small>${wxGlyph(w.code)} ${Math.round(w.max)}° ${esc(WX(w.code))}</small>` : ''}</a>
       <div class="kag-b">
         ${sh.map(({ p, x: sd }) => `<a class="item" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}"><div class="time">Dag ${sd.day}</div><div class="main"><div class="title">${esc(sd.note || 'Inspelning')}<span class="tags">${tagHtml([p.tag])}</span></div><div class="sub">${esc(sd.hours || '')}</div></div></a>`).join('')}
         ${all.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
-            <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
+            <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
             <div class="sub">${e.allDay ? '' : hhmm(e.start) + '–' + hhmm(e.end) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
         ${bd.map(b => `<div class="item kbday"><div class="time">${icon('gift', 14)}</div><div class="main"><div class="title">${esc(b.title)} fyller år</div></div></div>`).join('')}
         ${timed.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
-            <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
+            <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
             <div class="sub">${e.allDay ? '' : hhmm(e.start) + '–' + hhmm(e.end) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
         ${sl.map(z => `<button class="item kslot-row" data-kslot="${s}|${z.a}|${z.b}"><div class="time">${fmtMin(z.a)}</div><div class="main"><div class="title">Ledigt ${fmtMin(z.a)}–${fmtMin(z.b)}</div><div class="sub">Klicka för att boka</div></div></button>`).join('')}
         ${ts.map(x2 => taskRow(x2, { noList: true })).join('')}
@@ -425,12 +429,13 @@ function monthHtml(r, date) {
       const list = [...allDayOn(s), ...timedOn(s).sort((a, b) => a.start.localeCompare(b.start))];
       const shoot = shootOn(s);
       const lines = [
+        ...(holidayOn(s) ? [`<div class="kml holi ${holidayOn(s).red ? 'red' : ''}">${esc(holidayOn(s).name)}</div>`] : []),
         ...shoot.map(({ p, x: sd }) => `<div class="kml shoot" style="--tc:${tagColor(p.tag)}">Dag ${sd.day}</div>`),
         ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" style="--tc:${edge(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
       ];
       const tasksDue = (S.data?.tasks || []).filter(visible).filter(x2 => x2.due === s && !S.done[x2.id]).length;
-      return `<a class="kmc ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${isWE(x) ? 'we' : ''}" href="#/kalender/dag/${s}" data-date="${s}" data-mday="1">
-        <div class="kmd"><b>${x.getDate()}</b>${tasksDue ? `<span class="kmt" title="${tasksDue} uppgifter">${tasksDue}</span>` : ''}</div>
+      return `<a class="kmc ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${isWE(x) ? 'we' : ''} ${holidayOn(s)?.red ? 'red' : ''}" href="#/kalender/dag/${s}" data-date="${s}" data-mday="1">
+        <div class="kmd"><b>${x.getDate()}</b>${weatherOn(s) ? `<small class="kmwx" title="${esc(WX(weatherOn(s).code))}">${wxGlyph(weatherOn(s).code)} ${Math.round(weatherOn(s).max)}°</small>` : ''}${tasksDue ? `<span class="kmt" title="${tasksDue} uppgifter">${tasksDue}</span>` : ''}</div>
         ${lines.slice(0, 4).join('')}${lines.length > 4 ? `<div class="kml more">+ ${lines.length - 4}</div>` : ''}</a>`;
     }).join('');
   }
@@ -537,7 +542,7 @@ function findTime(len) {
 }
 
 function setSet(id) {
-  setPref('k_set', id);
+  pickSet('k_set', id);
   emit('render');
 }
 function toggleCal(id, on) {
@@ -547,7 +552,7 @@ function toggleCal(id, on) {
   } else if (set.builtin) {
     // Ändring i Jobb/Privat → börja om från "Alla" med det urvalet
     const cur = shownCals(); on ? cur.add(id) : cur.delete(id);
-    setPref('k_hidden', calendars().map(c => c.id).filter(x => !cur.has(x))); setPref('k_set', 'alla');
+    setPref('k_hidden', calendars().map(c => c.id).filter(x => !cur.has(x))); pickSet('k_set', 'alla');
   } else {
     const sets = userSets().map(s => s.id === set.id ? { ...s, cals: on ? [...new Set([...s.cals, id])] : s.cals.filter(x => x !== id) } : s);
     setPref('k_sets', sets);
@@ -557,11 +562,11 @@ function toggleCal(id, on) {
 function saveSet() {
   const name = prompt('Namn på setet (t.ex. Inspelning):'); if (!name || !name.trim()) return;
   const s = { id: 's' + Date.now().toString(36), name: name.trim(), cals: [...shownCals()] };
-  setPref('k_sets', [...userSets(), s]); setPref('k_set', s.id); emit('render');
+  setPref('k_sets', [...userSets(), s]); pickSet('k_set', s.id); emit('render');
 }
 function delSet(id) {
   const s = userSets().find(x => x.id === id); if (!s || !confirm(`Ta bort setet "${s.name}"?`)) return;
-  setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) setPref('k_set', 'alla'); emit('render');
+  setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) pickSet('k_set', 'alla'); emit('render');
 }
 /** Kalendrarna som en meny under knappen på datorn – inte en panel som tar plats. */
 function togglePop(btn) {
@@ -629,6 +634,7 @@ function bind() {
     if (sg) return go(`kalender/${sg.dataset.seg}/${date}`);
     const cb = e.target.closest('[data-kcolor]');
     if (cb) { e.preventDefault(); return colorPop(cb); }
+    if (e.target.closest('[data-kautoset]')) { setPref('k_auto', !autoOn()); toast(autoOn() ? `Auto på: just nu ${autoSet() === 'jobb' ? 'Jobb' : 'Privat'} (vardagar 8–18 Jobb, annars Privat)` : 'Auto av: setet byts bara när du väljer'); return emit('render'); }
     if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
     const bl = e.target.closest('[data-kblocklen],[data-kblockproj]');
     if (bl) { const ti = ($('#kbmTitle')?.value || 'Fokustid').trim(); bl.closest('details').open = false; return bl.dataset.kblocklen ? quickBlock(Number(bl.dataset.kblocklen), ti) : quickBlock(120, `${ti} ${bl.dataset.kblockproj}`); }
@@ -637,7 +643,7 @@ function bind() {
     const t = e.target.closest('[data-kset],[data-kidag],[data-krenset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
     if (t && t.closest('.kmore')) t.closest('.kmore').open = false;
     if (!t) return;
-    if (t.dataset.kidag) { setPref('k_set_idag', t.dataset.kidag); toast('Idag visar nu setet ' + (allSets().find(x => x.id === t.dataset.kidag)?.name || '')); return emit('render'); }
+    if (t.dataset.kidag) { pickSet('k_set_idag', t.dataset.kidag); toast('Idag visar nu setet ' + (allSets().find(x => x.id === t.dataset.kidag)?.name || '')); return emit('render'); }
     if (t.dataset.krenset) { const s0 = userSets().find(x => x.id === t.dataset.krenset); const n = s0 && prompt('Nytt namn på setet:', s0.name); if (n?.trim()) { setPref('k_sets', userSets().map(x => x.id === s0.id ? { ...x, name: n.trim() } : x)); emit('render'); } return; }
     if (t.dataset.kset) setSet(t.dataset.kset);
     else if (t.dataset.kdelset) delSet(t.dataset.kdelset);

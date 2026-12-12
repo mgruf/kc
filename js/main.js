@@ -130,6 +130,9 @@ on('setup', () => openSetup());
 window.addEventListener('hashchange', () => { if (handleShareRoute()) return; emit('route'); });
 
 // ---------- globala klick ----------
+// Anslut-knappen (videomöten) ligger inuti klickbara kort – öppna länken och stoppa kortets klick.
+document.addEventListener('click', ev => { const j = ev.target.closest?.('[data-join]'); if (!j) return; ev.preventDefault(); ev.stopPropagation(); window.open(j.dataset.join, '_blank', 'noopener'); }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches?.('[data-join]')) { ev.preventDefault(); window.open(ev.target.dataset.join, '_blank', 'noopener'); } }, true);
 document.addEventListener('click', async ev => {
   const t = ev.target;
   const tg = t.closest('[data-tag]');

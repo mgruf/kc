@@ -89,6 +89,7 @@ const DIALOGS = `
   <form id="evForm">
     <textarea id="eTitle" class="big-input grow" placeholder="Händelse" rows="1" required></textarea>
     <div class="props">
+      <div class="prop enew"><span class="pk">Mall</span><div class="pval"><div class="etpls" id="eTpls"></div></div></div>
       <div class="prop"><span class="pk">Tid</span><div class="pval"><div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="900" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="900" aria-label="Slut"><input type="date" id="eEndDate" aria-label="Sista dag" hidden></div><label class="inline"><input type="checkbox" id="eAllDay"> Heldag</label></div></div>
       <div class="prop"><span class="pk">Kalender</span><div class="pval"><select id="eCal" aria-label="Kalender"></select></div></div>
       <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Adress eller plats" autocomplete="off"></div></div>
@@ -319,6 +320,7 @@ export function openEvent(id, start, preset = {}) {
   $('#eCal').hidden = !isNew;
   $$('#evForm .enew').forEach(x => x.hidden = !isNew);
   $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
+  if (isNew) renderTpls();
   setAllDay();
   $('#evForm').querySelectorAll('input, textarea').forEach(x => x.disabled = !editable);
   $('#eSave').hidden = !editable; $('#eDelete').hidden = !editable || isNew;
@@ -417,6 +419,11 @@ function bindEvent() {
     $('#eEnd').value = hhmm(new Date(s.getTime() + dur).toISOString());
   });
   $('#eCancel').addEventListener('click', () => $('#evDlg').close());
+  $('#evForm').addEventListener('click', ev => {
+    const del = ev.target.closest('[data-etpldel]'); if (del) { ev.preventDefault(); ev.stopPropagation(); const i = +del.dataset.etpldel; const l = evTpls().filter((_, j) => j !== i); setPref('ev_tpl', l); renderTpls(); return; }
+    const tb = ev.target.closest('[data-etpl]'); if (tb) { ev.preventDefault(); return applyTpl(evTpls()[+tb.dataset.etpl]); }
+    if (ev.target.closest('[data-etplsave]')) { ev.preventDefault(); return saveTpl(); }
+  });
   $('#evForm').addEventListener('click', ev => { const b = ev.target.closest('[data-evid]'); if (!b) return; $$('#evForm [data-evid]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#evForm').addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -582,3 +589,41 @@ export function seg(name, opts, cur) {
 }
 export const pref = (k, d) => store.get('pref_' + k, d);
 export const setPref = (k, v) => store.set('pref_' + k, v);
+
+
+/* ---------- Mallar för händelser (som Fantastical) ---------- */
+const TPL_DEF = [
+  { name: 'Fokustid', title: 'Fokustid', len: 120, remind: 'none' },
+  { name: 'Videomöte', title: 'Möte', len: 30, vid: 'meet', remind: '5' },
+  { name: 'Lunch', title: 'Lunch', len: 60 },
+];
+function evTpls() { return pref('ev_tpl', null) || TPL_DEF; }
+function renderTpls() {
+  const box = document.getElementById('eTpls'); if (!box) return;
+  box.innerHTML = evTpls().map((t, i) => `<span class="etpl"><button type="button" data-etpl="${i}">${esc(t.name)}<small>${t.len >= 60 ? (t.len / 60).toString().replace('.', ',') + ' h' : t.len + ' min'}</small></button><button type="button" class="x" data-etpldel="${i}" title="Ta bort mallen" aria-label="Ta bort mallen ${esc(t.name)}">×</button></span>`).join('')
+    + `<button type="button" class="etpl-save" data-etplsave title="Spara det du fyllt i som mall">+ Spara som mall</button>`;
+}
+function tplAddMin(t, m) { const [h, mi] = String(t || '09:00').split(':').map(Number); const x = Math.min(23 * 60 + 45, h * 60 + mi + m); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+function applyTpl(t) {
+  if (!t) return;
+  const ti = document.getElementById('eTitle'); if (!ti.value.trim() || evTpls().some(x => x.title === ti.value.trim())) ti.value = t.title || t.name;
+  if (t.len) { document.getElementById('eAllDay').checked = false; document.getElementById('eAllDay').dispatchEvent(new Event('change')); document.getElementById('eEnd').value = tplAddMin(document.getElementById('eStart').value, t.len); }
+  if (t.loc != null) document.getElementById('eLoc').value = t.loc;
+  if (t.desc) document.getElementById('eDesc').value = t.desc;
+  if (t.cal && [...document.getElementById('eCal').options].some(o => o.value === t.cal)) document.getElementById('eCal').value = t.cal;
+  document.querySelectorAll('#evForm [data-evid]').forEach(b => b.classList.toggle('on', (b.dataset.evid || '') === (t.vid || '')));
+  document.getElementById('eTravel').value = String(t.travel || 0);
+  document.getElementById('eRemind').value = t.remind || '';
+  document.getElementById('eGuests').value = t.guests || '';
+  document.querySelectorAll('#eTpls [data-etpl]').forEach(b => b.classList.toggle('on', evTpls()[+b.dataset.etpl] === t));
+}
+function saveTpl() {
+  const title = document.getElementById('eTitle').value.trim();
+  const name = (prompt('Namn på mallen:', title || 'Ny mall') || '').trim(); if (!name) return;
+  const s = document.getElementById('eStart').value, e = document.getElementById('eEnd').value;
+  const toM = x => { const [h, m] = String(x || '0:0').split(':').map(Number); return h * 60 + m; };
+  const t = { name, title: title || name, len: Math.max(15, toM(e) - toM(s)) || 60, loc: document.getElementById('eLoc').value, desc: document.getElementById('eDesc').value,
+    cal: document.getElementById('eCal').value, vid: document.querySelector('#evForm [data-evid].on')?.dataset.evid || '', travel: Number(document.getElementById('eTravel').value || 0),
+    remind: document.getElementById('eRemind').value, guests: document.getElementById('eGuests').value };
+  setPref('ev_tpl', [...evTpls().filter(x => x.name !== name), t]); renderTpls(); toast('Mallen sparad');
+}
