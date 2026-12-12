@@ -616,3 +616,5 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .tpdc .av { margin-left: -4px; }
   .tpdc.more { background: transparent; box-shadow: none; color: var(--ink-3); padding: 0 4px; }
 }
+/* Sidomenyn: ikonerna i färg (12 dec 2026) */
+.side .nav a .ic { color: var(--ic, var(--ink-2)) !important; }

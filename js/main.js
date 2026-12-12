@@ -63,9 +63,9 @@ function drawTopbar() {
     <button class="qb icon ${open ? 'on' : ''}" data-tbpanel title="Panelen: Claude, dagen, väntar (C)">${icon('panel', 17)}</button>`;
 }
 // ---------- sidolisten: utfälld med namn, eller smal ikonlist ----------
-const sideOpen = () => store.get('side', window.matchMedia('(min-width: 1180px)').matches ? 'open' : 'rail') === 'open';
+const sideOpen = () => store.get('side2', 'rail') === 'open';   // ihopfälld ikonlist som standard (Mathias dec 2026); fälls ut med knappen eller ⌘\\
 const applySide = () => document.documentElement.classList.toggle('side-open', sideOpen());
-function toggleSide() { const h = document.documentElement; h.classList.add('side-anim'); setTimeout(() => h.classList.remove('side-anim'), 260); store.set('side', sideOpen() ? 'rail' : 'open'); applySide(); drawSideCal(); }
+function toggleSide() { const h = document.documentElement; h.classList.add('side-anim'); setTimeout(() => h.classList.remove('side-anim'), 260); store.set('side2', sideOpen() ? 'rail' : 'open'); applySide(); drawSideCal(); }
 applySide();
 let mcOff = 0;
 /** Liten månad i sidolisten: veckonummer, idag, prick på dagar med något i kalendern. Klick öppnar dagen. */
