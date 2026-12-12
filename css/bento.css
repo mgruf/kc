@@ -689,3 +689,30 @@ dialog.tptiles-dlg::backdrop { background: rgba(0,0,0,.3); }
 .ehint { margin-left: 8px; color: var(--ink-3); font-size: 11.5px; }
 #evForm .prop[hidden] { display: none !important; }
 .ksetbar .ksb-edit, .ksetbar .ksb-edit:hover { background: transparent !important; color: var(--ink-3) !important; box-shadow: none !important; }
+/* ---- Svepkort för uppgifter: snabbval på kortet (12 dec 2026) ---- */
+.dk-task-deck .dk-in { max-width: 720px; }
+.dkt { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.dkt-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.dkt-flag { width: 30px; height: 30px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.dkt-flag.on { background: #FF9F0A; color: #fff; }
+.dkt .mv-sub { margin: 2px 0 0; font-size: 22px; }
+.dkt-notes { margin: 0; color: var(--ink-2); font-size: 13.5px; }
+.dkt-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dkt-g { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: start; }
+.dkt-h { font-size: 12px; font-weight: 600; color: var(--ink-3); padding-top: 7px; }
+.dkt-c { display: flex; flex-wrap: wrap; gap: 6px; }
+.dkt-c > button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; cursor: pointer; }
+.dkt-c > button i { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+.dkt-c > button.on { background: var(--ink); color: var(--canvas); }
+.dkt-c > button.add { background: transparent; color: var(--ink-3); }
+.dkt-c > button > :first-child:not(i) { flex: none; }
+.dkt-date { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--canvas); color: var(--ink-3); }
+.dkt-date input { border: 0; background: transparent; font-family: inherit; font-size: 12.5px; color: var(--ink); width: 118px; }
+.dkt-who { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; width: 150px; }
+@media (max-width: 899px) { .dkt-g { grid-template-columns: 1fr; gap: 4px; } .dkt-h { padding-top: 0; } .dkt .mv-sub { font-size: 19px; } }
+.dk-card.dkt { padding: 18px 22px 20px !important; box-sizing: border-box; }
+@media (min-width: 900px) { .dk-task-deck .dk-stage { align-items: flex-start; } .dk-card.dkt { height: auto !important; bottom: auto !important; max-height: 100%; } }
+@media (min-width: 900px) { .dk-task-deck .dk-stage { flex: 0 0 440px !important; } .dk-task-deck .dk-btns { margin-top: 14px; } }
+@media (max-width: 899px) { .dkt-c { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -22px; padding-right: 22px; } .dkt-c::-webkit-scrollbar { display: none; } .dkt-c > * { flex: none; } .dkt-grid { gap: 10px; } }
+/* Kalender på dator: snabbraden behövs inte (⌘N finns), knapparna flyttar upp bredvid seten */
+@media (min-width: 900px) { .v-kalender .kqwrap { display: none !important; } .v-kalender .ktools { margin-top: -44px; margin-bottom: 8px; pointer-events: none; } .v-kalender .ktools .krow2 { justify-content: flex-end; } .v-kalender .ktools .kbtns, .v-kalender .ktools .kbtns * { pointer-events: auto; } .v-kalender .ksetbar { padding-right: 220px; } }
