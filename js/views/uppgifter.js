@@ -123,7 +123,7 @@ const showDone = () => pref('t2_done', false);
 // ---------- rendering ----------
 let POPOPEN = false;
 export function render(el, args) {
-  const home = !args[0] && matchMedia('(min-width: 900px)').matches;   // iPhone: ingen separat startsida, listan visas direkt med filter överst
+  const home = false;   // ingen separat startsida: på Mac ligger smarta listor som rutor överst, på iPhone som segmentknapp (dec 2026)
   const v = parseView(args[0]);
   CUR = v; if (!home) setPref('t2_last', v.raw);
   const layout = v.kind === 'klart' ? 'lista' : pref('t2_view', 'lista');
@@ -155,7 +155,7 @@ export function render(el, args) {
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
       <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
-      ${mobBar(v)}
+      ${isDeskU() ? deskTiles(v) : mobBar(v)}
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
@@ -166,6 +166,12 @@ export function render(el, args) {
   sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('a[href]')) sh.close(); });
 }
 
+/** Mac: smarta listor som räknarrutor överst i stället för en andra menykolumn. Listor, kontexter och personer finns under Listor. */
+function deskTiles(v) {
+  const all = allOpen();
+  const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
+  return `<nav class="tpdt" aria-label="Smarta listor">${TILES.map(([k, l, ic, c]) => `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cnt(k)}</b><span class="tpdt-l">${l}</span></a>`).join('')}</nav>`;
+}
 const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
 const isSeg = v => SEG.some(x => x[0] === v.raw);
 const isDeskU = () => matchMedia('(min-width: 900px)').matches;
@@ -190,8 +196,8 @@ function peopleBody() {
 const defGroup = v => ['alla', 'tagg', 'smart', 'planerade', 'person', 'flaggade'].includes(v.kind) ? 'datum' : 'ingen';
 
 const TILES = [
-  ['idag', 'Idag', 'sun', '#3A78D6'], ['planerade', 'Planerade', 'calendar', '#D4497E'], ['alla', 'Alla', 'all', '#5E584E'], ['flaggade', 'Flaggade', 'flag', '#E8833A'],
-  ['vantar', 'Väntar på', 'clock', '#D98A1F'], ['forsenade', 'Försenade', 'flame', '#D5352B'], ['klart', 'Avklarade', 'done', '#11A27F'],
+  ['idag', 'Idag', 'sun', '#2F6BFF'], ['planerade', 'Planerade', 'calendar', '#FF2D78'], ['alla', 'Alla', 'all', '#5E5E63'], ['flaggade', 'Flaggade', 'flag', '#FF9F0A'],
+  ['vantar', 'Väntar på', 'clock', '#B14BF4'], ['forsenade', 'Försenade', 'flame', '#FF5B45'], ['klart', 'Avklarade', 'done', '#00B386'],
 ];
 function sideHtml(v, allPeople = false) {
   const all = allOpen();

@@ -557,3 +557,46 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .os-cover .oc-cap .cap-prev { position: absolute; z-index: 20; }
   .os-cover .oc-ritual .oc-claude { display: none !important; }
 }
+/* ---- Mac Uppgifter: en meny. Smarta listor som rutor överst, listor och personer under Listor (12 dec 2026) ---- */
+.tpdt { display: none; }
+@media (min-width: 900px) {
+  .v-uppgifter .tpside, .v-uppgifter .tpback, .v-uppgifter .tphead .tpfold { display: none !important; }
+  .v-uppgifter .tp { display: block !important; max-width: 1080px; margin: 0 auto; }
+  .v-uppgifter .tpmain { padding: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .tpdt { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+  .tpdt-t { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 6px 8px; padding: 12px 14px; border-radius: var(--r-card); background: var(--tile); color: var(--ink); text-decoration: none; box-shadow: var(--emb); }
+  .tpdt-t:hover { box-shadow: var(--emb-h); }
+  .tpdt-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--rc); color: #fff; }
+  .tpdt-t b { justify-self: end; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+  .tpdt-l { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tpdt-t.on { background: var(--rc); color: #fff; box-shadow: none; }
+  .tpdt-t.on .tpdt-ic { background: rgba(255,255,255,.25); }
+  .tpdt-t.on .tpdt-l { color: rgba(255,255,255,.9); }
+  .v-uppgifter .tphead { display: flex !important; align-items: center; gap: 8px; padding: 0 2px !important; margin: 0 0 12px !important; }
+  .v-uppgifter .tphead h1 { font-size: 28px !important; font-weight: 800; letter-spacing: -.02em; }
+  .v-uppgifter .tpbody { background: var(--tile); border-radius: var(--r-tile); box-shadow: var(--emb); padding: 8px 18px 14px !important; }
+  .tpm-lists { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--tile); box-shadow: var(--emb); color: var(--ink); font: 600 13px inherit; cursor: pointer; }
+  dialog.tpsheet[open] { display: block; border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: 360px; background: var(--canvas); color: var(--ink); overflow: auto; box-shadow: -20px 0 40px -20px rgba(0,0,0,.3); }
+  dialog.tpsheet::backdrop { background: rgba(0,0,0,.18); }
+  .tpsheet .rtiles { display: none !important; }
+  .tpsheet-in { padding: 6px 14px calc(20px + env(safe-area-inset-bottom)); }
+  .tpsheet-in > header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; background: var(--canvas); z-index: 1; }
+  .tpsheet-in > header b { font-size: 16px; }
+  .tpsheet .tpnav { display: flex; flex-direction: column; gap: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+  .tpsheet .rtiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 6px; }
+  .tpsheet a.rtile { display: flex !important; align-items: center; gap: 6px; height: 40px; padding: 0 8px !important; border-radius: 12px !important; background: var(--tile) !important; box-shadow: none !important; min-width: 0; }
+  .tpsheet a.rtile .rt-ic { width: 20px !important; height: 20px !important; background: var(--rc, var(--tc)) !important; color: #fff !important; flex: none; }
+  .tpsheet a.rtile .rt-l { order: 1; flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2) !important; }
+  .tpsheet a.rtile b { order: 2; font-size: 14px; color: var(--ink) !important; }
+  .tpsheet .grp { display: flex; justify-content: space-between; align-items: center; margin: 14px 4px 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+  .tpsheet .grp button { border: 0; background: none; font-size: 18px; color: var(--ink-3); }
+  .tpsheet .tpnav > a:not(.rtile), .tpsheet details > a { display: flex !important; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px !important; background: var(--tile); border-bottom: 1px solid var(--line); font-size: 14.5px; color: var(--ink); text-decoration: none; border-radius: 0; }
+  .tpsheet .tpnav > a.on { font-weight: 600; }
+  .tpsheet .grp + a { border-radius: 14px 14px 0 0; }
+  .tpsheet .tpnav > a:not(.rtile):has(+ .grp), .tpsheet .tpnav > a:not(.rtile):has(+ details), .tpsheet .tpnav > a:not(.rtile):has(+ p) { border-radius: 0 0 14px 14px; border-bottom: 0; }
+  .tpsheet .grp + a:has(+ .grp), .tpsheet .grp + a:has(+ details) { border-radius: 14px; }
+  .tpsheet .tpnav a .cnt { margin-left: auto; color: var(--ink-3); font-size: 13px; }
+  .tpsheet .rl-ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--tc); color: #fff; }
+  .tpsheet .tpmore summary { padding: 14px 4px 6px; font-size: 13px; color: var(--ink-3); }
+}
+@media (min-width: 900px) { .tpsheet .rtiles { display: none !important; } .v-uppgifter .tpbody { margin: 0 !important; max-width: none !important; } }
