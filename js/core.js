@@ -276,7 +276,22 @@ export const modeCls = m => (m && m !== S.mode) ? (S.other === 'dolj' ? null : '
 export const visible = x => modeCls(x.mode) !== null;
 
 // ---------- urval ----------
-export const tasks = () => (S.data?.tasks || []).filter(visible);
+/** Visa från (som OmniFocus defer): uppgiften göms i Idag och listorna tills den dagen. Raden "Visa från: ÅÅÅÅ-MM-DD" i anteckningen. */
+export const deferOf = t => { const m = /^\s*Visa från:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
+export const isDeferred = t => { const d = deferOf(t); return !!d && d > todayStr(); };
+/** Nästa steg (som OmniFocus sekventiella projekt): i ett projekt "i ordning" syns bara första öppna uppgiften. */
+let _seqKey = null, _seqHide = new Set();
+export function seqHidden() {
+  const seq = S.data?.layouts?._TASKS?.seq || [];
+  const key = JSON.stringify(seq) + '|' + (S.data?.tasks || []).length + '|' + Object.keys(S.done || {}).length + '|' + S.data?.generated;
+  if (key === _seqKey) return _seqHide;
+  _seqKey = key; _seqHide = new Set();
+  seq.forEach(g => (S.data?.tasks || []).filter(t => !S.done[t.id] && (t.tags || []).includes(g))
+    .sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')) || (a.due || '9').localeCompare(b.due || '9'))
+    .slice(1).forEach(t => _seqHide.add(t.id)));
+  return _seqHide;
+}
+export const tasks = () => { const h = seqHidden(); return (S.data?.tasks || []).filter(visible).filter(t => !isDeferred(t) && !h.has(t.id)); };
 // Dolda kalendrar gäller överallt (väljs under Kalendrar i kalendervyn). Utan eget val döljs andras kalendrar
 // (kollegor, delade) som kommit med från kontot – de syns bara när Mathias slår på dem.
 export function hiddenCals() {
@@ -324,7 +339,7 @@ export async function saveCtxCfg(list) {
   try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
 // ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
-export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
+export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
 const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
 export const isMetaLine = l => META_RE.test(l);
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };

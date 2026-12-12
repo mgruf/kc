@@ -761,3 +761,26 @@ a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
 .kn-annp { margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
 .kn-annoff { height: 32px; border: 0; border-radius: 10px; background: var(--ink); color: var(--canvas); font-family: inherit; font-size: 13px; cursor: pointer; }
 .kn-tb summary.kn-ib.on { background: color-mix(in srgb, #FFD60A 45%, transparent); }
+
+/* ---------- Nästa steg (I ordning) + Granska ---------- */
+.pb-pw { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pb-seq, .rv-seq { font: inherit; font-size: 11px; font-weight: 600; border: 1px solid var(--line, #e5e5ea); background: transparent; color: var(--ink-3, #6b6b73); border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.pb-seq.on, .rv-seq.on { background: color-mix(in srgb, var(--accent, #FF5B45) 12%, transparent); color: var(--accent, #FF5B45); border-color: transparent; }
+.rv { max-width: 980px; }
+.rv-intro { color: var(--ink-3, #6b6b73); font-size: 13px; margin: 4px 0 14px; }
+.rv-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rv-c { background: var(--card, #fff); border-radius: var(--r-card, 14px); padding: 12px 14px; border: 1px solid var(--line, #ececf0); display: flex; flex-direction: column; gap: 8px; }
+.rv-c.due { box-shadow: inset 3px 0 0 var(--tc); }
+.rv-h { display: flex; align-items: center; gap: 8px; }
+.rv-h i { width: 10px; height: 10px; border-radius: 3px; background: var(--tc); flex: none; }
+.rv-h a { color: inherit; text-decoration: none; }
+.rv-n { margin-left: auto; font-size: 12px; color: var(--ink-3, #6b6b73); }
+.rv-m { font-size: 13px; color: var(--ink-3, #6b6b73); }
+.rv-m span { color: var(--ink, #121214); font-weight: 500; }
+.rv-a { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-a select { font: inherit; font-size: 12px; border: 1px solid var(--line, #e5e5ea); border-radius: 8px; padding: 3px 6px; background: transparent; color: inherit; }
+.rv-a .sp { flex: 1; }
+.rv-a small { font-size: 11px; color: var(--ink-3, #6b6b73); }
+.rv-ok { font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ink, #121214); color: #fff; cursor: pointer; }
+.rv-more summary { cursor: pointer; font-size: 13px; color: var(--ink-3, #6b6b73); margin: 6px 0 10px; }
+.tdeadl { font-size: 11px; font-weight: 600; color: #FF3B30; background: #FF3B3014; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }

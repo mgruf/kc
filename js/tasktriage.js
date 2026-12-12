@@ -1,6 +1,6 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
    höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName } from './core.js';
+import { S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
 
@@ -43,7 +43,7 @@ export function openTaskDeck(list) {
     const ppl = frequentPeople(); if (who && !ppl.some(p => p.email?.toLowerCase() === who.email?.toLowerCase())) ppl.unshift(who);
     return `<article class="dk-card dkt" tabindex="0">
       <div class="dk-stamp dk-s-left">${icon('trash', 22)} Släng</div><div class="dk-stamp dk-s-right">${icon('sun', 22)} Idag</div><div class="dk-stamp dk-s-up">${icon('calendar', 22)} Öppna</div><div class="dk-stamp dk-s-down">Nästa</div>
-      <header class="dkt-top"><span>${esc(cleanName(t.list || 'Inbox'))}${t.due ? ' · ' + esc(shortDate(t.due)) : ''}</span><button data-dkflag class="dkt-flag ${flagOf(t) ? 'on' : ''}" title="Flagga">${icon('flag', 14)}</button></header>
+      <header class="dkt-top"><span>${esc(cleanName(t.list || 'Inbox'))}${t.due ? ' · ' + esc(shortDate(t.due)) : ''}${deadlineOf(t) ? `<em class="tdeadl">Deadline ${esc(shortDate(deadlineOf(t)))}</em>` : ''}</span><button data-dkflag class="dkt-flag ${flagOf(t) ? 'on' : ''}" title="Flagga">${icon('flag', 14)}</button></header>
       <h2 class="mv-sub">${esc(cleanTitle(t.title))}</h2>
       ${t.notes ? `<p class="dkt-notes">${esc(String(t.notes).split('\n').filter(l => !/^\s*\w+:/.test(l)).join(' ').slice(0, 220))}</p>` : ''}
       <div class="dkt-grid">

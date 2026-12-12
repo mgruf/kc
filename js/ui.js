@@ -2,7 +2,7 @@
 import {
   S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
-  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
+  mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf,
 } from './core.js';
 import { afterComplete } from './recur.js';
@@ -69,6 +69,7 @@ const DIALOGS = `
     <div class="props">
       <div class="prop"><span class="pk" title="När du tänkt göra den – visas på Idag från den dagen">Startdag</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
       <div class="prop"><span class="pk" title="När den måste vara klar – brinner från den dagen">Deadline</span><div class="pval"><input type="date" id="tDeadline" aria-label="Deadline"></div></div>
+      <div class="prop"><span class="pk" title="Uppgiften är gömd i Idag och listorna tills den dagen">Visa från</span><div class="pval"><input type="date" id="tDefer" aria-label="Visa från"><small class="ehint">Göms tills dess</small></div></div>
       <div class="prop"><span class="pk">Lista</span><div class="pval"><select id="tList" aria-label="Lista"></select></div></div>
       <div class="prop"><span class="pk">Kontakt</span><div class="pval"><input id="tContact" placeholder="Tom – skriv ett namn" list="contactList" autocomplete="off"><datalist id="contactList"></datalist></div></div>
       <div class="prop"><span class="pk">Projekt</span><div class="pval"><div class="tagpick" id="tTags"></div></div></div>
@@ -169,7 +170,8 @@ export function openTask(id, preset = {}) {
   $('#tContact').value = c ? (c.name !== c.email ? `${c.name} <${c.email}>` : c.email) : '';
   $('#contactList').innerHTML = people().filter(p => p.email).slice(0, 800).map(p => `<option value="${esc(p.name !== p.email ? `${p.name} <${p.email}>` : p.email)}">`).join('');
   $('#tDeadline').value = deadlineOf(TASK) || '';
-  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline|Kontext):/i.test(l)).join('\n').replace(/^\n+/, '');
+  $('#tDefer').value = (/^\s*Visa från:\s*(\d{4}-\d{2}-\d{2})/mi.exec(TASK.notes || '') || [])[1] || '';
+  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline|Kontext|Visa från):/i.test(l)).join('\n').replace(/^\n+/, '');
   TCTX = ctxOf(TASK); if (preset.ctx && !TCTX.includes(preset.ctx)) TCTX.push(preset.ctx);
   drawTagPick(); drawCtxPick();
   $('#tbCal').innerHTML = calOptions();
@@ -223,6 +225,7 @@ function bindTask() {
     const dateTags = (String(t.title).match(TAG_RE) || []).filter(isDateTag);
     const title = [$('#tTitle').value.trim() || cleanTitle(t.title), ...TTAGS, ...dateTags].join(' ');
     let notes = setCtxLine(setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value), TCTX);
+    notes = setMetaLine(notes, 'Visa från', $('#tDefer').value || '');
     const c = personIn($('#tContact').value);
     if (c) notes = contactLine(c) + (notes ? '\n' + notes : '');
     const due = $('#tDue').value || '', listId = $('#tList').value;
