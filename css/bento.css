@@ -106,3 +106,87 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
 @media (min-width: 900px) {
   .side-open .side .nav { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); scrollbar-width: thin; }
 }
+
+/* =====================================================================
+   TELEFON (riktning B): flytande mörk flikrad med + i mitten, Idag som bento-panel.
+   ===================================================================== */
+.tab-plus { display: none; }
+@media (max-width: 899px) {
+  /* flikraden flyter över innehållet som en mörk kapsel */
+  .tabs {
+    left: 14px !important; right: 14px !important; bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    height: 62px !important; padding: 0 6px !important; border-radius: 31px; border: 0 !important;
+    background: color-mix(in srgb, #1C1C1E 92%, transparent) !important; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .45); align-items: center; gap: 2px;
+  }
+  .tabs > a, .tabs > button:not(.tab-plus) { font-size: 0 !important; color: #8E8E93 !important; padding: 0 !important; height: 50px; border-radius: 25px; }
+  .tabs > .on { color: #fff !important; background: rgba(255, 255, 255, .1); }
+  .tabs > .on .tic { color: #fff !important; }
+  .tabs .tic { color: inherit !important; height: auto; }
+  .tabs .badge { font-size: 10.5px !important; top: 6px !important; left: calc(50% + 6px) !important; box-shadow: 0 0 0 2px #1C1C1E; }
+  .tab-plus { display: grid; place-items: center; flex: none !important; width: 48px; height: 48px; margin: 0 4px; border-radius: 50%; border: 0; background: #fff; color: #1C1C1E; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+  .tab-plus:active { transform: scale(.94); }
+  .capbar, #capBar { display: none !important; }
+  .view { padding-bottom: calc(110px + env(safe-area-inset-bottom)) !important; }
+  @media (prefers-color-scheme: dark) {
+    .tabs { background: color-mix(in srgb, #2C2C2E 94%, transparent) !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 12px 30px -10px rgba(0, 0, 0, .7); }
+  }
+
+  /* Idag: rubrik till vänster, små runda knappar till höger */
+  .bento .os-cover { padding: 6px 2px 12px; }
+  .bento .os-cover .oc-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .bento .os-cover .oc-top > div:first-child { flex: 1; min-width: 0; }
+  .bento .os-cover .g-hello { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+  .bento .os-cover .g-day { font-size: 30px !important; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento .os-cover .g-meta { font-size: 12.5px; }
+  .bento .oc-ritual { position: static !important; width: auto !important; display: flex; gap: 6px; flex: none; margin-bottom: 4px; }
+  .bento .os-cover .oc-top { flex-wrap: nowrap !important; }
+  .bento .os-cover .oc-top > div:first-child { padding-right: 0 !important; }
+  .bento .oc-ritual .btn { min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; }
+  .bento .oc-ritual .oc-claude, .bento .oc-ritual .oc-edit { width: 36px; padding: 0; justify-content: center; display: inline-grid; place-items: center; }
+  .bento .oc-ritual .oc-claude { color: var(--claude); }
+  .bento .oc-ritual .oc-edit span { display: none; }
+  .bento .oc-ritual [data-endday] { position: absolute; opacity: 0; pointer-events: none; }
+
+  /* rutnätet: sex smala kolumner – stora rutor över hela bredden, siffror två eller tre i bredd */
+  .bn { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; column-gap: 10px !important; }
+  .bn > .bt, .bn > .bt-wrap > .bt { grid-column: span 6 !important; }
+  .bn > .bt.w2, .bn > .bt-proj, .bn > [data-bt].sz-s, .bn > .bt-wrap > [data-bt].sz-s { grid-column: span 3 !important; }
+  .bn > .bt-num { grid-column: span 3 !important; }
+  .bn:has(> [data-bt="inbox"]):has(> [data-bt="wait"]):has(> [data-bt="late"]) > .bt-num { grid-column: span 2 !important; }
+  .bn:has(> [data-bt="inbox"]):has(> [data-bt="wait"]):has(> [data-bt="late"]) > .bt-num .num { font-size: 30px !important; }
+  .bn > [data-bt].sz-m, .bn > [data-bt].sz-l { grid-column: span 6 !important; }
+  .bn > .bt, .bn > .bt-wrap > .bt { margin-bottom: 10px !important; border-radius: 22px; }
+  .bt-hero { background: #1C1C1E !important; color: #fff; padding: 18px 18px 16px !important; min-height: 0; }
+  .bt-hero .bt-k { color: #A1A1A6 !important; font-size: 12.5px; font-weight: 600; }
+  .bt-hero b { font-size: 23px !important; letter-spacing: -.02em; line-height: 1.15; }
+  .bt-hero .bt-s { color: #C7C7CC !important; }
+  @media (prefers-color-scheme: dark) { .bt-hero { background: #F2F2F4 !important; color: #1C1C1E; } .bt-hero .bt-k { color: #6E6E73 !important; } .bt-hero .bt-s { color: #48484A !important; } }
+  .bt-num { min-height: 104px !important; padding: 14px 16px !important; }
+  .bt-num .bt-k { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .bt-num .num { font-size: 34px !important; font-weight: 750 !important; letter-spacing: -.03em; }
+  .bt-num[data-bt="late"] .num { color: #E5484D; }
+  .bt-num .bt-s { font-size: 12.5px; color: var(--ink-3); }
+  .bt-todo .mp-h, .bt-cal .mp-h, .bt-notes .mp-h { margin-bottom: 4px; }
+  .bt .mp-h h3 { font-size: 13px !important; font-weight: 650; color: var(--ink-2); }
+  .bt-todo .item .title { font-size: 15px; }
+
+  /* Dagen: mötena som ett band man drar i sidled */
+  .bt-cal .ag-list { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+  .bt-cal .ag-list::-webkit-scrollbar { display: none; }
+  .bt-cal .ag-list > * { flex: none; scroll-snap-align: start; }
+  .bt-cal .ag-row { width: 148px; min-height: 66px; margin: 0 !important; display: flex; flex-direction: column; align-items: flex-start !important; gap: 3px; padding: 10px 12px !important; border-radius: 14px; }
+  .bt-cal .ag-row .ag-t { display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); width: auto; }
+  .bt-cal .ag-row .ag-t small { display: none; }
+  .bt-cal .ag-row .ag-m b { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+  .bt-cal .ag-row .ag-m small { display: none; }
+  .bt-cal .ag-row.past { opacity: .45; }
+  .bt-cal .ag-nowl { width: 2px; align-self: stretch; background: #E5484D; border-radius: 1px; padding: 0; margin: 4px 0; }
+  .bt-cal .ag-nowl span { display: none; }
+  .bt-cal .ag-all { display: flex; gap: 6px; }
+  .bt-cal .calm { padding: 6px 0; color: var(--ink-3); font-size: 13.5px; }
+  .bt-cal .ag-nh { font-size: 12px; font-weight: 600; color: var(--ink-3); margin: 10px 0 6px; }
+
+  /* lugnare telefon: sånt som tar plats men sällan används här */
+  .bento .bt-quote, .bento .os-sec, .bento .os-more, .bento .os-panels, .bento .hz-strip, .bento > .up, .bento .os-cover ~ .up { display: none !important; }
+}

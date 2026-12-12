@@ -14,6 +14,7 @@ import { taskRow, eventRow, noteRow, empty, pref, setPref, openTask } from '../u
 import { icon } from '../icons.js';
 import { ask as askClaude } from '../claude.js';
 import { linkCapture, saveLink, FACK } from '../navet.js';
+import { inboxCount } from './inkorg.js';
 
 let parseQuick = null, PLAN = null;
 import('../plan.js').then(m => { PLAN = m; emit('render'); }).catch(() => {});
@@ -186,12 +187,13 @@ export function render(el) {
     ${cover(dayline())}
     <div class="bn">
       ${hero}
+      ${(() => { const n = inboxCount(); return numTile('inbox', 'Inkorg', n, n ? 'att gå igenom' : 'inkorg noll', '#/inkorg'); })()}
+      ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
+      ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
       ${mf ? `<div class="bt bt-mf" data-bt="follow">${mf}</div>` : ''}
       ${f.length ? `<section class="bt bt-need" data-bt="need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3><span class="mp-n">${f.length}</span><span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför?">Vad tar jag först?</button></header><div class="bt-b">${fireRows}</div></section>` : ''}
       ${tile('todo', 'bt-todo r2', 'Att göra idag', 'check', tt.list.length, (todoRows.slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (todoRows.length > 3 ? `<a class="oc-more bt-more" data-n3="${todoRows.length - 3}" data-n9="${Math.max(0, todoRows.length - 9)}" href="#/uppgifter/idag"></a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
       ${tile('cal', 'bt-cal r2', 'Dagen', 'calendar', 0, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
-      ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
-      ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
       ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${privOn ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
       ${projTiles()}
@@ -224,7 +226,7 @@ function cover(mid = '') {
     <div class="oc-top"><div><div class="g-hello">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
       <div class="g-day">${hello}, ${esc(S.data?.me || 'Mathias')}</div>
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
-      ${S.data ? `<div class="oc-ritual"><button class="btn" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna">${icon('grip', 14)}Redigera rutor</button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
+      ${S.data ? `<div class="oc-ritual"><button class="btn oc-claude" data-occlaude title="Fråga Claude" aria-label="Fråga Claude">${icon('spark', 15)}</button><button class="btn oc-edit" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna" aria-label="Redigera rutor">${icon('grip', 14)}<span>Redigera rutor</span></button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
     ${mid}
     ${S.data ? widget('capture') : ''}
