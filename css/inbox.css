@@ -1,0 +1,43 @@
+/* KC – Inbox: meddelanden (Beeper) och mejl i Inkorgen. Rader med avatar, nätverksmärke och tre snabbknappar:
+   Läst, Gör uppgift, Öppna. Bygger på ik2-raderna i rum.css och använder samma variabler. */
+.ik3-row { padding: 6px 2px; gap: 6px; }
+.ik3-hit { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 4px 0; color: inherit; text-decoration: none; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.ik3-row .ik2-av { position: relative; }
+.ik3-net { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--net, #8E8E93); color: #fff; box-shadow: 0 0 0 2px var(--card); font-style: normal; }
+.ik3-net .ico { width: 9px; height: 9px; stroke-width: 2.4; }
+.ik3-badge { flex: none; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600; letter-spacing: .01em;
+  color: color-mix(in srgb, var(--net) 80%, var(--ink)); background: color-mix(in srgb, var(--net) 13%, transparent); }
+.ik3-row .ik2-top { justify-content: flex-start; align-items: center; }
+.ik3-row .ik2-top b { flex: 0 1 auto; min-width: 0; }
+.ik3-row .ik2-top .ik3-when { margin-left: auto; padding-left: 8px; }
+.ik3-row.unread .ik2-top b { color: var(--ink); font-weight: 650; }
+.ik3-row .ik2-s b { font-weight: 600; color: var(--ink-2); }
+.ik3-row .ik2-s { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ik3-n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; display: grid; place-items: center;
+  font-size: 11.5px; font-weight: 650; font-style: normal; background: var(--ink); color: var(--canvas); }
+.ik3-acts { display: flex; gap: 2px; flex: none; }
+@media (hover: hover) {
+  .ik3-acts { max-width: 0; overflow: hidden; opacity: 0; transition: opacity .12s, max-width .12s; }
+  .ik3-row:hover .ik3-acts, .ik3-acts:focus-within { max-width: 120px; opacity: 1; }
+}
+.ik3-acts button { width: 32px; height: 32px; border: 0; border-radius: 16px; background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.ik3-acts button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.ik3-acts button:disabled { opacity: .35; cursor: default; }
+.ik3-row.gone { opacity: 0; transform: translateX(16px); transition: opacity .18s, transform .18s; }
+
+/* Koppla Beeper */
+.ik3-setup { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px 4px; font-size: 13.5px; color: var(--ink-2); }
+.ik3-setup p { margin: 0; line-height: 1.45; }
+.ik3-setup .hint { font-size: 12.5px; color: var(--ink-3); }
+.ik3-in { display: flex; gap: 8px; }
+.ik3-in input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.ik3-acts button span { display: none; }
+/* Mobil: knapparna på egen rad under texten, med ord. */
+@media (max-width: 640px) {
+  .ik3-row { flex-wrap: wrap; row-gap: 0; }
+  .ik3-acts { width: 100%; max-width: none !important; opacity: 1 !important; overflow: visible; gap: 6px; padding: 0 0 6px 46px; box-sizing: border-box; }
+  .ik3-acts button { width: auto; height: 30px; padding: 0 11px; gap: 5px; display: inline-flex; align-items: center; border-radius: 15px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 550; }
+  .ik3-acts button span { display: inline; }
+  .ik3-badge { display: none; }
+}
