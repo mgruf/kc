@@ -20,7 +20,7 @@ let quickText = '';           // snabbinmatningen överlever omritningar
 
 const isDesk = () => window.innerWidth >= 900;
 function state(args) {
-  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : 'vecka';
+  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'dag');   // iPhone: dagvy med veckoremsa som standard
   let date = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') ? args[1] : todayStr();
   if (mode === 'dag' && hideWE()) { const d = parseYmd(date); if (d.getDay() === 6) date = ymd(addDays(d, 2)); if (d.getDay() === 0) date = ymd(addDays(d, 1)); }
   return { mode, date };
@@ -174,7 +174,8 @@ export function render(el, args) {
   const caret = hadFocus ? document.activeElement.selectionStart : null;
 
   const d = parseYmd(date);
-  const title = mode === 'dag' ? `${cap(DAYS[d.getDay()])} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+  const title = mode === 'dag' ? (isDesk() ? `${cap(DAYS[d.getDay()])} ` : '') + `${d.getDate()} ${MONTHS[d.getMonth()]}`
+    : mode === 'manad' && !isDesk() ? cap(MONTHS[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '')
     : mode === 'vecka' ? `Vecka ${week(r.from)}`
     : mode === 'agenda' ? 'Agenda'
     : `${cap(MONTHS[d.getMonth()])} ${d.getFullYear()}`;
@@ -229,8 +230,8 @@ export function render(el, args) {
 
 /** Tidsrutnätet fyller fönstret ända ner (dator). */
 function fitHeight(el = document) {
-  const sc = el.querySelector?.('.kal .kscroll'); if (!sc || !isDesk()) return;
-  sc.style.height = Math.max(320, window.innerHeight - sc.getBoundingClientRect().top - window.scrollY - 14) + 'px';
+  const sc = el.querySelector?.('.kal .kscroll'); if (!sc) return;
+  sc.style.height = Math.max(320, window.innerHeight - sc.getBoundingClientRect().top - window.scrollY - (isDesk() ? 14 : 92)) + 'px';
 }
 window.addEventListener('resize', () => fitHeight());
 

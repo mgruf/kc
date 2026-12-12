@@ -280,3 +280,57 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
 .dk-done { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--ink-3); }
 .dk-done h3 { margin: 0 0 8px; color: var(--ink); font-size: 20px; }
 @media (max-width: 899px) { .ik2-tk .ico { display: none; } }
+
+/* ---- iPhone: Kalender (riktning B) – kort huvud, dagvy med veckoremsa, inget dubbelhuvud ---- */
+@media (max-width: 899px) {
+  .v-kalender .kbar { display: grid !important; grid-template-columns: 1fr auto; align-items: center; gap: 10px 8px; padding-top: 4px; }
+  .v-kalender .kbar h1 { grid-column: 1; grid-row: 1; font-size: 26px !important; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-kalender .kbar .knav { grid-column: 2; grid-row: 1; order: 0; }
+  .v-kalender .kbar .sp, .v-kalender .kbar .ksub { display: none; }
+  .v-kalender .kbar .seg { grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .v-kalender .kbar .seg > * { text-align: center; justify-content: center; }
+  .v-kalender .kqwrap { display: none; }
+  .v-kalender .ktools { margin: 6px 0 10px; }
+  .v-kalender .kbtns { gap: 6px; }
+  .v-kalender .kbtns .qb { height: 34px; border-radius: 17px; }
+  .kal[data-mode="dag"] .khead { display: none; }
+  .kal[data-mode="dag"] .kstrip-wrap { margin-bottom: 8px; }
+  .kal .kgrid { border-radius: var(--r-tile); overflow: hidden; }
+  .kal[data-mode="dag"] .kev .kt { font-size: 15px; font-weight: 600; }
+  .kal[data-mode="dag"] .kev .km { font-size: 13px; }
+  .kal[data-mode="manad"] .kmonth, .kal .kagenda { border-radius: var(--r-tile); }
+}
+
+/* ---- iPhone: Uppgifter (riktning B) – smarta listor som rutor, listor i ett kort, listvy med luft ---- */
+@media (max-width: 899px) {
+  .v-uppgifter .tp, .v-uppgifter .tpmain, .v-uppgifter .tpside { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+  .v-uppgifter .tp.home .tpside { padding-top: 0 !important; }
+  .v-uppgifter .tp.home .rtiles { grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin: 6px 0 18px !important; }
+  .v-uppgifter .tp.home .tpnav a.rtile { display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 10px 8px; padding: 14px 16px !important; min-height: 84px; border-radius: var(--r-tile) !important; background: var(--tile) !important; box-shadow: none !important; }
+  .v-uppgifter .tp.home .tpnav a.rtile .rt-ic { grid-column: 1; grid-row: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--rc, var(--tc)) !important; color: #fff !important; }
+  .v-uppgifter .tp.home .tpnav a.rtile b { grid-column: 2; grid-row: 1; justify-self: end; font-size: 26px; font-weight: 650; color: var(--ink) !important; }
+  .v-uppgifter .tp.home .tpnav a.rtile .rt-l { grid-column: 1 / -1; grid-row: 2; font-size: 15px; font-weight: 600; color: var(--ink-3) !important; }
+  .v-uppgifter .tp.home .tpnav .grp { margin: 16px 4px 8px; font-size: 13px; font-weight: 600; color: var(--ink-3); text-transform: none; letter-spacing: 0; }
+  .v-uppgifter .tp.home .tpnav > a:not(.rtile) { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px !important; background: var(--tile); font-size: 16.5px; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .v-uppgifter .tp.home .tpnav .grp + a:not(.rtile) { border-top-left-radius: var(--r-tile); border-top-right-radius: var(--r-tile); }
+  .v-uppgifter .tp.home .tpnav > a:not(.rtile):has(+ .grp), .v-uppgifter .tp.home .tpnav > a:not(.rtile):has(+ details), .v-uppgifter .tp.home .tpnav > a:not(.rtile):has(+ p) { border-bottom: 0; border-bottom-left-radius: var(--r-tile); border-bottom-right-radius: var(--r-tile); }
+  .v-uppgifter .tp.home .tpnav > a .cnt { margin-left: auto; font-size: 15px; color: var(--ink-3); }
+  .v-uppgifter .tp.home .tpnav .rl-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--tc); color: #fff; }
+  .v-uppgifter .tpempty { font-size: 13.5px; padding: 0 4px; }
+  .v-uppgifter .tpmore summary { padding: 14px 4px; font-size: 14px; color: var(--ink-3); }
+  /* listvyn */
+  .v-uppgifter .tpback { margin: 6px 0 0 !important; font-size: 16px; color: var(--accent, #0A66D8); }
+  .v-uppgifter .tphead { padding-top: 8px !important; }
+  .v-uppgifter .tphead h1 { font-size: 30px; }
+  .v-uppgifter .tpbody { background: var(--tile); border-radius: var(--r-tile); padding: 4px 14px 8px; }
+  .v-uppgifter .tprow { min-height: 52px; }
+  .v-uppgifter .tprow .tt, .v-uppgifter .tprow .ttl { font-size: 16.5px; }
+  .v-uppgifter .ctxbar { margin: 0 0 10px; }
+}
+@media (max-width: 899px) { .v-uppgifter .tpside .tpnav { background: transparent !important; box-shadow: none !important; padding: 0 !important; } }
+@media (max-width: 899px) {
+  .v-uppgifter .tp.home .tpnav a.rtile { min-height: 0 !important; padding: 12px 14px !important; gap: 6px 8px !important; }
+  .v-uppgifter .tp.home .tpnav a.rtile b { font-size: 24px; }
+  .v-uppgifter .tp.home .tpnav { gap: 0 !important; display: flex; flex-direction: column; }
+  .v-uppgifter .tp.home .tpnav > a:not(.rtile) { margin: 0 !important; }
+}

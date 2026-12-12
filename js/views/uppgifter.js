@@ -172,7 +172,7 @@ function sideHtml(v) {
   const tags = allTags();
   const smart = cfg().smart || [];
   return `<nav class="tpnav">
-    <div class="rtiles">${TILES.map(([k, l, ic, c]) => `<a class="rtile ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--tc:${c}"><span class="rt-ic">${icon(ic, 16)}</span><b>${cnt(k)}</b><span class="rt-l">${l}</span></a>`).join('')}</div>
+    <div class="rtiles">${TILES.map(([k, l, ic, c]) => `<a class="rtile ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--tc:${c};--rc:${c}"><span class="rt-ic">${icon(ic, 16)}</span><b>${cnt(k)}</b><span class="rt-l">${l}</span></a>`).join('')}</div>
     <div class="grp"><span>Mina listor</span></div>
     ${ls.map(l => a('lista:' + l.id, cleanName(l.title), `<i class="rl-ic" style="--tc:${listColor(l)}">${icon('all', 12)}</i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('')}
     <div class="grp"><span>Kontexter</span><button data-newctx title="Ny kontext">+</button></div>
