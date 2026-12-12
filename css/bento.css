@@ -739,3 +739,25 @@ a.rail-peek .lb { display: block !important; }
 a.rail-peek .cnt, a.rail-peek .dot { display: none; }
 @keyframes railpeek { from { clip-path: inset(0 60% 0 0); } to { clip-path: inset(0 0 0 0); } }
 a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
+/* ---- Anteckningar: annotera text med pennan (13 dec 2026) ---- */
+.kne-doc mark { background: color-mix(in srgb, #FFD60A 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.kne-doc mark[data-k="g"] { background: color-mix(in srgb, #7EE081 55%, transparent); }
+.kne-doc mark[data-k="p"] { background: color-mix(in srgb, #FF8FC7 50%, transparent); }
+.kne-doc mark[data-k="b"] { background: color-mix(in srgb, #7CC4FF 55%, transparent); }
+.kne-doc u[data-k] { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.kne-doc u[data-k="red"] { text-decoration-color: #E5484D; }
+.kne-doc u[data-k="blue"] { text-decoration-color: #2F6BFF; }
+.kne-doc .kc-ring { border: 2px solid #E5484D; border-radius: 999px; padding: 0 4px; margin: 0 -2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.kne-doc .kc-ring[data-k="blue"] { border-color: #2F6BFF; }
+.kne-doc .kc-ring[data-k="ink"] { border-color: currentColor; }
+.kn-annotating .kne-doc { cursor: crosshair; }
+.kn-annm { width: 280px; display: flex; flex-direction: column; gap: 8px; }
+.kn-annh { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.kn-annr { display: flex; gap: 8px; }
+.kn-annr button { width: 34px; height: 34px; border-radius: 17px; border: 2px solid transparent; background: var(--canvas); display: grid; place-items: center; cursor: pointer; }
+.kn-annr button.on { border-color: var(--ink); }
+.kn-annr i { width: 20px; height: 10px; border-radius: 3px; background: var(--c); opacity: .8; }
+.kn-annr i.ink { width: 18px; height: 3px; border-radius: 2px; opacity: 1; }
+.kn-annp { margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+.kn-annoff { height: 32px; border: 0; border-radius: 10px; background: var(--ink); color: var(--canvas); font-family: inherit; font-size: 13px; cursor: pointer; }
+.kn-tb summary.kn-ib.on { background: color-mix(in srgb, #FFD60A 45%, transparent); }
