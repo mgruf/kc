@@ -541,3 +541,19 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
     --ink: #F5F5F7; --ink-2: #AEAEB4; --ink-3: #8C8C93; --accent: #FF6A55; --acc: #FF6A55;
     --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.15); --sel: rgba(255,255,255,.06); } }
 }
+/* ---- Idag på dator: fångstrutan smal, till höger om hälsningen (12 dec 2026) ---- */
+.oc-cap { display: none; }
+@media (min-width: 900px) {
+  .os-cover .oc-top { display: flex; flex-wrap: nowrap; align-items: center; gap: 14px; }
+  .os-cover .oc-top > div:first-child { flex: 0 1 auto; }
+  .os-cover .oc-cap { display: block; flex: 1 1 360px; max-width: 460px; margin-left: auto; min-width: 0; }
+  .os-cover .oc-cap .omni { min-height: 42px; padding: 3px 4px 3px 12px; border-radius: 21px; gap: 6px; margin: 0; }
+  .os-cover .oc-cap .omni input { font-size: 14px; }
+  .os-cover .oc-cap .omni-i svg { width: 15px; height: 15px; }
+  .os-cover .oc-cap .omni-c { min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; }
+  .os-cover .oc-cap .omni-go { width: 34px; height: 34px; border-radius: 17px; }
+  .os-cover .oc-cap .cap-meta { display: none; }
+  .os-cover .oc-cap .cap-prev:empty { display: none; }
+  .os-cover .oc-cap .cap-prev { position: absolute; z-index: 20; }
+  .os-cover .oc-ritual .oc-claude { display: none !important; }
+}

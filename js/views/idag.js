@@ -226,10 +226,10 @@ function cover(mid = '') {
     <div class="oc-top"><div><div class="g-hello">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
       <div class="g-day">${hello}, ${esc(S.data?.me || 'Mathias')}</div>
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
+      ${S.data ? `<div class="oc-cap">${widget('capture')}</div>` : ''}
       ${S.data ? `<div class="oc-ritual"><button class="btn oc-claude" data-occlaude title="Fråga Claude" aria-label="Fråga Claude">${icon('spark', 15)}</button><button class="btn oc-edit" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna" aria-label="Redigera rutor">${icon('grip', 14)}<span>Redigera rutor</span></button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
     ${mid}
-    ${S.data ? widget('capture') : ''}
   </header>`;
 }
 // ---------- redigerbara rutor: ordning, storlek, dold och färg sparas per enhetstyp ----------
@@ -428,7 +428,7 @@ function widget(id, size) {
     case 'greet': return greet();
     case 'capture': {
       const inbox = tasks().filter(x => /INBOX/i.test(x.list));
-      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga – ring Folke imorgon @Folke senast fre #JF5 – eller fråga Claude" autocomplete="off" aria-label="Fånga eller fråga">
+      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga eller fråga Claude…" autocomplete="off" aria-label="Fånga eller fråga">
           <button type="button" class="omni-c" data-askclaude title="Fråga Claude (⌘↵)">${icon('spark', 17)}<span>Fråga</span></button><button class="omni-go" aria-label="Lägg i inkorgen">↵</button></form>
         <div class="cap-prev" data-capprev></div>
         <div class="cap-meta"><a href="#/uppgifter">${icon('inbox', 14)} Inkorgen <b>${inbox.length}</b></a>${inbox.slice(-2).reverse().map(x => `<span class="mini" data-task="${esc(x.id)}">${esc(cleanTitle(x.title))}</span>`).join('')}</div>`;
