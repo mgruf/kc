@@ -94,6 +94,7 @@ function ruleMatch(r, t) {
 function viewTasks(v) {
   const all = allOpen();
   if (v.kind === 'klart') return doneList();
+  if (v.kind === 'personer') return [];
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
   if (v.kind === 'tagg') return all.filter(t => (t.tags || []).includes('#' + v.val));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
@@ -107,6 +108,7 @@ function viewTasks(v) {
 }
 function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
+  if (v.kind === 'personer') return 'Personer';
   if (v.kind === 'tagg') return '#' + v.val;
   if (v.kind === 'kontext') return v.val;
   if (v.kind === 'person') return people().find(p => p.key === String(v.val).toLowerCase())?.name || v.val;
@@ -134,7 +136,7 @@ export function render(el, args) {
   if (q) { const s = q.toLowerCase(); items = items.filter(t => (t.title + ' ' + (t.notes || '') + ' ' + t.list).toLowerCase().includes(s)); }
   const color = v.kind === 'lista' ? listColor((S.data?.taskLists || []).find(l => l.id === v.val)) : (TILES.find(x => x[0] === v.kind) || [])[3] || 'var(--ink)';
   const n = v.kind === 'klart' ? items.length : items.length;
-  const canAdd = v.kind !== 'klart' && layout === 'lista';
+  const canAdd = v.kind !== 'klart' && v.kind !== 'personer' && layout === 'lista';
   const menu = `<details class="tpopts" ${POPOPEN ? 'open' : ''}><summary class="btn icon" title="Visa och sortera">⋯</summary><div class="tpop">
       <label class="tpop-r">Sök<input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök i listan"></label>
       ${v.kind !== 'klart' ? `<div class="tpop-r">Visa ${seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout)}</div>` : ''}
@@ -146,14 +148,14 @@ export function render(el, args) {
       ${v.kind === 'smart' ? `<button class="tpop-b" data-editsmart="${esc(v.val)}">Redigera smart lista</button>` : ''}
       <button class="tpop-b" data-tquick>Klistra in flera …</button>
     </div></details>`;
-  const body = !S.data ? empty('Ingen data än.') : layout === 'tavla' ? board(v, items) : listBody(v, items);
+  const body = !S.data ? empty('Ingen data än.') : v.kind === 'personer' ? peopleBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
   const addRow = canAdd ? `<form class="tpadd" data-tpadd><span class="tpadd-c" style="--tc:${color}"></span><input placeholder="${v.kind === 'lista' ? 'Ny påminnelse' : 'Ny påminnelse' + (v.kind === 'idag' ? ' för idag' : '')}" autocomplete="off" aria-label="Ny påminnelse"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
   el.innerHTML = `<div class="tp ${home ? 'home' : ''} ${pref('t2_compact', false) ? 'compact' : ''} ${pref('t2_fold', false) && !home ? 'folded' : ''}">
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
+      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
       ${mobBar(v)}
-      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
@@ -164,15 +166,25 @@ export function render(el, args) {
   sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('a[href]')) sh.close(); });
 }
 
-/** iPhone: en smal rad med de smarta listorna och en knapp som öppnar alla listor, personer och kontexter. */
+const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
+const isSeg = v => SEG.some(x => x[0] === v.raw);
+const isDeskU = () => matchMedia('(min-width: 900px)').matches;
+/** iPhone: segmentknapp som i Apples appar. Övriga listor, kontexter och etiketter finns under Listor. */
 function mobBar(v) {
   const all = allOpen();
-  const cnt = k => all.filter(t => inBuiltin(k, t)).length;
-  const custom = !TILES.some(x => x[0] === v.raw);
-  return `<nav class="tpmbar" aria-label="Filter">
-    <button class="tpm-menu ${custom ? 'on' : ''}" data-tpsheet aria-label="Listor, personer och kontexter">${icon('panel', 15)}<span>${custom ? esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v)) : 'Listor'}</span></button>
-    ${TILES.filter(x => x[0] !== 'klart').map(([k, l, ic, c]) => { const n = cnt(k); return `<a class="tpm-p ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><i></i>${l}${n ? `<b>${n}</b>` : ''}</a>`; }).join('')}
-  </nav>`;
+  const cnt = k => k === 'personer' ? taggedPeople().length : all.filter(t => inBuiltin(k, t)).length;
+  const custom = !isSeg(v);
+  return `<nav class="tpmseg ${custom ? 'off' : ''}" aria-label="Filter">${SEG.map(([k, l]) => { const n = cnt(k); return `<a class="${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}">${l}${n && k !== 'alla' && k !== 'personer' ? ` <b>${n}</b>` : ''}</a>`; }).join('')}</nav>`;
+}
+/** Alla som är taggade i någon öppen uppgift, flest först. */
+function taggedPeople() {
+  const cnt = {}; allOpen().forEach(t => { const c = contactOf(t); if (c) (cnt[personKey(c)] ||= { c, n: 0, late: 0 }).n++; });
+  return Object.values(cnt).sort((x, y) => y.n - x.n || (x.c.name || '').localeCompare(y.c.name || '', 'sv'));
+}
+function peopleBody() {
+  const ps = taggedPeople();
+  if (!ps.length) return empty('Ingen uppgift har en person kopplad än. Skriv @namn i en uppgift.');
+  return `<div class="tpgroup"><div class="tpsec"><span class="h">Taggade i uppgifter</span><span class="n">${ps.length}</span></div><div class="tpg">${ps.map(({ c, n }) => `<a class="tprow tppers" href="#/uppgifter/${encodeURIComponent('person:' + c.email.toLowerCase())}">${avatarHtml(c, 30, false)}<div class="main"><div class="title"><span class="tt">${esc(c.name || c.email)}</span></div><div class="tsn"><span class="sn">${n} ${n === 1 ? 'uppgift' : 'uppgifter'}</span></div></div><span class="tpchev">${icon('right', 14)}</span></a>`).join('')}</div></div>`;
 }
 
 const defGroup = v => ['alla', 'tagg', 'smart', 'planerade', 'person', 'flaggade'].includes(v.kind) ? 'datum' : 'ingen';
@@ -341,21 +353,21 @@ function listBody(v, items) {
     const sc = secCfg(v.val);
     const secIds = new Set(sc.sections.map(s => s.id));
     const inbox = items.filter(t => !secIds.has(sc.assign[t.id]));
-    html += `<div class="tpgroup" data-dropsec="">${sc.sections.length ? secHead('', 'Utan sektion', inbox.length) : ''}${rows(inbox) || (sc.sections.length ? '' : empty('Listan är tom.'))}</div>`;
+    html += `<div class="tpgroup" data-dropsec="">${sc.sections.length ? secHead('', 'Utan sektion', inbox.length) : ''}<div class="tpg">${rows(inbox) || (sc.sections.length ? '' : empty('Listan är tom.'))}</div></div>`;
     sc.sections.forEach((s, i) => {
       const its = items.filter(t => sc.assign[t.id] === s.id);
       html += `<div class="tpgroup" data-dropsec="${esc(s.id)}">${secHead(s.id, s.name, its.length, `data-sec-id="${esc(s.id)}"`, 'named')}
         <div class="secmenu"><button data-secact="rename" data-sid="${esc(s.id)}">Byt namn</button><button data-secact="up" data-sid="${esc(s.id)}" ${i ? '' : 'disabled'}>↑</button><button data-secact="down" data-sid="${esc(s.id)}" ${i < sc.sections.length - 1 ? '' : 'disabled'}>↓</button><button data-secact="del" data-sid="${esc(s.id)}">Ta bort</button></div>
-        ${rows(its) || '<p class="tpdrop">Dra uppgifter hit</p>'}</div>`;
+        <div class="tpg">${rows(its) || '<p class="tpdrop">Dra uppgifter hit</p>'}</div></div>`;
     });
   } else {
     const by = pref('t2_group', defGroup(v));
-    if (by === 'ingen') html = rows(items, { showList: true }) || empty(emptyText(v));
+    if (by === 'ingen') html = (items.length ? `<div class="tpg">${rows(items, { showList: true })}</div>` : '') || empty(emptyText(v));
     else {
       const g = {};
       items.forEach(t => { const [k, l] = groupKey(t, by); (g[k] ||= { k, l, items: [] }).items.push(t); });
       const order = Object.values(g).sort((a, b) => by === 'datum' ? a.k.localeCompare(b.k) : a.k === '~' ? 1 : b.k === '~' ? -1 : a.l.localeCompare(b.l, 'sv'));
-      html = order.map(gr => `<div class="tpgroup">${secHead(gr.k, gr.l, gr.items.length, '', gr.k === '0' ? 'red' : '')}${rows(gr.items, { showList: by !== 'lista' })}</div>`).join('') || empty(emptyText(v));
+      html = order.map(gr => `<div class="tpgroup">${secHead(gr.k, gr.l, gr.items.length, '', gr.k === '0' ? 'red' : '')}<div class="tpg">${rows(gr.items, { showList: by !== 'lista' })}</div></div>`).join('') || empty(emptyText(v));
     }
   }
   if (showDone()) {

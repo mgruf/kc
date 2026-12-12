@@ -402,11 +402,9 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
 }
 
 /* ---- iPhone Uppgifter v3: smal filterrad + meny (ark) med listor, personer och kontexter ---- */
-.tpmbar, .tpsheet { display: none; }
+.tpmseg, .tpsheet, .tpm-lists { display: none; }
 @media (max-width: 899px) {
   .v-uppgifter .tp:not(.home) .tpside, .v-uppgifter .tp:not(.home) .tpback { display: none !important; }
-  .tpmbar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 2px -12px 4px; padding: 2px 12px; }
-  .tpmbar::-webkit-scrollbar { display: none; }
   .tpm-menu, .tpm-p { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--tile); color: var(--ink); font: 500 13.5px inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
   .tpm-p i { width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
   .tpm-p b { font-weight: 600; color: var(--ink-3); font-size: 12.5px; }
@@ -466,3 +464,71 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
   .kal[data-mode="vecka"] .kev .kt { font-size: 11.5px; }
 }
 @media (max-width: 899px) { .tpsheet .rtiles { display: none !important; } }
+
+/* ---- iPhone Uppgifter: listspråk B "Grupperat (Apple)" – grå botten, vita grupper, segmentknapp ---- */
+@media (max-width: 899px) {
+  .v-uppgifter .tp:not(.home) .tphead { display: flex !important; align-items: center; padding: 6px 4px 0 !important; margin: 0 0 10px !important; }
+  .v-uppgifter .tp:not(.home) .tphead h1 { font-size: 30px !important; font-weight: 800; letter-spacing: -.02em; }
+  .v-uppgifter .tp:not(.home) .tphead .tpn { font-size: 18px; color: var(--ink-3); margin-left: 6px; }
+  .tpm-lists { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; margin-right: 6px; border: 0; border-radius: 16px; background: var(--seg-bg); color: var(--ink); font: 600 13px inherit; cursor: pointer; }
+  .tpmseg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; margin: 0 0 6px; border-radius: 10px; background: var(--seg-bg); }
+  .tpmseg.off { opacity: .85; }
+  .tpmseg a { display: flex; align-items: center; justify-content: center; gap: 4px; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .tpmseg a b { font-weight: 600; color: var(--ink-3); font-size: 12px; }
+  .tpmseg a.on { background: var(--tile); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+  .v-uppgifter .tpsec { display: flex; gap: 6px; align-items: baseline; padding: 18px 16px 6px !important; margin: 0 !important; border: 0 !important; background: none !important; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); }
+  .v-uppgifter .tpsec .h { font-weight: 600; } .v-uppgifter .tpsec .n { font-weight: 500; opacity: .8; }
+  .v-uppgifter .tpsec.red { color: var(--acc); }
+  .v-uppgifter .tpgroup { margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; }
+  .v-uppgifter .tpg { background: var(--tile); border-radius: 12px; overflow: hidden; }
+  .v-uppgifter .tpbody .tprow { background: transparent !important; border-radius: 0 !important; margin: 0 !important; box-shadow: none !important; padding: 10px 14px 10px 12px !important; position: relative; }
+  .v-uppgifter .tpg > .tprow + .tprow::before, .v-uppgifter .tpg > .tprow + * > .tprow:first-child::before { content: ''; position: absolute; left: 46px; right: 0; top: 0; height: .5px; background: var(--hair); display: block !important; }
+  .v-uppgifter .tprow .tt { font-size: 15px !important; font-weight: 400; }
+  .v-uppgifter .tpadd { margin-top: 12px; border-radius: 12px; }
+  .v-uppgifter .tppers { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+  .v-uppgifter .tppers .main { flex: 1; min-width: 0; }
+  .v-uppgifter .tppers .tpchev { color: var(--ink-3); }
+  .v-uppgifter .tp:not(.home) .tpbody { padding-bottom: 20px !important; }
+}
+/* ---- Palett "Grafit och korall" (vald 12 dec 2026) – mobil först ---- */
+@media (max-width: 899px) {
+  :root { --canvas: #F2F2F7; --bg: #F2F2F7; --tile: #FFFFFF; --ink: #121214; --ink-2: #2C2C30; --ink-3: #8A8A92; --acc: #FF5B45; --accent: #FF5B45; --hair: rgba(18,18,20,.12); --seg-bg: #E4E4EA; --line: rgba(18,18,20,.10); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --canvas: #000000; --bg: #000000; --tile: #1C1C1E; --ink: #F5F5F7; --ink-2: #D1D1D6; --ink-3: #8E8E93; --acc: #FF6A55; --accent: #FF6A55; --hair: rgba(255,255,255,.12); --seg-bg: #2C2C2E; --line: rgba(255,255,255,.10); } }
+  body, main { background: var(--canvas); }
+}
+@media (max-width: 899px) {
+  .v-uppgifter .tpsec { position: static !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+  .v-uppgifter .tpsec .h { font-size: 12.5px !important; font-weight: 600 !important; text-transform: uppercase !important; letter-spacing: .03em !important; color: inherit !important; }
+  .v-uppgifter .tpsec.red .h, .v-uppgifter .tpsec.red { color: var(--acc) !important; }
+  .v-uppgifter :is(.tpmain, .tpbody, .tpgroup) { box-shadow: none !important; border: 0 !important; outline: 0 !important; }
+}
+/* ---- iPhone Kalender i listspråk B: dagrubrik utanför, vit grupp under ---- */
+@media (max-width: 899px) {
+  .kmm-list { gap: 0 !important; }
+  .kmm-list .kag { background: transparent !important; padding: 0 !important; border-radius: 0 !important; }
+  .kmm-list .kag-h { padding: 16px 16px 6px !important; }
+  .kmm-list .kag-h b { font-size: 13px !important; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); }
+  .kmm-list .kag-h span { font-size: 13px !important; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; color: var(--ink-3) !important; }
+  .kmm-list .kag.today .kag-h :is(b, span) { color: var(--acc) !important; }
+  .kmm-list .kag-b { background: var(--tile); border-radius: 12px; padding: 0 14px !important; }
+  .kmm-list .kag-b > :first-child { border-top: 0 !important; }
+  .kmm-list .kag.emptyday { padding: 0 !important; opacity: 1; }
+  .kmm-list .kag.emptyday .kag-h::after { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .kmm { border-radius: 12px; }
+  .kmm-c.today b { color: var(--acc); } .kmm-c.today.sel b { background: var(--acc); }
+  .tpsheet .tpnav > a:not(.rtile), .tpsheet details > a { border-bottom-color: var(--hair); }
+}
+/* ---- iPhone Inkorg i listspråk B ---- */
+@media (max-width: 899px) {
+  .ik2-tile { min-height: 54px !important; padding: 8px 12px !important; border-radius: 12px !important; box-shadow: none !important; }
+  .ik2-tile .num { font-size: 18px !important; }
+  .ik2-sec:not(.is-empty) { background: transparent !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+  .ik2-sec:not(.is-empty) > .mp-h { padding: 14px 4px 6px; margin: 0; }
+  .ik2-sec:not(.is-empty) > .mp-h h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; color: var(--ink-3); }
+  .ik2-sec:not(.is-empty) > .mp-h .mp-ic { display: none; }
+  .ik2-sec:not(.is-empty) > .bt-b { background: var(--tile); border-radius: 12px; padding: 2px 14px; }
+  .ik2-sec.is-empty { border-radius: 12px !important; box-shadow: none !important; padding: 12px 14px !important; }
+  .ik2-cols { gap: 8px !important; }
+  .ik2-deckhero { border-radius: 14px; padding: 14px 16px; }
+  .ik2-deckhero b { font-size: 18px; }
+}
