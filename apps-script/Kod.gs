@@ -10,8 +10,8 @@
  */
 
 // ---------- Inställningar ----------
-// CONFIG (kalendrar, projekt, Drive-ID:n) ligger i Config.gs, som inte checkas in.
-// Mall: Config.example.gs.
+// I repot är CONFIG (kalendrar, projekt, Drive-ID:n) borttagen eftersom repot är publikt.
+// I Apps Script ligger CONFIG kvar här. Mall: Config.example.gs.
 
 // ---------- Ingång ----------
 /** Fler actions och datafält läggs till av delarna längst ner i filen (moten.gs, prod.gs …). */
@@ -2619,4 +2619,14 @@ EXTRA.fetchHtml = p => {
   let h = r.getContentText();
   h = h.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<style\b[\s\S]*?<\/style>/gi, '').replace(/<noscript\b[\s\S]*?<\/noscript>/gi, '').replace(/<svg\b[\s\S]*?<\/svg>/gi, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\s{2,}/g, ' ');
   return { ok: true, url: url, html: h.slice(0, 2500000) };
+};
+
+
+// ===== inbox.gs =====
+/** Markera en mejltråd som läst. p = { id } */
+EXTRA.mailMarkRead = p => {
+  const t = GmailApp.getThreadById(String(p.id || ''));
+  if (!t) return { ok: false, error: 'Hittar inte mejlet.' };
+  t.markRead();
+  return { ok: true };
 };
