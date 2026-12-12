@@ -292,3 +292,20 @@ refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTask
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => loadWaiting().then(() => syncWaitingTasks())).catch(() => {}); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- ihopfälld sidomeny: raden fälls ut med sitt namn när muspekaren är över (Mathias dec 2026) ----------
+(() => {
+  let peek = null;
+  const drop = () => { if (peek) peek.parentNode?.removeChild(peek); peek = null; };
+  document.addEventListener('mouseover', e => {
+    if (document.documentElement.classList.contains('side-open') || !matchMedia('(hover: hover) and (min-width: 900px)').matches) return;
+    const a = e.target.closest?.('.side .nav a'); if (!a || (peek && peek._src === a)) return;
+    drop();
+    const r = a.getBoundingClientRect();
+    peek = a.cloneNode(true); peek._src = a; peek.classList.add('rail-peek'); peek.removeAttribute('data-tip');
+    Object.assign(peek.style, { top: r.top + 'px', left: r.left + 'px', height: r.height + 'px', minWidth: r.width + 'px' });
+    peek.addEventListener('mouseleave', drop); peek.addEventListener('click', () => setTimeout(drop, 0));
+    document.body.appendChild(peek);
+  });
+  document.addEventListener('scroll', drop, true);
+  window.addEventListener('hashchange', drop);
+})();
