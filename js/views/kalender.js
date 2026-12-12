@@ -624,7 +624,7 @@ function bind() {
   // Klick: navigering, verktyg, panel, förslag
   document.addEventListener('click', e => {
     if (!e.target.closest('.kdetail') && !e.target.closest('.kal [data-ev]')) closeDetail();
-    const inSheet = e.target.closest('#kcalDlg');
+    const inSheet = e.target.closest('#kcalDlg, #kcalPop');
     const k = e.target.closest('.kal') || (inSheet ? $('.kal') : null);
     if (!k) return;
     const mode = k.dataset.mode, date = k.dataset.date;
