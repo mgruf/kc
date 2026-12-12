@@ -3,7 +3,7 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, allEventsRaw, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -202,6 +202,11 @@ export function render(el, args) {
           <button data-kfind>Hitta ledig tid <kbd>F</kbd></button>
           <button data-kblock>Blocka nästa lediga timme <kbd>B</kbd></button>
           <button data-khidewe>${hideWE() ? 'Visa helger' : 'Dölj helger'} <kbd>H</kbd></button></div></details>
+        <details class="kblockm"><summary class="qb" title="Blocka tid för arbete">${icon('clock', 14)}Blocka tid</summary><div class="kblockm-m">
+          <input class="kbm-title" id="kbmTitle" value="Fokustid" aria-label="Namn på blocket">
+          <div class="kbm-row">${[[60, '1 tim'], [90, '1½ tim'], [120, '2 tim'], [180, '3 tim']].map(([m, l]) => `<button data-kblocklen="${m}">${l}</button>`).join('')}</div>
+          ${projects().length ? `<div class="kbm-row kbm-p">${projects().filter(p => p.tag).slice(0, 10).map(p => `<button data-kblockproj="${esc(p.tag)}" style="--tc:${tagColor(p.tag)}"><i></i>${esc(p.name || p.tag.slice(1))}</button>`).join('')}</div>` : ''}
+          <p class="kbm-hint">Läggs på nästa lediga tid inom arbetstid. Du kan också dra i tom tid i kalendern.</p></div></details>
         <button class="qb ${planOn ? 'on' : ''}" data-kplan title="Uppgifter att dra in i kalendern">${icon('check', 14)}Att planera${planN ? `<b class="kpn">${planN}</b>` : ''}</button>
       </div>
     </div>
@@ -378,7 +383,7 @@ function planHtml(r, mode) {
   const undated = all.filter(x => !x.due && !x.waiting);
   if (S.closed['kp-utan'] === undefined) S.closed['kp-utan'] = true;
   if (!isDesk() && S.closed['kp-mobil'] === undefined) S.closed['kp-mobil'] = true;
-  const sec = (id, title, list, extra = '') => list.length ? section('kp-' + id, title, list.length, list.slice(0, 40).map(x => taskRow(x, { noList: true })).join('') + (list.length > 40 ? `<p class="empty">+ ${list.length - 40} till</p>` : ''), extra) : '';
+  const sec = (id, title, list, extra = '') => list.length ? section('kp-' + id, title, list.length, list.slice(0, 40).map(x => `<div class="kp-t">${taskRow(x, { noList: true })}<button class="kp-auto" data-kauto="${esc(x.id)}" title="Lägg in på nästa lediga tid">${icon('calendar', 13)}</button></div>`).join('') + (list.length > 40 ? `<p class="empty">+ ${list.length - 40} till</p>` : ''), extra) : '';
   const html = sec('over', 'Förfallna', over, 'fire') + sec('idag', 'Idag', today) + sec('period', mode === 'dag' ? 'Kommande vecka' : 'Den här perioden', period) + sec('utan', 'Utan datum', undated);
   if (!isDesk()) return section('kp-mobil', 'Att planera', over.length + today.length + period.length + undated.length, html || empty('Inget att planera.'), 'kplan');
   return `<aside class="kplan"><div class="kplan-h"><b>Att planera</b><span>Dra in i kalendern</span></div>${html || empty('Inget att planera.')}</aside>`;
@@ -497,18 +502,18 @@ async function createQuick() {
   } catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte skapa – ' + err.message); }
 }
 
-async function quickBlock() {
+async function quickBlock(len = 60, title = 'Block') {
   const st = curState() || { mode: 'dag', date: todayStr() };
   const startDay = st.date >= todayStr() ? parseYmd(st.date) : new Date();
   const days = [...Array(7)].map((_, i) => addDays(startDay, i));
-  const s = freeSlots(days, 60)[0];
+  const s0 = freeSlots(days, len)[0], s = s0 && { ...s0, b: s0.a + len };
   if (!s) return toast('Ingen ledig timme inom arbetstid den kommande veckan');
   const cal = quickCal(null);
   if (!cal) return toast('Ingen kalender att skriva till');
-  const tmp = { id: 'tmp' + Date.now(), calId: cal.id, cal: cal.name, _src: cal._src, mode: cal.mode, title: 'Block', location: '', allDay: false, writable: true, pending: true, tags: [],
+  const tmp = { id: 'tmp' + Date.now(), calId: cal.id, cal: cal.name, _src: cal._src, mode: cal.mode, title, location: '', allDay: false, writable: true, pending: true, tags: [],
     start: new Date(`${s.date}T${fmtMin(s.a)}`).toISOString(), end: new Date(`${s.date}T${fmtMin(s.b)}`).toISOString() };
   S.data.events.push(tmp); emit('render');
-  try { await api('addEvent', { title: 'Block', date: s.date, time: fmtMin(s.a), endTime: fmtMin(s.b), calendarId: cal.id }, true, cal._src || 'jobb'); toast(`Block ${shortDate(s.date)} ${fmtMin(s.a)}–${fmtMin(s.b)}`); refresh(); }
+  try { await api('addEvent', { title, date: s.date, time: fmtMin(s.a), endTime: fmtMin(s.b), calendarId: cal.id }, true, cal._src || 'jobb'); toast(`${title} ${shortDate(s.date)} ${fmtMin(s.a)}–${fmtMin(s.b)}`); refresh(); }
   catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte blocka – ' + err.message); }
 }
 
@@ -625,6 +630,10 @@ function bind() {
     const cb = e.target.closest('[data-kcolor]');
     if (cb) { e.preventDefault(); return colorPop(cb); }
     if (e.target.closest('[data-kplan]')) { setPref('k_plan', !pref('k_plan', false)); return emit('render'); }
+    const bl = e.target.closest('[data-kblocklen],[data-kblockproj]');
+    if (bl) { const ti = ($('#kbmTitle')?.value || 'Fokustid').trim(); bl.closest('details').open = false; return bl.dataset.kblocklen ? quickBlock(Number(bl.dataset.kblocklen), ti) : quickBlock(120, `${ti} ${bl.dataset.kblockproj}`); }
+    const au = e.target.closest('[data-kauto]');
+    if (au) { const tk = (S.data?.tasks || []).find(x => x.id === au.dataset.kauto); if (!tk) return; const st = curState() || { date: todayStr() }; const d0 = st.date >= todayStr() ? parseYmd(st.date) : new Date(); const sl = freeSlots([...Array(7)].map((_, i) => addDays(d0, i)), 60)[0]; if (!sl) return toast('Ingen ledig timme inom arbetstid den kommande veckan'); return timeBlock(tk, sl.date, fmtMin(sl.a), 60); }
     const t = e.target.closest('[data-kset],[data-kidag],[data-krenset],[data-kdelset],[data-ksaveset],[data-kpanel],[data-kfind],[data-kfindlen],[data-kslotclose],[data-kblock],[data-khidewe],[data-kslot]');
     if (t && t.closest('.kmore')) t.closest('.kmore').open = false;
     if (!t) return;
@@ -836,3 +845,4 @@ export function context(args) {
     .sort((a, b) => String(a.start).localeCompare(String(b.start)));
   return [`Kalender ${mode} ${from} – ${ymd(addDays(r.to, -1))} (set: ${activeSet().name}):`, ...list.slice(0, 60).map(e => `- ${e.allDay ? e.start + ' heldag' : new Date(e.start).toLocaleString('sv-SE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}: ${e.title}${e.location ? ' (' + e.location + ')' : ''}`)].join('\n');
 }
+document.addEventListener('pointerdown', e => { const m = document.querySelector('.kblockm[open]'); if (m && !m.contains(e.target)) m.open = false; });
