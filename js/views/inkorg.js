@@ -1,9 +1,11 @@
-/* INKORG – navet. Allt som landat och behöver en plats: uppgifter och påminnelser i inkorgslistorna,
+/* INKORG – navet. Allt som landat och behöver en plats: olästa meddelanden från Beeper (WhatsApp, Messenger,
+   Instagram, iMessage/SMS, Google Chat …), uppgifter och påminnelser i inkorgslistorna,
    anteckningar i inkorgsmappen, mejl i inkorgen (öppnas i MailPro) och det du sparat för att läsa, titta,
    lyssna på eller köpa. Rutorna överst är filter; listan under visar det valda. Målet är inkorg noll. */
 import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
+import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
@@ -12,7 +14,7 @@ const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] 
 export const inboxTasks = () => inboxAll().filter(t => !strayLink(t));
 export const strayLinks = () => inboxAll().filter(t => strayLink(t));
 export const inboxNotes = () => notes().filter(n => /^\W*(inbox|inkorg)\b/i.test(cleanName(n.folder || '')));
-export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length + strayLinks().length : 0;
+export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length + strayLinks().length + (beeperPossible() ? beeperChats().length : 0) : 0;
 
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
 export async function setDue(id, due) {
@@ -24,6 +26,7 @@ export async function setDue(id, due) {
 
 const FILTERS = [
   { key: 'alla', label: 'Allt', icon: 'inbox' },
+  { key: 'meddelanden', label: 'Meddelanden', icon: 'chat' },
   { key: 'uppgifter', label: 'Uppgifter', icon: 'check' },
   { key: 'mejl', label: 'Mejl', icon: 'mail' },
   { key: 'anteckningar', label: 'Anteckningar', icon: 'note' },
@@ -32,14 +35,43 @@ const FILTERS = [
 let OPEN = '';   // uppgiften vars sorteringsknappar visas
 
 const mailIsMine = t => modeCls(t.mode) !== null;
+const READ = new Set();   // mejl markerade som lästa här, tills inkorgen hämtats på nytt
+const actBtns = (kind, id, src = '', read = false) => `<span class="ik3-acts">
+    <button data-${kind}read="${esc(id)}" data-src="${esc(src)}" ${read ? 'hidden' : ''} title="Markera som läst" aria-label="Markera som läst">${icon('done', 15)}<span>Läst</span></button>
+    <button data-${kind}task="${esc(id)}" data-src="${esc(src)}" title="Gör en uppgift av det" aria-label="Gör uppgift">${icon('check', 15)}<span>Uppgift</span></button>
+    <button data-${kind}open="${esc(id)}" data-src="${esc(src)}" title="Öppna" aria-label="Öppna">${icon('out', 14)}<span>Öppna</span></button></span>`;
 function mailRow(t) {
+  if (READ.has(t.id)) t = { ...t, unread: false };
   const c = contactByEmail(t.fromEmail);
-  return `<a class="ik2-row ik2-mail ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}" href="${esc(t.url)}" title="Öppna i MailPro">
-    <span class="ik2-av" style="${c?.color ? `--av:${c.color}` : ''}">${esc(initials(c?.name || t.from))}</span>
-    <span class="ik2-main"><span class="ik2-top"><b>${esc(c?.name || t.from)}</b><span>${esc(relTime(t.date))}</span></span>
+  return `<div class="ik2-row ik3-row ik2-mail ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}">
+    <a class="ik3-hit" href="${esc(t.url)}" title="Öppna i MailPro">
+    <span class="ik2-av" style="${c?.color ? `--av:${c.color}` : ''}">${esc(initials(c?.name || t.from))}<i class="ik3-net" style="--net:#EA4335" title="Mejl">${icon('mail', 9)}</i></span>
+    <span class="ik2-main"><span class="ik2-top"><b>${esc(c?.name || t.from)}</b><span class="ik3-when">${esc(relTime(t.date))}</span></span>
       <span class="ik2-t">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</span>
-      <span class="ik2-s">${esc(t.snippet)}</span></span>
-    <span class="ik2-go" aria-hidden="true">${icon('out', 14)}</span></a>`;
+      <span class="ik2-s">${esc(t.snippet)}</span></span></a>
+    ${actBtns('m', t.id, t._src, !t.unread)}</div>`;
+}
+function chatRow(c) {
+  return `<div class="ik2-row ik3-row unread" data-chat="${esc(c.id)}">
+    <button class="ik3-hit" data-bopen="${esc(c.id)}" title="Öppna i Beeper">
+    <span class="ik2-av" style="--av:${esc(c.color)}">${esc(initials(c.title))}<i class="ik3-net" style="--net:${esc(c.color)}" title="${esc(c.net)}">${icon('chat', 9)}</i></span>
+    <span class="ik2-main"><span class="ik2-top"><b>${esc(c.title)}</b><span class="ik3-badge" style="--net:${esc(c.color)}">${esc(c.net)}</span><span class="ik3-when">${esc(relTime(c.date))}</span></span>
+      <span class="ik2-s">${c.from ? `<b>${esc(c.from)}:</b> ` : ''}${esc(c.text || '…')}</span></span>
+    ${c.unread > 1 ? `<i class="ik3-n">${c.unread}</i>` : ''}</button>
+    ${actBtns('b', c.id)}</div>`;
+}
+function beeperBody(f) {
+  const st = beeperState(), cs = beeperChats();
+  if (!st.connected || st.error === 'token') return `<form class="ik3-setup" data-bsetup>
+      <p><b>Koppla Beeper</b> så hamnar olästa meddelanden från WhatsApp, Messenger, Instagram, SMS och Google Chat här.
+      Skapa en token i Beeper under <i>Settings → Integrations → Approved connections</i> och klistra in den.${st.error === 'token' ? ' <b>Den sparade token fungerade inte.</b>' : ''}</p>
+      <div class="ik3-in"><input type="password" autocomplete="off" placeholder="Beeper-token" aria-label="Beeper-token"><button class="btn solid sm">Koppla</button></div>
+      <p class="hint">Token sparas bara i den här webbläsaren. Beeper Desktop måste vara igång på den här datorn.</p></form>`;
+  if (!cs.length && st.error === 'offline') return `<div class="mp-empty">${icon('chat', 20)}<span>Beeper Desktop svarar inte. Starta Beeper, eller tillåt att KC når enheter i lokala nätverket om webbläsaren frågar.</span></div>`;
+  if (!cs.length && st.loading) return `<div class="mp-empty">${icon('chat', 20)}<span>Hämtar meddelanden …</span></div>`;
+  if (!cs.length) return `<div class="mp-empty">${icon('done', 20)}<span>Inga olästa meddelanden</span></div>`;
+  const max = f === 'meddelanden' ? 50 : 6;
+  return cs.slice(0, max).map(chatRow).join('') + (cs.length > max ? `<a class="oc-more" href="#/inkorg/meddelanden">${cs.length - max} till</a>` : '');
 }
 function noteRow(n) {
   return `<a class="ik2-row" href="#/anteckning/${encodeURIComponent(n.id)}"><span class="ik2-ic">${icon('note', 16)}</span>
@@ -78,7 +110,8 @@ export function render(el, args = []) {
   const saved = FACK.map(k => ({ f: k, items: fackItems(k.key) }));
   const strays = strayLinks();
   const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length + strays.length;
-  const count = { alla: ts.length + ns.length + ms.length + nSaved, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
+  const bOn = beeperPossible(), cs = bOn ? beeperChats() : [];
+  const count = { alla: ts.length + ns.length + ms.length + nSaved + cs.length, meddelanden: cs.length, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
   const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
   const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
   const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
@@ -93,16 +126,18 @@ export function render(el, args = []) {
   const savedBody = strayBody + [...ls.slice(0, 6).map(letterRow), ...saved.flatMap(x => x.items.slice(0, f === 'sparat' ? 20 : 3).map(t => savedRow(t, x.f)))].join('')
     || none('Inget sparat. Dela en länk till KC från iPhone, eller klistra in den i Fånga.', 'book');
   const parts = {
+    meddelanden: () => sec('meddelanden', 'Meddelanden', 'chat', cs.length, beeperBody(f), beeperState().connected ? `<span class="mp-hint">Via Beeper</span><button class="qb icon sm" data-breload title="Hämta igen">${icon('refresh', 13)}</button>` : ''),
     uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
     mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody, `<span class="mp-hint">Öppnas i MailPro</span>`),
     anteckningar: () => sec('anteckningar', 'Anteckningar', 'note', ns.length, noteBody),
     sparat: () => sec('sparat', 'Sparat att läsa, titta, lyssna, köpa', 'book', nSaved, savedBody, `<a class="qb icon sm" href="#/las" title="Öppna läslistan">${icon('out', 13)}</a>`),
   };
-  const order = f === 'alla' ? ['uppgifter', 'mejl', 'sparat', 'anteckningar'] : [f];
+  const order = (f === 'alla' ? ['meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn);
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} saker att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
-    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
+    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
+  bindInbox(el, ms);
   el.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', () => store.set('ik_filter', a.dataset.filter)));
   el.querySelectorAll('[data-sort]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); OPEN = OPEN === b.dataset.sort ? '' : b.dataset.sort; emit('render'); });
   el.querySelectorAll('[data-due]').forEach(b => b.onclick = e => { e.stopPropagation(); OPEN = ''; setDue(b.dataset.id, b.dataset.due); });
@@ -120,4 +155,22 @@ export function render(el, args = []) {
 export function context() {
   const ts = inboxTasks(), ms = mailInbox().filter(mailIsMine);
   return `Min inkorg: ${ts.length} osorterade uppgifter: ${ts.slice(0, 30).map(t => t.title).join('; ')}. Mejl i inkorgen: ${ms.slice(0, 20).map(t => `${t.from}: ${t.subject}`).join('; ')}. Anteckningar i inkorgen: ${inboxNotes().map(n => n.title).join('; ')}.`;
+}
+
+/* ---------- Inbox: läst, uppgift och öppna för meddelanden och mejl ---------- */
+function gone(b) { const r = b.closest('.ik3-row'); if (r) r.classList.add('gone'); }
+function bindInbox(el, ms) {
+  const on = (sel, fn) => el.querySelectorAll(sel).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(b); });
+  on('[data-bopen]', b => beeperOpen(b.dataset.bopen));
+  on('[data-bread]', b => { gone(b); beeperRead(b.dataset.bread); });
+  on('[data-btask]', b => { b.disabled = true; beeperTask(b.dataset.btask); });
+  on('[data-breload]', () => reloadBeeper());
+  el.querySelector('[data-bsetup]')?.addEventListener('submit', e => { e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (v) { setBeeperToken(v); reloadBeeper(); } });
+  const mail = b => ms.find(t => t.id === b.dataset[Object.keys(b.dataset).find(k => /^m(read|task|open)$/.test(k))] && t._src === b.dataset.src);
+  on('[data-mopen]', b => { const t = mail(b); if (t) location.href = t.url; });
+  on('[data-mtask]', b => { const t = mail(b); if (!t) return; b.disabled = true;
+    addInboxTask(`Mejl: ${t.subject}`, [`Från ${t.from}${t.fromEmail ? ' <' + t.fromEmail + '>' : ''}`, t.snippet ? `"${t.snippet}"` : '', `Tråd: ${t.id}`, `Öppna i MailPro: mailpro://thread/${t.id}`, t.web || ''].filter(Boolean).join('\n'), t._src); });
+  on('[data-mread]', async b => { const t = mail(b); if (!t) return; const r = b.closest('.ik3-row'); r?.classList.remove('unread'); b.hidden = true;
+    try { await api('mailMarkRead', { id: t.id }, true, t._src); READ.add(t.id); toast('Mejlet är markerat som läst'); }
+    catch (e) { r?.classList.add('unread'); b.hidden = false; toast(/okänd action/.test(e.message) ? 'Lägg in mailMarkRead i Apps Script först (se Inbox.gs).' : 'Gick inte – ' + e.message); } });
 }
