@@ -1,0 +1,108 @@
+/* =====================================================================
+   BENTO – sista lagret i KC:s formspråk (261212). Laddas allra sist.
+   En skala för rundning, luft och text; samma ruta överallt; tydligare kontrast;
+   synligt tangentbordsfokus; rutnät som fyller bredden i översiktsvyerna.
+   Regeln: duk (grå) för det som navigerar, rutor (vita) för innehåll, färg från etiketter.
+   ===================================================================== */
+:root {
+  /* rundning: ruta, kort inne i en ruta, kontroll */
+  --r-tile: 22px; --r-card: 14px; --r-ctl: 10px;
+  --tile-r: var(--r-tile); --tile-r-sm: var(--r-tile);
+  /* luft */
+  --gap: 14px; --pad: 18px 20px; --page: 1280px;
+  /* text: tredje nivån mörkare än förut så att metadata går att läsa (WCAG AA mot vitt) */
+  --ink-3: #727277;
+  --focus: color-mix(in srgb, #3A78D6 70%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink-3: #8C8C93; --focus: color-mix(in srgb, #7FA8F0 75%, transparent); }
+}
+
+/* ---------- tangentbord: syns alltid var man är ---------- */
+:where(a, button, input, select, textarea, [tabindex], summary):focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px; border-radius: max(6px, var(--r-ctl));
+}
+.nav a:focus-visible, .seg button:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- sidan: samma bredd och samma rubrik i alla vyer ---------- */
+@media (min-width: 900px) {
+  .view { padding-inline: max(40px, calc((100% - var(--page)) / 2)); }
+  .view > * { max-width: var(--page); }
+  .os.mp { max-width: var(--page); }
+}
+.vhead h1, .tp-hh, .kbar h1 { font-size: 32px; font-weight: 720; letter-spacing: -.024em; line-height: 1.12; }
+.vhead .vsub { font-size: 13.5px; color: var(--ink-3); margin-top: 5px; }
+@media (max-width: 899px) { .vhead h1, .tp-hh, .kbar h1 { font-size: 28px; } }
+.crumb { font-size: 12.5px; color: var(--ink-3); }
+
+/* ---------- rutan: en sorts ruta överallt ---------- */
+.tile, .oc, .hw, .ntile, .nfold, .pgroup, .fcard2, .hz, .pcard, .card, .dw, .up-day, .rtile,
+.bt, .ik2-sec, .rd-art, .mf, .hj-col, .vk-card, .ptab .w, .tpmain, .kmainwrap {
+  background: var(--tile); box-shadow: var(--emb); border: 0; border-radius: var(--r-tile);
+}
+.ptab .w, .hj-col, .vk-card, .pgroup { padding: var(--pad); }
+/* kort inne i rutor och små rutor */
+.ik2-tile, .fcard, .flink, .vk-miss, .os-proj > a, .mt-it { border-radius: var(--r-card); }
+/* klickbara rutor lyfter lite */
+a.pcard, a.bt, button.hw, a.hz, .ntile, .fcard2, .os-proj > a {
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+@media (hover: hover) {
+  a.pcard:hover, a.bt:hover, button.hw:hover, a.hz:hover, .ntile:hover, .fcard2:hover, .os-proj > a:hover { box-shadow: var(--emb-h); transform: translateY(-1px); }
+}
+
+/* rubriken i en ruta: samma storlek, ikon i andra nivån, siffra som liten kapsel */
+.bt-h, .w > h3, .w > header h3, .hj-col h2, .hj-col h3, .ik2-sec h3, .pgroup h3, .vk-card h2 {
+  font-size: 15px; font-weight: 650; letter-spacing: -.005em; color: var(--ink);
+}
+.w > h3, .w > header { margin: 0 0 10px; }
+.bt .cnt, .ik2-sec .cnt, .hj-col .cnt, .w .cnt {
+  font-size: 11.5px; font-weight: 600; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- kontroller: samma höjd och rundning ---------- */
+.btn, .qb { min-height: 32px; border-radius: var(--r-ctl); }
+.seg, .seg.small, nav.ptabs, .chips.filters { border-radius: calc(var(--r-ctl) + 2px); }
+nav.ptabs { background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 3px; gap: 2px; display: inline-flex; flex-wrap: wrap; }
+nav.ptabs a, nav.ptabs button { border-radius: var(--r-ctl); }
+nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--ink); }
+.tsearch, .nsearch, input.wide { border-radius: var(--r-ctl) !important; min-height: 38px; }
+
+/* ---------- översikter som bento-rutnät ---------- */
+/* Projekt: rutor som fyller bredden, det viktigaste projektet får dubbel bredd */
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--gap); }
+.pcard { padding: var(--pad); min-height: 150px; display: flex; flex-direction: column; gap: 6px; }
+.pcard .pc-stats { margin-top: auto; padding-top: 8px; }
+.pcard h2, .pcard h3 { font-size: 18px; letter-spacing: -.012em; }
+@media (min-width: 900px) {
+  .pcards > .pcard:first-child:nth-last-child(n+3) { grid-column: span 2; }
+  .pcards > .pcard:first-child:nth-last-child(n+3) h2,
+  .pcards > .pcard:first-child:nth-last-child(n+3) h3 { font-size: 22px; }
+}
+/* Andra hjärnan: fyra rutor bredvid varandra, två på smalare skärm */
+.hj { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+@media (max-width: 1180px) { .hj { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .hj { grid-template-columns: minmax(0, 1fr); } }
+/* Horisont: veckokorten som jämna rutor */
+.hw-grid { gap: var(--gap); }
+.hw { border-radius: var(--r-tile) !important; padding: 16px 18px; }
+.hw.on { box-shadow: 0 0 0 2px var(--ink); }
+/* Personer: grupper som rutor */
+.pgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--gap); }
+/* Projektsidan: rutorna i översikten får samma luft */
+.ptab { gap: var(--gap); }
+.pstrip > * { border-radius: var(--r-card); }
+/* Veckan: korten följer rutan */
+.vk-card { padding: 22px 24px; }
+
+/* ---------- tomma lägen: lugna och lika ---------- */
+.empty, .ml-empty, .dk-empty { color: var(--ink-3); font-size: 13.5px; }
+
+/* ---------- sidolisten: tona ut nederkanten när menyn går att rulla ---------- */
+@media (min-width: 900px) {
+  .side-open .side .nav { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); scrollbar-width: thin; }
+}

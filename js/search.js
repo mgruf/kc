@@ -23,6 +23,7 @@ const COMMANDS = [
   ['Byt till privatläge', () => { S.mode = 'privat'; store.set('mode', 'privat'); emit('render'); }],
   ['Uppdatera nu', () => refresh()],
   ['Koppla källor (jobb/privat)', () => openSetup()],
+  ['Anpassa menyn: byt namn, flytta, dölj, lägg till', () => import('./meny.js').then(m => m.openNavEditor())],
 ];
 
 const PAGES = [['Idag', 'idag'], ['Kalender', 'kalender/vecka'], ['Uppgifter', 'uppgifter'], ['Anteckningar', 'anteckningar'], ['Personer', 'personer'], ['Horisont', 'horisont'],
