@@ -19,8 +19,11 @@ let slots = null;             // { len, list: [{date, a, b}] } – förslag frå
 let quickText = '';           // snabbinmatningen överlever omritningar
 
 const isDesk = () => window.innerWidth >= 900;
+const isLand = () => !isDesk() && matchMedia('(orientation: landscape) and (max-height: 600px)').matches;
+matchMedia('(orientation: landscape)').addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) setTimeout(() => emit('render'), 60); });
 function state(args) {
-  const mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'manad');   // iPhone: kompakt månad + lista (som Fantastical) som standard
+  let mode = MODES.some(m => m[0] === args[0]) ? args[0] : (isDesk() ? 'vecka' : 'manad');   // iPhone: lista med utfällbar månad som standard
+  if (isLand() && mode !== 'dag') mode = 'vecka';   // iPhone liggande: veckovy
   let date = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') ? args[1] : todayStr();
   if (mode === 'dag' && hideWE()) { const d = parseYmd(date); if (d.getDay() === 6) date = ymd(addDays(d, 2)); if (d.getDay() === 0) date = ymd(addDays(d, 1)); }
   return { mode, date };
@@ -342,15 +345,18 @@ function agendaHtml(r) {
     const n = all.length + timed.length + sh.length + bd.length + ts.length + sl.length;
     const w = weatherOn(s);
     out += `<div class="kag ${s === t ? 'today' : ''} ${n ? '' : 'emptyday'}">
-      <a class="kag-h" href="#/kalender/dag/${s}"><b>${x.getDate()}</b><span>${DAYS[x.getDay()]}${s === t ? ' · idag' : ''}</span>${w ? `<small>${Math.round(w.max)}° ${esc(WX(w.code))}</small>` : ''}</a>
+      <a class="kag-h" href="#/kalender/dag/${s}"><b>${x.getDate()}</b><span>${DAYS[x.getDay()]}${s === t ? ' · idag' : ''}</span>${x.getDay() === 1 || x === r.days[0] ? `<em class="kag-wk">v.${week(x)}</em>` : ''}${w ? `<small>${Math.round(w.max)}° ${esc(WX(w.code))}</small>` : ''}</a>
       <div class="kag-b">
         ${sh.map(({ p, x: sd }) => `<a class="item" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}"><div class="time">Dag ${sd.day}</div><div class="main"><div class="title">${esc(sd.note || 'Inspelning')}<span class="tags">${tagHtml([p.tag])}</span></div><div class="sub">${esc(sd.hours || '')}</div></div></a>`).join('')}
-        ${[...all, ...timed].map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
+        ${all.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
+            <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
+            <div class="sub">${e.allDay ? '' : hhmm(e.start) + '–' + hhmm(e.end) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
+        ${bd.map(b => `<div class="item kbday"><div class="time">${icon('gift', 14)}</div><div class="main"><div class="title">${esc(b.title)} fyller år</div></div></div>`).join('')}
+        ${timed.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
             <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
             <div class="sub">${e.allDay ? '' : hhmm(e.start) + '–' + hhmm(e.end) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
         ${sl.map(z => `<button class="item kslot-row" data-kslot="${s}|${z.a}|${z.b}"><div class="time">${fmtMin(z.a)}</div><div class="main"><div class="title">Ledigt ${fmtMin(z.a)}–${fmtMin(z.b)}</div><div class="sub">Klicka för att boka</div></div></button>`).join('')}
         ${ts.map(x2 => taskRow(x2, { noList: true })).join('')}
-        ${bd.map(b => `<div class="item"><div class="time">◦</div><div class="main"><div class="title">${esc(b.title)} fyller år</div></div></div>`).join('')}
         ${n ? '' : '<p class="empty">Inget inplanerat.</p>'}
       </div></div>`;
   });
@@ -376,18 +382,23 @@ function planHtml(r, mode) {
 /** iPhone: kompakt månadsrutnät med prickar överst, under det en tät lista från vald dag (som Fantastical/Calendars). */
 function mobMonth(r, date) {
   const t = todayStr();
-  const head = ['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<div class="kmm-h">${x}</div>`).join('');
+  const open = pref('k_mobgrid', false);
+  const head = '<div class="kmm-h kmm-w">v</div>' + ['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<div class="kmm-h">${x}</div>`).join('');
   const weeks = Math.ceil(r.days.filter((x, i) => i < 7 || x.getMonth() === r.month).length / 7);
-  const cells = r.days.slice(0, weeks * 7).map(x => {
+  const selW = Math.max(0, r.days.findIndex(x => ymd(x) === date)) / 7 | 0;
+  const shown = open ? r.days.slice(0, weeks * 7) : r.days.slice(selW * 7, selW * 7 + 7);
+  const cells = shown.map((x, i) => {
     const s = ymd(x);
     const list = [...allDayOn(s), ...timedOn(s)];
     const dots = list.slice(0, 4).map(e => `<i style="--tc:${edge(e)}"></i>`).join('') + (shootOn(s).length ? `<i style="--tc:#D5352B"></i>` : '');
     const due = (S.data?.tasks || []).filter(visible).some(x2 => x2.due === s && !S.done[x2.id]);
-    return `<button class="kmm-c ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${s === date ? 'sel' : ''}" data-kpick="${s}" aria-label="${x.getDate()} ${MONTHS[x.getMonth()]}"><b>${x.getDate()}</b><span class="kmm-d">${dots}${due ? '<i class="tk"></i>' : ''}</span></button>`;
+    return (i % 7 === 0 ? `<div class="kmm-wk">${week(x)}</div>` : '') + `<button class="kmm-c ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${s === date ? 'sel' : ''}" data-kpick="${s}" aria-label="${x.getDate()} ${MONTHS[x.getMonth()]}"><b>${x.getDate()}</b><span class="kmm-d">${dots}${due ? '<i class="tk"></i>' : ''}</span></button>`;
   }).join('');
   const d = parseYmd(date);
   const days = [...Array(10)].map((_, i) => addDays(d, i));
-  return `<div class="kmm"><div class="kmm-g">${head}${cells}</div></div><div class="kmm-list kagenda">${agendaHtml({ days })}</div>`;
+  return `<div class="kmm ${open ? 'open' : ''}"><div class="kmm-g">${head}${cells}</div>
+    <button class="kmm-tog" data-kgrid aria-expanded="${open}">${open ? 'Fäll ihop månaden' : 'Visa hela månaden'}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="${open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="kmm-list kagenda">${agendaHtml({ days })}</div>`;
 }
 
 function monthHtml(r, date) {
@@ -574,6 +585,7 @@ let bound = false, drag = null, create = null, suppressClick = false;
 function bind() {
   if (bound) return; bound = true;
   // iPhone-månad: tryck på en dag för att visa den i listan
+  document.addEventListener('click', e => { if (e.target.closest('[data-kgrid]')) { setPref('k_mobgrid', !pref('k_mobgrid', false)); emit('render'); } });
   document.addEventListener('click', e => { const b = e.target.closest('[data-kpick]'); if (!b) return; e.preventDefault(); location.hash = '#/kalender/manad/' + b.dataset.kpick; });
 
   // Snabbinmatning

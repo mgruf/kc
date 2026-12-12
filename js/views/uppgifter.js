@@ -152,10 +152,27 @@ export function render(el, args) {
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
+      ${mobBar(v)}
       <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1><span class="tpn">${n}</span><span class="sp"></span>${menu}</header>
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
-    </div></div>`;
+    </div></div>
+    <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
   bind(el, v);
+  const sh = el.querySelector('#tpSheet');
+  el.querySelectorAll('[data-tpsheet]').forEach(b => b.onclick = () => sh.showModal());
+  sh.querySelector('[data-tpsheetclose]').onclick = () => sh.close();
+  sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('a[href]')) sh.close(); });
+}
+
+/** iPhone: en smal rad med de smarta listorna och en knapp som öppnar alla listor, personer och kontexter. */
+function mobBar(v) {
+  const all = allOpen();
+  const cnt = k => all.filter(t => inBuiltin(k, t)).length;
+  const custom = !TILES.some(x => x[0] === v.raw);
+  return `<nav class="tpmbar" aria-label="Filter">
+    <button class="tpm-menu ${custom ? 'on' : ''}" data-tpsheet aria-label="Listor, personer och kontexter">${icon('panel', 15)}<span>${custom ? esc(v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v)) : 'Listor'}</span></button>
+    ${TILES.filter(x => x[0] !== 'klart').map(([k, l, ic, c]) => { const n = cnt(k); return `<a class="tpm-p ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><i></i>${l}${n ? `<b>${n}</b>` : ''}</a>`; }).join('')}
+  </nav>`;
 }
 
 const defGroup = v => ['alla', 'tagg', 'smart', 'planerade', 'person', 'flaggade'].includes(v.kind) ? 'datum' : 'ingen';
@@ -164,7 +181,7 @@ const TILES = [
   ['idag', 'Idag', 'sun', '#3A78D6'], ['planerade', 'Planerade', 'calendar', '#D4497E'], ['alla', 'Alla', 'all', '#5E584E'], ['flaggade', 'Flaggade', 'flag', '#E8833A'],
   ['vantar', 'Väntar på', 'clock', '#D98A1F'], ['forsenade', 'Försenade', 'flame', '#D5352B'], ['klart', 'Avklarade', 'done', '#11A27F'],
 ];
-function sideHtml(v) {
+function sideHtml(v, allPeople = false) {
   const all = allOpen();
   const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
   const a = (raw, label, icon, n, extra = '') => `<a href="#/uppgifter/${encodeURIComponent(raw)}" class="${v.raw === raw ? 'on' : ''}" ${extra}><span class="ic">${icon}</span><span class="lb">${esc(label)}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`;
@@ -178,7 +195,7 @@ function sideHtml(v) {
     <div class="grp"><span>Kontexter</span><button data-newctx title="Ny kontext">+</button></div>
     ${allContexts().map(c => a('kontext:' + c, c, `<i class="rl-ic ctx" style="--tc:${tagColor(':' + c.toLowerCase())}">${icon('target', 12)}</i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('') || '<p class="tpempty">Skriv :telefon, :dator … i en uppgift, eller tryck +.</p>'}
     ${(() => { const cnt = {}; all.forEach(t => { const c = contactOf(t); if (c) (cnt[personKey(c)] ||= { c, n: 0 }).n++; });
-      const ps = Object.values(cnt).sort((x, y) => y.n - x.n); const show = pref('t2_allpeople', false) ? ps : ps.slice(0, 8);
+      const ps = Object.values(cnt).sort((x, y) => y.n - x.n); const show = allPeople || pref('t2_allpeople', false) ? ps : ps.slice(0, 8);
       return ps.length ? `<div class="grp"><span>Personer</span></div>${show.map(({ c, n }) => a('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 20, false), n)).join('')}${ps.length > 8 ? `<button class="tpmore-b" data-allpeople>${pref('t2_allpeople', false) ? 'Visa färre' : `Visa alla ${ps.length}`}</button>` : ''}` : ''; })()}
     <details class="tpmore" ${v.kind === 'tagg' || v.kind === 'smart' ? 'open' : ''}><summary>Etiketter och smarta listor</summary>
       ${tags.slice(0, 30).map(([g, n]) => a('tagg:' + g.slice(1), g.slice(1), `<i class="hash" style="--tc:${tagColor(g)}">#</i>`, n)).join('')}
