@@ -858,14 +858,17 @@ document.addEventListener('pointerdown', e => { const m = document.querySelector
 
 
 /* ---------- Redigera kalender-set (dec 2026): allt på ett ställe, inga prompt-rutor ---------- */
-let SE_SEL = null;
-function seSave(sets) { setPref('k_sets', sets); emit('render'); }
-function seOrder(ids) { setPref('k_setorder', ids); emit('render'); }
+let SE_SEL = null, SE_DIRTY = false;
+// Kalendern bakom ritas om först när redigeraren stängs – annars blir varje klick segt (hela vyn + appen ritas om).
+const seDirty = () => { SE_DIRTY = true; };
+function seSave(sets) { setPref('k_sets', sets); seDirty(); }
+function seOrder(ids) { setPref('k_setorder', ids); seDirty(); }
 function openSetEditor(createNew) {
   let d = $('#ksetDlg');
   if (!d) {
     document.body.insertAdjacentHTML('beforeend', '<dialog id="ksetDlg" class="sheet kset-dlg" aria-label="Kalender-set"><div id="ksetBody"></div></dialog>');
     d = $('#ksetDlg'); bindSetEditor(d);
+    d.addEventListener('close', () => { if (SE_DIRTY) { SE_DIRTY = false; emit('render'); } });
   }
   SE_SEL = effSet('k_set');
   if (createNew) SE_SEL = seNew();
@@ -876,7 +879,7 @@ function openSetEditor(createNew) {
 function seNew() {
   const n = userSets().length + 1;
   const s = { id: 's' + Date.now().toString(36), name: 'Nytt set' + (n > 1 ? ' ' + n : ''), cals: [...shownCals()] };
-  setPref('k_sets', [...userSets(), s]); pickSet('k_set', s.id); emit('render');
+  setPref('k_sets', [...userSets(), s]); pickSet('k_set', s.id); seDirty();
   return s.id;
 }
 function seRender() {
@@ -902,7 +905,7 @@ function seRender() {
         ${grp('jobb')}${grp('privat')}</div></div>`;
 }
 function seSetCals(id, fn) {
-  if (id === 'alla') { const cur = new Set(calendars().map(c => c.id).filter(x => !hiddenCals().has(x))); fn(cur); setPref('k_hidden', calendars().map(c => c.id).filter(x => !cur.has(x))); emit('render'); return; }
+  if (id === 'alla') { const cur = new Set(calendars().map(c => c.id).filter(x => !hiddenCals().has(x))); fn(cur); setPref('k_hidden', calendars().map(c => c.id).filter(x => !cur.has(x))); seDirty(); return; }
   seSave(userSets().map(s => { if (s.id !== id) return s; const c = new Set(s.cals); fn(c); return { ...s, cals: [...c] }; }));
 }
 function bindSetEditor(d) {
@@ -911,16 +914,16 @@ function bindSetEditor(d) {
     if (e.target === d || e.target.closest('[data-seclose]')) return d.close();
     const t = e.target.closest('[data-seadd],[data-seidag],[data-sehide],[data-sedel],[data-seall],[data-senone],[data-sesel]'); if (!t) return;
     if (t.hasAttribute('data-seadd')) { SE_SEL = seNew(); seRender(); const i = d.querySelector(`[data-sename="${SE_SEL}"]`); i?.focus(); i?.select(); return; }
-    if (t.dataset.seidag) { pickSet('k_set_idag', t.dataset.seidag); emit('render'); return seRender(); }
-    if (t.dataset.sehide) { const h = new Set(pref('k_sethide', [])); h.has(t.dataset.sehide) ? h.delete(t.dataset.sehide) : h.add(t.dataset.sehide); setPref('k_sethide', [...h]); emit('render'); return seRender(); }
+    if (t.dataset.seidag) { pickSet('k_set_idag', t.dataset.seidag); seDirty(); return seRender(); }
+    if (t.dataset.sehide) { const h = new Set(pref('k_sethide', [])); h.has(t.dataset.sehide) ? h.delete(t.dataset.sehide) : h.add(t.dataset.sehide); setPref('k_sethide', [...h]); seDirty(); return seRender(); }
     if (t.dataset.sedel) { if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Ta bort?'; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = '×'; } }, 3000); return; }
-      const id = t.dataset.sedel; setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) pickSet('k_set', 'alla'); if (SE_SEL === id) SE_SEL = 'alla'; emit('render'); return seRender(); }
+      const id = t.dataset.sedel; setPref('k_sets', userSets().filter(x => x.id !== id)); if (pref('k_set') === id) pickSet('k_set', 'alla'); if (SE_SEL === id) SE_SEL = 'alla'; seDirty(); return seRender(); }
     if (t.dataset.seall || t.dataset.senone) { const m = t.dataset.seall || t.dataset.senone, ids = calendars().filter(c => (c.mode || 'jobb') === m).map(c => c.id); seSetCals(SE_SEL, c => ids.forEach(x => t.dataset.seall ? c.add(x) : c.delete(x))); return seRender(); }
-    if (t.dataset.sesel && !e.target.closest('input,button')) { SE_SEL = t.dataset.sesel; pickSet('k_set', SE_SEL); emit('render'); return seRender(); }
+    if (t.dataset.sesel && !e.target.closest('input,button')) { SE_SEL = t.dataset.sesel; return seRender(); }
   });
   d.addEventListener('change', e => { const c = e.target.closest('[data-secal]'); if (c) { seSetCals(SE_SEL, s => c.checked ? s.add(c.dataset.secal) : s.delete(c.dataset.secal)); } });
   d.addEventListener('input', e => { const i = e.target.closest('[data-sename]'); if (!i) return; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); });
-  d.addEventListener('focusout', e => { const i = e.target.closest?.('[data-sename]'); if (!i) return; if (!i.value.trim()) { i.value = 'Namnlöst set'; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); } emit('render'); seRender(); });
+  d.addEventListener('focusout', e => { const i = e.target.closest?.('[data-sename]'); if (!i) return; if (!i.value.trim()) { i.value = 'Namnlöst set'; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); } seDirty(); seRender(); });
   d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-sename]')) { e.preventDefault(); e.target.blur(); } });
   d.addEventListener('focusin', e => { const i = e.target.closest?.('[data-sename]'); if (i && SE_SEL !== i.dataset.sename) { SE_SEL = i.dataset.sename; d.querySelectorAll('.kse-s').forEach(r => r.classList.toggle('on', r.dataset.sesel === SE_SEL)); } });
   d.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-sesel]'); if (!r) return; dragId = r.dataset.sesel; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
@@ -932,5 +935,5 @@ function bindSetEditor(d) {
   let id = null;
   document.addEventListener('dragstart', e => { const b = e.target.closest?.('.ksetbar [data-kset]'); if (!b) return; id = b.dataset.kset; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); });
   document.addEventListener('dragover', e => { if (!id) return; const b = e.target.closest?.('.ksetbar [data-kset]'), dr = document.querySelector(`.ksetbar [data-kset="${id}"]`); if (!b || !dr || b === dr) return; e.preventDefault(); const r = b.getBoundingClientRect(); b.parentElement.insertBefore(dr, e.clientX > r.left + r.width / 2 ? b.nextSibling : b); });
-  document.addEventListener('dragend', () => { if (!id) return; id = null; const shown = [...document.querySelectorAll('.ksetbar [data-kset]')].map(x => x.dataset.kset); const rest = allSets().map(x => x.id).filter(x => !shown.includes(x)); seOrder([...shown, ...rest]); });
+  document.addEventListener('dragend', () => { if (!id) return; id = null; const shown = [...document.querySelectorAll('.ksetbar [data-kset]')].map(x => x.dataset.kset); const rest = allSets().map(x => x.id).filter(x => !shown.includes(x)); setPref('k_setorder', [...shown, ...rest]); emit('render'); });
 })();
