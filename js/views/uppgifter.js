@@ -12,6 +12,15 @@ import { preCapture } from '../capture.js';
 import { RULES, recurOf, withRule, afterComplete, normRule } from '../recur.js';
 
 // ---------- data ----------
+// Antal öppna deluppgifter per förälder – räknas en gång per omritning (förut: alla uppgifter genomsöktes för varje rad).
+let _kids = null, _kidsSrc = null, _kidsDone = -1;
+function kidCount() {
+  const src = S.data?.tasks || [], dn = Object.keys(S.done).length;
+  if (_kids && _kidsSrc === src && _kidsDone === dn) return _kids;
+  _kids = new Map(); _kidsSrc = src; _kidsDone = dn;
+  for (const x of src) if (x.parent && !S.done[x.id]) _kids.set(x.parent, (_kids.get(x.parent) || 0) + 1);
+  return _kids;
+}
 const today = () => todayStr();
 const weekEnd = () => ymd(addDays(new Date(), 6));
 const allOpenAll = () => (S.data?.tasks || []).filter(visible);
@@ -291,7 +300,7 @@ function row(t, opt = {}) {
   const links = (t.links || []).filter(x => x.type !== 'email').slice(0, 2), url = urlOf(t);
   const tm = timeOf(t), pr = prioOf(t), fl = flagOf(t);
   const date = done ? (t.completed ? relTime(t.completed) : '') : t.due ? dayLabel(t.due) + (tm ? ' ' + tm : '') : isWaitingLong(t) ? `väntat ${Math.floor((Date.now() - new Date(t.updated)) / 864e5)} d` : '';
-  const dl = done ? '' : deadlineOf(t), kids = opt.child ? 0 : (S.data?.tasks || []).filter(x => x.parent === t.id && !S.done[x.id]).length;
+  const dl = done ? '' : deadlineOf(t), kids = opt.child ? 0 : kidCount().get(t.id) || 0;
   const showList = !opt.child && (opt.showList || CUR?.kind !== 'lista');
   const open = OPEN === t.id && !opt.done && !opt.board;
   const dleft = dl ? Math.round((parseYmd(dl) - parseYmd(today())) / 864e5) : null;

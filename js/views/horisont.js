@@ -1,6 +1,6 @@
 /* HORISONT – överblick först: projektens tidslinje och veckokort. Klick på en vecka visar dagarna. */
 import {
-  S, esc, ymd, parseYmd, addDays, week, monday, DAYS, MONTHS, eventsOnce as events, tasks, notes, tagDate, cfgProjects, visible, activeProjects, evOnDay, ensureRange, tagHtml, tagColor, emit, cleanTitle, hhmm,
+  S, esc, ymd, parseYmd, addDays, week, monday, DAYS, MONTHS, eventsOnce as events, tasks, notes, tagDate, cfgProjects, visible, activeProjects, evOnDay, eventsByDay, ensureRange, tagHtml, tagColor, emit, cleanTitle, hhmm,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, head, pref, setPref } from '../ui.js';
 
@@ -12,12 +12,13 @@ function ctxData() {
   const match = x => !f || (x.tags || []).includes(f);
   return {
     f, evs: events().filter(match), ts: tasks().filter(match), ns: notes().filter(match),
+    get byDay() { return this._bd ||= eventsByDay(this.evs); },
     cps: cfgProjects().filter(visible).filter(p => !f || p.tag === f).filter(p => !activeProjects().every(a => a.tag !== p.tag)),
   };
 }
 
 function dayParts(c, s) {
-  const de = c.evs.filter(e => evOnDay(e, s)), dt = c.ts.filter(x => x.due === s), dn = c.ns.filter(n => (n.tags || []).some(g => tagDate(g) === s));
+  const de = (c.byDay.get(s) || []).filter(e => evOnDay(e, s)), dt = c.ts.filter(x => x.due === s), dn = c.ns.filter(n => (n.tags || []).some(g => tagDate(g) === s));
   const marks = c.cps.flatMap(p => [
     ...(p.shootDays || []).filter(x => x.date === s).map(x => ({ p, kind: 'shoot', name: `Inspelning dag ${x.day}`, x })),
     ...(p.deadlines || []).filter(x => x.date === s).map(x => ({ p, kind: 'deadline', name: x.name, x })),
@@ -80,7 +81,7 @@ function weekCard(c, m) {
     <div class="hw-bars">${parts.map((p, i) => `<i class="${ymd(days[i]) === t ? 'td' : ''} ${p.marks.length ? 'mk' : ''}" style="height:${Math.round(8 + p.n / max * 40)}px" title="${DAYS[days[i].getDay()]}: ${p.n}"></i>`).join('')}</div>
     <div class="hw-l">${['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
     <div class="hw-hl">${hl.map(h => `<div>${h.html}</div>`).join('') || `<div class="hw-calm">${n ? 'Inga milstolpar' : 'Lugn vecka'}</div>`}</div>
-    <div class="hw-f">${evN} möten · ${tN} uppgifter</div></button>`;
+    <div class="hw-f">${evN} ${evN === 1 ? "möte" : "möten"} · ${tN} ${tN === 1 ? "uppgift" : "uppgifter"}</div></button>`;
 }
 
 export function render(el) {

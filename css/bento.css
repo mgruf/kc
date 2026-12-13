@@ -854,3 +854,6 @@ input.kse-n:focus { border-color: var(--accent, #FF5B45); background: var(--card
 .kset-dlg .kp-hint { font-size: 12px; color: var(--ink-3); line-height: 1.5; margin: 8px 2px 0; }
 .kset-dlg .kp-hint svg { vertical-align: -1px; }
 .kse-g .kp-h { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: none; margin: 4px 0; }
+.kcolpop { z-index: 130 !important; }   /* färgväljaren ska ligga över kalendermenyn (låg under, gick inte klicka) */
+/* Långa uppgiftslistor: hoppa över layout för rader utanför skärmen (märks mest på iPhone) */
+.tprow:not(.open):not(.editing) { content-visibility: auto; contain-intrinsic-size: auto 54px; }

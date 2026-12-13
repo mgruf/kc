@@ -294,7 +294,21 @@ weather();
 refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); loadContacts(); });   // kontakterna hämtas efter första datat så att de inte bromsar starten
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => loadWaiting().then(() => syncWaitingTasks())).catch(() => {}); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Ny version: på iPhone (hemskärms-app) finns ingen ladda om-knapp, så KC letar efter uppdatering när appen öppnas
+// och laddar om sig själv en gång när den nya versionen tagit över – men aldrig mitt i att man skriver.
+if ('serviceWorker' in navigator) {
+  const hadCtrl = !!navigator.serviceWorker.controller; let reloading = false;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60e3);
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || reloading) return;
+    const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) || document.querySelector('dialog[open]'); };
+    const go = () => { if (typing()) return setTimeout(go, 4000); reloading = true; location.reload(); };
+    go();
+  });
+}
 // ---------- ihopfälld sidomeny: raden fälls ut med sitt namn när muspekaren är över (Mathias dec 2026) ----------
 (() => {
   let peek = null;

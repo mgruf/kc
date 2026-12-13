@@ -128,18 +128,24 @@ export async function refresh() {
 
 /** Händelser i ett intervall (för kalender och horisont). Hämtas en gång per intervall. */
 export async function ensureRange(from, to) {
-  const key = from + '|' + to;
-  if (S.loaded[key]) return;
-  S.loaded[key] = true;
+  // Hämtar bara det som inte redan finns (grunddatan täcker igår + ~2 veckor). Hämtar med marginal så att nästa bläddring är gratis,
+  // och ritar bara om när något nytt faktiskt kom. Förut: ny hämtning + extra omritning vid varje bläddring – segt på iPhone.
+  const baseFrom = ymd(addDays(new Date(), -1)), baseTo = ymd(addDays(new Date(), 14));
+  const R = (S.loaded._r ||= []);
+  const covered = (a, b) => (a >= baseFrom && b <= baseTo) || R.some(([x, y]) => a >= x && b <= y);
+  if (!S.data || covered(from, to)) return;
+  const a = ymd(addDays(parseYmd(from), -14)), b = ymd(addDays(parseYmd(to), 35));
+  const iv = [a, b]; R.push(iv);
   const have = new Set([...(S.data?.events || []), ...S.extraEvents].map(e => e._src + e.id + e.start));
+  let added = 0;
   await Promise.all(sources().map(async s => {
     try {
-      const r = await api('range', { from, to }, false, s.id);
-      r.events.forEach(e => { e._src = s.id; if (!have.has(e._src + e.id + e.start)) { S.extraEvents.push(e); have.add(e._src + e.id + e.start); } });
-      (r.birthdays || []).forEach(b => { if (!S.data.birthdays.some(x => x.date === b.date && x.title === b.title)) S.data.birthdays.push(b); });
-    } catch { delete S.loaded[key]; }
+      const r = await api('range', { from: a, to: b }, false, s.id);
+      (r.events || []).forEach(e => { e._src = s.id; if (!have.has(e._src + e.id + e.start)) { S.extraEvents.push(e); have.add(e._src + e.id + e.start); added++; } });
+      (r.birthdays || []).forEach(x => { if (!S.data.birthdays.some(y => y.date === x.date && y.title === x.title)) { S.data.birthdays.push(x); added++; } });
+    } catch { const k = R.indexOf(iv); if (k >= 0) R.splice(k, 1); }
   }));
-  emit('render');
+  if (added) emit('render');
 }
 
 export async function loadContacts(force) {
@@ -217,6 +223,17 @@ export const week = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMon
 export const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 export const hhmm = iso => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const evDay = e => e.allDay ? e.start : ymd(new Date(e.start));
+/** Händelser grupperade per dag (samma regel som evOnDay) – för vyer som annars filtrerar alla händelser för varje dag. */
+export function eventsByDay(list) {
+  const m = new Map(), add = (k, e) => { const l = m.get(k); l ? l.push(e) : m.set(k, [e]); };
+  for (const e of list) {
+    if (!e.allDay) { add(ymd(new Date(e.start)), e); continue; }
+    let d = parseYmd(e.start); const end = String(e.end || e.start); let n = 0;
+    while (ymd(d) < end && n++ < 400) { add(ymd(d), e); d = addDays(d, 1); }
+    if (n === 0) add(e.start, e);
+  }
+  return m;
+}
 export const evOnDay = (e, s) => e.allDay ? (e.start <= s && e.end > s) : ymd(new Date(e.start)) === s;
 export const tagDate = t => { const m = /^#(\d{2})(\d{2})(\d{2})$/.exec(t); return m ? `20${m[1]}-${m[2]}-${m[3]}` : null; };
 export const isDateTag = t => !!tagDate(t);

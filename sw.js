@@ -1,6 +1,6 @@
 // KC: sidan hämtas alltid färsk när nätet finns (så att alla moduler är samma version),
 // och sparas så att KC öppnas även utan nät. Data hämtas alltid av appen själv.
-const V = 'kc-v83';
+const V = 'kc-v84';
 const SHELL = ['./', 'index.html', 'quotes.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-512.png', 'icons/icon-180.png',
   'css/base.css', 'css/views.css', 'css/kalender.css', 'css/produktion.css', 'css/samling.css', 'css/dashboard.css', 'css/uppgifter.css', 'css/manus.css', 'css/mote.css', 'css/vecka.css', 'css/mall.css', 'css/callsheet.css', 'css/plan.css', 'css/plan-app.css', 'css/plan-skin.css', 'css/skin.css', 'css/rum.css', 'css/enhet.css', 'css/inbox.css', 'css/bento.css', 'plan.html', 'js/plan-engine.js', 'js/plan/app.js', 'js/plan/tidy.js', 'js/dpr-pdf.js', 'js/import.js', 'js/plan/jspdf.umd.min.js',
   'js/core.js', 'js/ui.js', 'js/drive.js', 'js/notify.js', 'js/vanor.js', 'js/navet.js', 'js/beeper.js', 'js/main.js', 'js/icons.js', 'js/claude.js', 'js/inline.js', 'js/ritual.js', 'js/capture.js', 'js/meny.js', 'js/search.js', 'js/quickparse.js', 'js/recur.js',
