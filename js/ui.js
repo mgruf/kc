@@ -68,7 +68,7 @@ const DIALOGS = `
   <form id="taskForm">
     <textarea id="tTitle" class="big-input grow" placeholder="Uppgift" rows="1" required></textarea>
     <div class="props">
-      <div class="prop"><span class="pk" title="Var i flödet uppgiften står – skriv =fokus i titeln eller välj här">Status</span><div class="pval"><div class="tagpick stpick" id="tStatus"></div></div></div>
+      <div class="prop"><span class="pk" title="Var i flödet uppgiften står – skriv !fokus i titeln eller välj här">Status</span><div class="pval"><div class="tagpick stpick" id="tStatus"></div></div></div>
       <div class="prop"><span class="pk" title="När du tänkt göra den – visas på Idag från den dagen">Startdag</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
       <div class="prop"><span class="pk" title="När den måste vara klar – brinner från den dagen">Deadline</span><div class="pval"><input type="date" id="tDeadline" aria-label="Deadline"></div></div>
       <div class="prop"><span class="pk" title="Uppgiften är gömd i Idag och listorna tills den dagen">Visa från</span><div class="pval"><input type="date" id="tDefer" aria-label="Visa från"><small class="ehint">Göms tills dess</small></div></div>
@@ -101,10 +101,10 @@ const DIALOGS = `
         <p class="ev-clash" id="eClash" hidden></p>
       </div></div>
       <div class="prop"><span class="pk">Kalender</span><div class="pval"><div class="ev-cals" id="eCals"></div><select id="eCal" aria-label="Kalender" hidden></select></div></div>
-      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Adress eller plats" autocomplete="off" list="eLocs"><datalist id="eLocs"></datalist></div></div>
+      <div class="prop"><span class="pk">Plats</span><div class="pval"><div class="ev-locw"><input id="eLoc" placeholder="Sök adress eller ställe" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ePlaces"><div class="ev-places" id="ePlaces" role="listbox" hidden></div></div></div></div>
       <div class="prop enew"><span class="pk">Video</span><div class="pval"><div class="evid" role="group" aria-label="Videomöte">${[['', 'Inget'], ['meet', 'Meet'], ['zoom', 'Zoom'], ['teams', 'Teams'], ['facetime', 'FaceTime']].map(([k, l]) => `<button type="button" data-evid="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div></div></div>
-      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><input id="eGuests" placeholder="E-post eller namn, flera med komma" autocomplete="off" list="eGuestList"><datalist id="eGuestList"></datalist></div></div>
-      <details class="ev-opts enew" id="eOpts"><summary>Restid, påminnelse och mallar</summary>
+      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><div class="ev-gw"><div class="ev-gbox"><span class="ev-gchips" id="eGChips"></span><input id="eGuestQ" placeholder="Namn eller e-post" autocomplete="off" role="combobox" aria-controls="eGList"></div><div class="ev-places" id="eGList" role="listbox" hidden></div></div><div class="ev-gfreq" id="eGFreq"></div><input type="hidden" id="eGuests"></div></div>
+      <details class="ev-opts enew" id="eOpts" open><summary>Restid, påminnelse och mallar</summary>
         <div class="prop"><span class="pk">Restid</span><div class="pval"><select id="eTravel" aria-label="Restid"><option value="0">Ingen</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option></select><small class="ehint">Blockar tiden före i kalendern</small></div></div>
         <div class="prop"><span class="pk">Påminn</span><div class="pval"><select id="eRemind" aria-label="Påminnelse"><option value="">Kalenderns standard</option><option value="none">Ingen</option><option value="0">När det börjar</option><option value="5">5 min före</option><option value="10">10 min före</option><option value="15">15 min före</option><option value="30">30 min före</option><option value="60">1 tim före</option><option value="1440">1 dag före</option></select></div></div>
         <div class="prop"><span class="pk">Mall</span><div class="pval"><button type="button" class="etpl-save" data-etplsave title="Spara det du fyllt i som mall">+ Spara som mall</button></div></div>
@@ -339,12 +339,11 @@ export function openEvent(id, start, preset = {}) {
   const pref = cals.find(c => c.mode === S.mode); if (pref) $('#eCal').value = pref.id;
   $('#eCals').innerHTML = isNew ? calChips() : `<span class="ev-calname"><i style="background:${esc(e.color || (S.data?.calendars || []).find(c => c.id === e.calId)?.color || 'var(--ink-3)')}"></i>${esc(e.cal || '')}</span>`;
   $$('#evForm .enew').forEach(x => x.hidden = !isNew);
-  $('#eOpts').open = false; $('#eParse').innerHTML = ''; EVP = null;
+  $('#eOpts').open = true; $('#eParse').innerHTML = ''; EVP = null;
   $$('#evForm [data-touched]').forEach(x => delete x.dataset.touched);
-  $('#eLocs').innerHTML = recentPlaces().map(x => `<option value="${esc(x)}">`).join('');
-  if (isNew) $('#eGuestList').innerHTML = people().filter(x => x.email).slice(0, 400).map(x => `<option value="${esc(x.email)}">${esc(x.name || '')}</option>`).join('');
+  $('#ePlaces').hidden = true;
   $('#eTitle').placeholder = isNew ? 'T.ex. lunch med Kim tis 12 på Riche' : 'Händelse';
-  $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
+  $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; GUESTS = []; $('#eGuestQ').value = ''; gDraw(); loadFreq(); $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
   if (isNew) renderTpls();
   setAllDay(); evSync(); if (isNew && String(EVENT.title).trim()) evParse();
   $('#evForm').querySelectorAll('input, textarea').forEach(x => x.disabled = !editable);
@@ -435,6 +434,62 @@ function recentPlaces() {
   const cnt = {}; (S.data?.events || []).forEach(e => { const l = String(e.location || '').trim(); if (l && !/^https?:|meet\.google|zoom\.us|teams\./i.test(l) && l.length < 80) cnt[l] = (cnt[l] || 0) + 1; });
   return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 40);
 }
+/* Plats: förslag medan man skriver – senaste platserna, Google (via Apps Script) och OpenStreetMap (Photon) som reserv. */
+let PL_T = 0, PL_N = 0, PL_SEL = -1, PL_LIST = [];
+const plKey = x => (x.name ? x.name + ', ' : '') + x.address;
+function plDraw() {
+  const box = $('#ePlaces'), q = $('#eLoc').value.trim();
+  box.hidden = !PL_LIST.length || !q && !PL_LIST.length;
+  box.innerHTML = PL_LIST.map((x, i) => `<button type="button" role="option" class="ev-pl ${i === PL_SEL ? 'sel' : ''}" data-pl="${i}"><span class="ev-pl-ic">${x.recent ? icon('clock', 13) : icon('pin', 13)}</span><span class="ev-pl-t"><b>${esc(x.name || x.address.split(',')[0])}</b><small>${esc(x.name ? x.address : x.address.split(',').slice(1).join(',').trim())}</small></span></button>`).join('');
+}
+async function plSearch() {
+  const q = $('#eLoc').value.trim(), n = ++PL_N, lq = q.toLowerCase();
+  const rec = recentPlaces().filter(x => !q || x.toLowerCase().includes(lq)).slice(0, q ? 3 : 5).map(x => ({ name: '', address: x, recent: true }));
+  PL_LIST = rec; PL_SEL = -1; plDraw();
+  if (q.length < 3 || /^https?:/i.test(q)) return;
+  const src = (S.data?.writableCalendars || []).find(c => c.id === $('#eCal').value)?._src || 'jobb';
+  const goog = api('places', { q }, false, src).then(r => r.places || []).catch(() => []);
+  const osm = fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lat=59.33&lon=18.07`).then(r => r.json()).then(j => (j.features || []).map(f => { const p = f.properties || {}; const street = [p.street, p.housenumber].filter(Boolean).join(' '); const city = p.city || p.town || p.village || p.county || ''; const name = p.name && p.name !== street ? p.name : ''; return { name, address: [street, p.postcode && city ? p.postcode + ' ' + city : city, p.country && p.country !== 'Sverige' && p.country !== 'Sweden' ? p.country : ''].filter(Boolean).join(', ') || p.name || '' }; }).filter(x => x.address)).catch(() => []);
+  const [g, o] = await Promise.all([goog, osm]);
+  if (n !== PL_N) return;
+  const seen = new Set(rec.map(x => plKey(x).toLowerCase()));
+  PL_LIST = [...rec, ...g, ...o].filter(x => { const k = plKey(x).toLowerCase(); if (seen.has(k) && !x.recent) return false; seen.add(k); return true; }).slice(0, 8);
+  plDraw();
+}
+function plPick(i) { const x = PL_LIST[i]; if (!x) return; $('#eLoc').value = plKey(x); $('#eLoc').dataset.touched = 1; PL_LIST = []; plDraw(); }
+/* Deltagare: förslag medan man skriver, de man oftast har möten med först (EXTRA.frequentGuests i Kod.gs, annars kontakter). */
+let GUESTS = [], G_SEL = -1, G_LIST = [];
+async function loadFreq() {
+  const c = store.get('freqGuests', null);
+  if (c && Date.now() - c.t < 6 * 3600e3) return gDraw();
+  try { const r = await api('frequentGuests', {}, false, 'jobb'); store.set('freqGuests', { t: Date.now(), list: r.guests || [] }); gDraw(); } catch { store.set('freqGuests', { t: Date.now() - 5 * 3600e3, list: c?.list || [] }); }
+}
+const freq = () => store.get('freqGuests', null)?.list || [];
+function gCandidates(q) {
+  const lq = q.toLowerCase(), have = new Set(GUESTS.map(g => g.email));
+  const f = freq(), fm = new Map(f.map((x, i) => [x.email, i]));
+  const all = new Map();
+  f.forEach(x => all.set(x.email, { email: x.email, name: x.name || people().find(p => p.email === x.email)?.name || '', n: x.n }));
+  people().forEach(p => { if (p.email && !all.has(p.email)) all.set(p.email, { email: p.email, name: p.name || '', n: 0 }); });
+  const words = lq.split(/\s+/).filter(Boolean);
+  const hitOf = x => { const hay = (x.name + ' ' + x.email).toLowerCase(); return words.every(w => hay.includes(w)) ? (x.name.toLowerCase().startsWith(lq) || x.email.startsWith(lq) ? 0 : 1) : -1; };
+  return [...all.values()].filter(x => !have.has(x.email) && (!q || hitOf(x) >= 0))
+    .sort((a, b) => (q ? hitOf(a) - hitOf(b) : 0) || (fm.has(a.email) ? fm.get(a.email) : 999) - (fm.has(b.email) ? fm.get(b.email) : 999) || a.name.localeCompare(b.name, 'sv')).slice(0, 8);
+}
+function gDraw() {
+  $('#eGuests').value = GUESTS.map(g => g.email).join(',');
+  $('#eGChips').innerHTML = GUESTS.map((g, i) => `<span class="ev-gc" title="${esc(g.email)}">${avatarHtml({ name: g.name || g.email, email: g.email }, 18, false)}${esc(g.name ? firstName(g.name) : g.email)}<button type="button" data-gdel="${i}" aria-label="Ta bort">×</button></span>`).join('');
+  const q = $('#eGuestQ').value.trim();
+  const top = q ? [] : gCandidates('').filter(x => freq().some(f => f.email === x.email)).slice(0, 6);
+  $('#eGFreq').innerHTML = top.length ? `<span class="ev-gf-h">Ofta</span>${top.map(x => `<button type="button" data-gadd="${esc(x.email)}" data-gname="${esc(x.name)}">${avatarHtml({ name: x.name || x.email, email: x.email }, 16, false)}${esc(x.name ? firstName(x.name) : x.email.split('@')[0])}</button>`).join('')}` : '';
+  const box = $('#eGList');
+  box.hidden = !G_LIST.length;
+  box.innerHTML = G_LIST.map((x, i) => `<button type="button" role="option" class="ev-pl ${i === G_SEL ? 'sel' : ''}" data-gpick="${i}">${avatarHtml({ name: x.name || x.email, email: x.email }, 26, false)}<span class="ev-pl-t"><b>${esc(x.name || x.email)}</b><small>${esc(x.email)}${x.n ? ` · ${x.n} möten` : ''}</small></span></button>`).join('');
+}
+function gAdd(email, name) {
+  email = String(email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email) || GUESTS.some(g => g.email === email)) return;
+  GUESTS.push({ email, name: name || people().find(p => p.email === email)?.name || '' }); $('#eGuestQ').value = ''; G_LIST = []; G_SEL = -1; gDraw();
+}
 function evLen() { if ($('#eAllDay').checked) return 0; let m = toMin($('#eEnd').value) - toMin($('#eStart').value); if (m <= 0) m += 24 * 60; return m; }
 function setLen(m) {
   if ($('#eAllDay').checked) { $('#eAllDay').checked = false; setAllDay(); }
@@ -503,6 +558,34 @@ export async function moveEvent(e, date, time, minutes) {
 function bindEvent() {
   $('#eAllDay').addEventListener('change', () => { setAllDay(); evSync(); });
   $('#eTitle').addEventListener('input', evParse);
+  $('#eGuestQ').addEventListener('input', () => { const q = $('#eGuestQ').value; if (/[,;]\s*$/.test(q)) { const v = q.replace(/[,;]\s*$/, '').trim(); const c = gCandidates(v)[0]; if (/@/.test(v)) gAdd(v); else if (c) gAdd(c.email, c.name); return; } G_LIST = q.trim() ? gCandidates(q.trim()) : []; G_SEL = G_LIST.length ? 0 : -1; gDraw(); });
+  $('#eGuestQ').addEventListener('focus', () => { if (!$('#eGuestQ').value.trim()) { G_LIST = gCandidates('').slice(0, 6); G_SEL = -1; gDraw(); } });
+  $('#eGuestQ').addEventListener('blur', () => setTimeout(() => { const v = $('#eGuestQ').value.trim(); if (/^\S+@\S+\.\S+$/.test(v)) gAdd(v); G_LIST = []; gDraw(); }, 180));
+  $('#eGuestQ').addEventListener('keydown', ev => {
+    const q = $('#eGuestQ').value;
+    if (ev.key === 'Backspace' && !q && GUESTS.length) { GUESTS.pop(); return gDraw(); }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { if (!G_LIST.length) return; ev.preventDefault(); G_SEL = (G_SEL + (ev.key === 'ArrowDown' ? 1 : -1) + G_LIST.length) % G_LIST.length; return gDraw(); }
+    if ((ev.key === 'Enter' || ev.key === 'Tab') && !ev.metaKey && !ev.ctrlKey && q.trim()) { const x = G_LIST[G_SEL]; if (x) { ev.preventDefault(); ev.stopPropagation(); return gAdd(x.email, x.name); } if (/@/.test(q)) { ev.preventDefault(); ev.stopPropagation(); return gAdd(q); } }
+    if (ev.key === 'Escape' && G_LIST.length) { ev.preventDefault(); ev.stopPropagation(); G_LIST = []; gDraw(); }
+  });
+  ['#eGList', '#eGFreq', '#eGChips'].forEach(sel => $(sel).addEventListener('mousedown', ev => ev.preventDefault()));
+  $('#evForm').addEventListener('click', ev => {
+    const a = ev.target.closest('[data-gadd]'), p = ev.target.closest('[data-gpick]'), d = ev.target.closest('[data-gdel]');
+    if (a) { ev.preventDefault(); gAdd(a.dataset.gadd, a.dataset.gname); }
+    else if (p) { ev.preventDefault(); const x = G_LIST[+p.dataset.gpick]; if (x) gAdd(x.email, x.name); $('#eGuestQ').focus(); }
+    else if (d) { ev.preventDefault(); GUESTS.splice(+d.dataset.gdel, 1); gDraw(); }
+  });
+  $('#eLoc').addEventListener('input', () => { clearTimeout(PL_T); PL_T = setTimeout(plSearch, 220); });
+  $('#eLoc').addEventListener('focus', () => { if (!$('#eLoc').value.trim()) plSearch(); });
+  $('#eLoc').addEventListener('blur', () => setTimeout(() => { PL_LIST = []; plDraw(); }, 180));
+  $('#eLoc').addEventListener('keydown', ev => {
+    if ($('#ePlaces').hidden) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); PL_SEL = (PL_SEL + (ev.key === 'ArrowDown' ? 1 : -1) + PL_LIST.length) % PL_LIST.length; plDraw(); }
+    else if (ev.key === 'Enter' && PL_SEL >= 0 && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); ev.stopPropagation(); plPick(PL_SEL); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); PL_LIST = []; plDraw(); }
+  });
+  $('#ePlaces').addEventListener('mousedown', ev => ev.preventDefault());
+  $('#ePlaces').addEventListener('click', ev => { const b = ev.target.closest('[data-pl]'); if (b) plPick(+b.dataset.pl); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && $('#evDlg').open && !ev.target.matches?.('textarea.grow')) { ev.preventDefault(); $('#evForm').requestSubmit(); } });
   ['eDate', 'eStart', 'eEnd', 'eEndDate', 'eLoc'].forEach(id => $('#' + id).addEventListener('input', () => { $('#' + id).dataset.touched = 1; if (id !== 'eLoc') evSync(); }));
   $('#eEnd').addEventListener('change', evSync); $('#eDate').addEventListener('change', () => { if ($('#eEndDate').value < $('#eDate').value) $('#eEndDate').value = $('#eDate').value; evSync(); });
@@ -724,7 +807,7 @@ function applyTpl(t) {
   document.querySelectorAll('#evForm [data-evid]').forEach(b => b.classList.toggle('on', (b.dataset.evid || '') === (t.vid || '')));
   document.getElementById('eTravel').value = String(t.travel || 0);
   document.getElementById('eRemind').value = t.remind || '';
-  document.getElementById('eGuests').value = t.guests || '';
+  GUESTS = String(t.guests || '').split(/[,;]+/).map(x => x.trim()).filter(x => /@/.test(x)).map(email => ({ email, name: people().find(q => q.email === email.toLowerCase())?.name || '' })); gDraw();
   document.querySelectorAll('#eTpls [data-etpl]').forEach(b => b.classList.toggle('on', evTpls()[+b.dataset.etpl] === t));
 }
 function saveTpl() {

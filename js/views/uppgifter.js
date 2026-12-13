@@ -228,7 +228,7 @@ function deskTiles(v) {
   return `${inBar}<nav class="tpdt" aria-label="Smarta listor" style="--n:${tk.length}">${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}</nav>
     ${filterRows(v, { sm, ls, cx, grp })}`;
 }
-/* ---------- = Status, # Projekt, @ Personer: tre rader under rutorna (dec 2026) ---------- */
+/* ---------- ! Status, # Projekt, @ Personer: tre rader under rutorna (dec 2026) ---------- */
 const projOf = t => (t.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT') || '';
 function projList() {
   const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { if (!isDateTag(g) && g !== '#PRIVAT') n[g] = (n[g] || 0) + 1; }));
@@ -270,7 +270,7 @@ function filterRows(v, o = {}) {
   const isMob = !isDeskU();
   const fler = o.grp ? `<details class="tpr-fler" ${pref('t2_fler', false) ? 'open' : ''}><summary>${icon('right', 11)}Listor, kontexter och smarta listor</summary><div class="tpdchips">${o.grp('Smarta listor', o.sm)}${o.grp('Listor', o.ls)}${o.grp('Kontexter', o.cx)}<button class="tpdc more" data-tpsheet>Etiketter …</button><button class="tpdc more" data-tptiles>${icon('gear', 13)} Anpassa</button></div></details>` : '';
   return `<section class="tprows">
-    ${fRow('status', '=', 'Status', st, 99)}
+    ${fRow('status', '!', 'Status', st, 99)}
     ${fRow('proj', '#', 'Projekt', pj, isMob ? 6 : 9)}
     ${fRow('pers', '@', 'Personer', ps, isMob ? 6 : 10)}
     ${fler}</section>`;
@@ -279,7 +279,7 @@ function filterRows(v, o = {}) {
 function mobRows(v) {
   const on = ['status', 'tagg', 'person'].includes(v.kind), open = pref('t2_mrows', false) || on;
   const label = on ? viewTitle(v) : 'Status, projekt, personer';
-  return `<details class="tpmrows" ${open ? 'open' : ''}><summary><span class="tpr-sy">= # @</span><span>${esc(label)}</span>${icon('down', 12)}</summary>${filterRows(v)}</details>`;
+  return `<details class="tpmrows" ${open ? 'open' : ''}><summary><span class="tpr-sy">! # @</span><span>${esc(label)}</span>${icon('down', 12)}</summary>${filterRows(v)}</details>`;
 }
 const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
 const isSeg = v => SEG.some(x => x[0] === v.raw);
@@ -406,7 +406,7 @@ function expandHtml(t, l) {
     <textarea class="tpx-notes" data-xnotes rows="2" placeholder="Anteckning">${esc(noteBody(t.notes))}</textarea>
     <div class="tpx-subs">${subs.map(c => `<div class="tpx-sub ${S.done[c.id] ? 'done' : ''}" data-task="${esc(c.id)}"><button class="check" aria-label="Bocka av"></button><span>${esc(cleanTitle(c.title))}</span></div>`).join('')}
       <form class="tpx-newsub" data-xsub><span class="tpadd-c"></span><input placeholder="Ny deluppgift" autocomplete="off"></form></div>
-    <div class="tpx-bar tpx-st"><span class="tpx-lbl">=</span>${statuses().map(s => `<button class="stp ${statusOf(t)?.id === s.id ? 'on' : ''}" data-xstatus="${esc(s.id)}" style="--sc:${s.col}" title="${esc(s.hint || '')}">${esc(s.name)}</button>`).join('')}
+    <div class="tpx-bar tpx-st"><span class="tpx-lbl">!</span>${statuses().map(s => `<button class="stp ${statusOf(t)?.id === s.id ? 'on' : ''}" data-xstatus="${esc(s.id)}" style="--sc:${s.col}" title="${esc(s.hint || '')}">${esc(s.name)}</button>`).join('')}
       <span class="tpx-lbl">#</span><label class="xp ${projOf(t) ? 'set' : ''}" title="Projekt"><i class="xdot" style="background:${projOf(t) ? tagColor(projOf(t)) : 'var(--ink-4)'}"></i><select data-xproj><option value="">Inget projekt</option>${projList().map(g => `<option value="${esc(g.tag)}" ${projOf(t) === g.tag ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="+">+ Nytt projekt …</option></select></label></div>
     <div class="tpx-bar">
       <label class="xp pk ${t.due ? 'set' : ''}" title="När">${icon('calendar', 13)}<span>${t.due ? esc(dayLabel(t.due)) : 'När'}</span><input type="date" data-xdue value="${esc(t.due || '')}"></label>
@@ -976,7 +976,7 @@ async function openQuick(preset = {}) {
 let MULTI = null;
 function quickParse(text) {
   let src = text != null ? text : $('#tqText').value, status = null;
-  src = String(src).replace(/(^|\s)=([0-9A-Za-zÅÄÖåäö_]+)/, (m, a, w) => { const s = statusByPrefix(w); if (!s) return m; status = s; return a; });
+  src = String(src).replace(/(^|\s)!([A-Za-zÅÄÖåäö][0-9A-Za-zÅÄÖåäö_]*)/, (m, a, w) => { const s = statusByPrefix(w); if (!s) return m; status = s; return a; });
   const pc = preCapture(src), raw = pc.text;
   const r = QP(raw, { kind: 'task', now: new Date() }) || {};
   if (!r.date && CUR?.kind === 'idag') r.date = today();
@@ -1087,7 +1087,7 @@ function editTiles() {
         <label><input type="checkbox" data-tbig="${esc(k)}" ${big ? 'checked' : ''} ${shown ? '' : 'disabled'}> Fäst överst</label>
         <span class="tpt-mv">${big ? `<button type="button" data-tup="${esc(k)}" aria-label="Flytta upp">${icon('up', 12)}</button>` : ''}</span>
         ${k.startsWith('smart:') ? `<button type="button" class="tpt-ed" data-tedit="${esc(k.slice(6))}">Ändra</button>` : '<span></span>'}</div>`; }).join('')}</div>
-      <h3 class="tpt-h3">= Statusar</h3><p class="tpt-hint">Byt namn, färg och ordning. Skriv =namn när du lägger till en uppgift för att sätta status direkt.</p>
+      <h3 class="tpt-h3">! Statusar</h3><p class="tpt-hint">Byt namn, färg och ordning. Skriv !namn när du lägger till en uppgift för att sätta status direkt.</p>
       <div class="tpt-st">${sts.map((s, i) => `<div class="tpt-sr"><input type="color" data-scol="${i}" value="${esc(s.col)}" aria-label="Färg"><input data-sname="${i}" value="${esc(s.name)}" aria-label="Namn"><input data-shint="${i}" value="${esc(s.hint || '')}" placeholder="Beskrivning" aria-label="Beskrivning"><button type="button" data-sup="${i}" aria-label="Flytta upp" ${i ? '' : 'disabled'}>${icon('up', 12)}</button><button type="button" data-sdel="${i}" aria-label="Ta bort">×</button></div>`).join('')}
         <div class="row"><button type="button" class="btn" data-snew>+ Ny status</button><button type="button" class="btn" data-sreset>Förslag (GTD)</button></div></div>
       <div class="row"><button type="button" class="btn" data-tnew>+ Ny smart lista</button><span class="sp"></span><button type="button" class="btn" data-treset>Standard</button><button class="btn solid" data-tsave>Spara</button></div></form>`;
