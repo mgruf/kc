@@ -174,7 +174,7 @@ export function render(el, args) {
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
       <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
-      ${isDeskU() ? deskTiles(v) : inboxBar(v) + mobBar(v) + mobRows(v)}
+      ${isDeskU() ? deskTiles(v) : tileNav(v, true) + mobRows(v)}
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
@@ -194,7 +194,7 @@ const TILE_DEF = {
 };
 /* Två rader rutor på Mac (Mathias dec 2026): Inkorg först (med svepkort), smarta listor och statusarna Fokus, Svara, Delegerad, Väntar på och Framtiden. */
 const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'forsenade', 'status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid', 'klart'];
-const ST_IC = { fokus: 'target', nasta: 'right', planerad: 'calendar', svara: 'chat', delegerad: 'people', vantar: 'clock', framtid: 'horizon' };
+const ST_IC = { fokus: 'target', nasta: 'right', planerad: 'calendar', svara: 'chat', delegerad: 'out', vantar: 'clock', framtid: 'horizon' };
 const ST_TILES = ['status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid'];
 const tileKeys = () => { const c = cfg(); let t = c.tiles || DEF_TILES;
   if (c.tiles && !c.tv2) { t = t.map(k => k === 'vantar' ? 'status:vantar' : k); const kl = t.includes('klart'); t = [...t.filter(k => k !== 'klart'), ...ST_TILES.filter(k => !t.includes(k) && !(c.hide || []).includes(k)), ...(kl ? ['klart'] : [])]; }
@@ -216,6 +216,16 @@ function inboxBar(v) {
   const inN = allOpen().filter(t => t.listId === inb.id).length;
   return `<div class="tpdin ${inN ? '' : 'empty'}"><a href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" class="${v.raw === 'lista:' + inb.id ? 'on' : ''}">${icon('inbox', 16)}<b>Inkorg</b><span>${inN ? `${inN} att ge en plats` : 'Tom'}</span></a>${inN ? `<button class="tpdin-go" data-tptriage>${icon('right', 13)}Svepkort</button>` : ''}</div>`;
 }
+/** Rutorna överst i Uppgifter (Mac och iPhone): Inkorg med svepkort först, sedan smarta listor och statusar. */
+function tileNav(v, mob = false) {
+  const all = allOpen(), tk = tileKeys();
+  const cnt = k => k === 'klart' ? doneList().length : k === 'granska' ? reviewDue().length : k === 'senare' || k === 'alla' ? viewTasks(parseView(k)).length : all.filter(t => inBuiltin(k, t)).length;
+  const cntK = k => k.includes(':') ? viewTasks(parseView(k)).length : cnt(k);
+  const inb = inboxList(), inN = inb ? all.filter(t => t.listId === inb.id).length : 0, n = tk.length + (inb ? 1 : 0);
+  const inTile = inb ? `<div class="tpdt-t tpdt-in ${v.raw === 'lista:' + inb.id ? 'on' : ''} ${inN ? '' : 'empty'}" style="--rc:#00A3C4"><a class="tpdt-a" href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" aria-label="Inkorg"></a><span class="tpdt-ic">${icon('inbox', 15)}</span><b>${inN}</b><span class="tpdt-l">Inkorg</span>${inN ? `<button class="tpdt-go" data-tptriage title="Ge varje sak en plats med svepkort">${icon('right', 11)}Svepkort</button>` : ''}</div>` : '';
+  const ppl = mob ? `<a class="tpdt-t ${v.raw === 'personer' ? 'on' : ''}" href="#/uppgifter/personer" style="--rc:#B14BF4"><span class="tpdt-ic">${icon('people', 15)}</span><b>${taggedPeople().length}</b><span class="tpdt-l">Personer</span></a>` : '';
+  return `<nav class="tpdt ${mob ? 'tpdt-mob' : ''}" aria-label="Smarta listor" style="--n:${n};--cols:${Math.min(7, Math.ceil(n / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}${ppl}</nav>`;
+}
 /** Mac: smarta listor som räknarrutor överst i stället för en andra menykolumn. Listor, kontexter och personer finns under Listor. */
 function deskTiles(v) {
   const all = allOpen();
@@ -229,9 +239,7 @@ function deskTiles(v) {
   const cntK = k => k.includes(':') ? viewTasks(parseView(k)).length : cnt(k);
   const sm = [...Object.keys(TILE_DEF).filter(k => !tk.includes(k) && !hid.includes(k)), ...(cfg().smart || []).map(x => 'smart:' + x.id).filter(k => !tk.includes(k) && !hid.includes(k))]
     .map(k => { const [l, , c] = tileInfo(k); return chip(k, l, `<i class="tpdc-d" style="--tc:${c}"></i>`, cntK(k)); }).join('');
-  const inb = inboxList(), inN = inb ? all.filter(t => t.listId === inb.id).length : 0, n = tk.length + (inb ? 1 : 0);
-  const inTile = inb ? `<div class="tpdt-t tpdt-in ${v.raw === 'lista:' + inb.id ? 'on' : ''} ${inN ? '' : 'empty'}" style="--rc:#00A3C4"><a class="tpdt-a" href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" aria-label="Inkorg"></a><span class="tpdt-ic">${icon('inbox', 15)}</span><b>${inN}</b><span class="tpdt-l">Inkorg</span>${inN ? `<button class="tpdt-go" data-tptriage title="Ge varje sak en plats med svepkort">${icon('right', 11)}Svepkort</button>` : ''}</div>` : '';
-  return `<nav class="tpdt" aria-label="Smarta listor" style="--n:${n};--cols:${Math.min(7, Math.ceil(n / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}</nav>
+  return `${tileNav(v)}
     ${filterRows(v, { sm, ls, cx, grp })}`;
 }
 /* ---------- ! Status, # Projekt, @ Personer: tre rader under rutorna (dec 2026) ---------- */

@@ -49,7 +49,7 @@ function overview(el, all, labels, withTasks) {
   el.innerHTML = head('Personer', `${all.length} personer · Google Kontakter`, `<button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
     `<input class="tsearch wide nsearch" data-pq placeholder="Sök bland ${all.length} personer – namn, e-post, företag, roll …">
     ${active.length ? `<div class="os-sec"><h3>Aktuella just nu</h3><span class="oc-s">har öppna uppgifter</span></div>
-      <div class="pfaces">${active.map(p => `<a class="pface" href="#/person/${encodeURIComponent(p.key)}">${av(p, 56)}<b>${esc(firstName(p.name || p.email))}</b><small>${cnt[p.email.toLowerCase()]} ${cnt[p.email.toLowerCase()] === 1 ? 'uppgift' : 'uppgifter'}</small></a>`).join('')}</div>` : ''}
+      <div class="pfaces">${active.map(p => `<a class="pface" href="#/person/${encodeURIComponent(p.key)}">${av(p, 56)}<b>${esc(p.name || p.email)}</b><small>${cnt[p.email.toLowerCase()]} ${cnt[p.email.toLowerCase()] === 1 ? 'uppgift' : 'uppgifter'}</small></a>`).join('')}</div>` : ''}
     <div class="os-sec"><h3>${groups.length ? "Grupper" : "Alla personer"}</h3><button class="lnk" data-pall>Alla ${all.length} personer</button></div>
     <div class="pgroups">${groups.map(g => `<button class="pgroup" data-pl="${esc(g.l)}" style="--tc:${tagColor(g.l.split(' ')[0])}"><b>${esc(g.l)}</b><small>${g.ps.length} ${g.ps.length === 1 ? 'person' : 'personer'}</small>${stack(g.ps)}</button>`).join('')}</div>`;
   el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); emit('render'); });

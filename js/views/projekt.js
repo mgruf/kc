@@ -3,7 +3,7 @@ import {
   S, api, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, shortDate, dayLabel, MONTHS, DAYS, relTime,
   projects, activeProjects, setTagColor, PICK_COLORS, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
 } from '../core.js';
-import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent } from '../ui.js';
+import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent, pref, setPref } from '../ui.js';
 import { renderProduction, productionSummary } from './produktion.js';
 import { renderCollectionView } from './samling.js';
 import { renderScript } from './manus.js';
@@ -12,6 +12,7 @@ import { planTimelineHtml, embedPlan } from './plan.js';
 
 import { browse, prefixOf } from '../drive.js';
 import { manage } from './taggar.js';
+import { icon } from '../icons.js';
 let pedit = false;
 const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
 let editing = false;
@@ -32,6 +33,8 @@ export function render(el, args) {
 function overview(el) {
   if (pedit) return manage(el, 'proj', () => { pedit = false; overview(el); });
   const every = projects().filter(visible), act = new Set(activeProjects().map(p => p.tag)), arch = every.filter(p => !act.has(p.tag)), all = every.filter(p => act.has(p.tag));
+  /* Arkiverade taggar utan uppgifter eller registerpost saknas i projects(); visa dem ändå i arkivet. */
+  archivedTags().filter(t => !every.some(p => p.tag === t)).forEach(t => arch.push({ tag: t, name: cfgProject(t)?.name || t.slice(1), tasks: [], notes: [], rows: [], fire: [], cfg: cfgProject(t) || null, mode: cfgProject(t)?.mode || 'jobb' }));
   const main = all.filter(p => p.cfg), rest = all.filter(p => !p.cfg).sort((a, b) => b.tasks.length - a.tasks.length);
   const card = p => {
     const open = p.tasks.filter(x => !S.done[x.id]).length;
@@ -49,8 +52,9 @@ function overview(el) {
   el.innerHTML = head('Projekt', `${main.length} aktiva`, `<button class="btn" data-pedit title="Arkivera och återställ projekt">Redigera</button><a class="btn" href="#/taggar">Taggar</a><a class="btn solid" href="#/samling/Projekt/ny">+ Nytt projekt</a><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
     `<div class="pcards">${main.map(card).join('') || empty('Inga projekt än. Lägg till ett i projektregistret, eller tagga en uppgift med #NAMN.')}</div>` +
     (rest.length ? section('restproj', 'Övriga taggar', rest.length, `<div class="pcards small">${rest.map(card).join('')}</div>`) : '') +
-    (arch.length ? section('arkiv', 'Arkiv', arch.length, `<div class="pcards small archived">${arch.map(card).join('')}</div>`) : '');
+    (`<details class="parch" ${pref('p_arch_open', false) ? 'open' : ''}><summary>${icon('right', 12)}<span>Arkiverade projekt</span><b>${arch.length}</b></summary>${arch.length ? `<div class="pcards small archived">${arch.map(card).join('')}</div>` : empty('Inga arkiverade projekt än. Arkivera med Redigera eller på projektsidan.')}</details>`);
   el.querySelector('[data-pedit]').onclick = () => { pedit = true; overview(el); window.scrollTo(0, 0); };
+  el.querySelector('.parch')?.addEventListener('toggle', e => setPref('p_arch_open', e.target.open));
   if (S.closed.restproj === undefined) { S.closed.restproj = true; el.querySelector('[data-sec="restproj"]')?.classList.add('closed'); }
   if (S.closed.arkiv === undefined) { S.closed.arkiv = true; el.querySelector('[data-sec="arkiv"]')?.classList.add('closed'); }
 }

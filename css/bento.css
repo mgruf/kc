@@ -1291,3 +1291,106 @@ html { touch-action: manipulation; }
   .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); }
   .tpdt-in.on b { color: #fff; }
 }
+
+/* Anteckningar på Mac: listan och editorn ligger direkt på grått med hårfina linjer, som Kalender och Uppgifter (Mathias 2026-12-13). */
+@media (min-width: 900px) {
+  .kn { filter: none; }
+  .kn .kn-list, .kn .kn-ed { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+  .kn .kn-list { border-right: 1px solid var(--line, rgba(18,18,20,.09)); border-left: 1px solid var(--line, rgba(18,18,20,.09)); }
+  .kn .kn-list input[type=search], .kn .kn-list .kn-search, .kn .kn-list input { background: rgba(18,18,20,.05); }
+}
+
+/* Projekt på Mac: kort upphöjda på grått som Idag; arkiverade projekt fälls ut nederst (Mathias 2026-12-13). */
+@media (min-width: 900px) {
+  .v-projekt .pcard { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)) !important; border: 1px solid rgba(255,255,255,.7) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 18px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+  .v-projekt .pcard:hover { background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,.35)) !important; }
+  :root.dark .v-projekt .pcard, [data-theme=dark] .v-projekt .pcard { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; }
+}
+.parch { margin: 22px 0 0; }
+.parch > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--ink-2); padding: 6px 0; }
+.parch > summary::-webkit-details-marker { display: none; }
+.parch > summary svg { transition: transform .2s; color: var(--ink-3); }
+.parch[open] > summary svg { transform: rotate(90deg); }
+.parch > summary b { font-weight: 600; color: var(--ink-3); }
+.parch .pcards { margin-top: 10px; opacity: .85; }
+
+/* Horisont på Mac: aktuell vecka upphöjd, kommande veckor stansade (Mathias 2026-12-13). */
+@media (min-width: 900px) {
+  .v-horisont .hw, main .hw { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), inset 0 0 0 1px rgba(18,18,20,.03), 0 1px 0 rgba(255,255,255,.85) !important; }
+  main .hw.now { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35)) !important; border: 1px solid rgba(255,255,255,.8) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 8px 22px rgba(18,18,20,.08), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+  main .hw.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+  main .hw:not(.now):hover { background: rgba(18,18,20,.04) !important; }
+  :root.dark main .hw, [data-theme=dark] main .hw { background: rgba(0,0,0,.18) !important; border-color: rgba(255,255,255,.04) !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.4) !important; }
+  :root.dark main .hw.now, [data-theme=dark] main .hw.now { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; }
+}
+
+/* Veckan på Mac: stegen ligger direkt på grått; missade uppgifter som upphöjda kort (Mathias 2026-12-13). */
+@media (min-width: 900px) {
+  main .vk-card, main .vk-sec { background: transparent !important; box-shadow: none !important; border: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  main .vk-card { border-top: 1px solid var(--line, rgba(18,18,20,.09)) !important; border-radius: 0 !important; }
+  main .vk-miss { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.25)) !important; box-shadow: inset 3px 0 0 #E5484D, 0 1px 2px rgba(18,18,20,.06), 0 6px 18px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+  :root.dark main .vk-miss, [data-theme=dark] main .vk-miss { background: rgba(255,255,255,.05) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; }
+}
+
+/* iPhone: flikraden som i MailPro iOS (Mathias 2026-12-13): ljus glasrad, vald flik = mjuk grå ruta, + som mörk ruta längst till höger. */
+@media (max-width: 899px) {
+  .tabs { left: 12px !important; right: 12px !important; bottom: calc(4px + env(safe-area-inset-bottom)) !important; height: 64px !important; padding: 0 8px !important; gap: 4px; border-radius: 20px !important;
+    background: color-mix(in srgb, #fff 62%, transparent) !important; backdrop-filter: saturate(1.8) blur(24px); -webkit-backdrop-filter: saturate(1.8) blur(24px);
+    border: 1px solid rgba(18,18,20,.08) !important; box-shadow: 0 8px 18px rgba(0,0,0,.12) !important; }
+  .tabs > a, .tabs > button:not(.tab-plus) { height: 44px !important; border-radius: 12px !important; color: rgba(18,18,20,.85) !important; }
+  .tabs > .on { background: rgba(18,18,20,.08) !important; color: rgba(18,18,20,.85) !important; }
+  .tabs > .on .tic { color: inherit !important; }
+  .tabs .tic svg { width: 22px; height: 22px; }
+  .tabs .badge { box-shadow: none !important; top: 4px !important; }
+  .tab-plus { width: 48px !important; height: 48px !important; margin: 0 0 0 2px !important; border-radius: 14px !important; background: #121214 !important; color: #fff !important; box-shadow: none !important; }
+  @media (prefers-color-scheme: dark) {
+    .tabs { background: color-mix(in srgb, #1C1C1E 70%, transparent) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 8px 18px rgba(0,0,0,.4) !important; }
+    .tabs > a, .tabs > button:not(.tab-plus), .tabs > .on { color: rgba(255,255,255,.88) !important; }
+    .tabs > .on { background: rgba(255,255,255,.1) !important; }
+    .tab-plus { background: #fff !important; color: #121214 !important; }
+  }
+}
+
+/* iPhone Idag: samma upphöjda rutor på grått som på Mac (Mathias 2026-12-13). */
+@media (max-width: 899px) {
+  .v-idag .bt:not(.bt-hero):not(.bt-quote) { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.22)) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 16px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+  .v-idag .bt.bt-in:not(.bt-hero) { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), 0 1px 0 rgba(255,255,255,.85) !important; }
+  @media (prefers-color-scheme: dark) { .v-idag .bt:not(.bt-hero) { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; } }
+}
+
+/* iPhone Kalender som i MailPro iOS (Mathias 2026-12-13): rena verktygsknappar i huvudet, kompakt segment och set, allt direkt på grått. */
+@media (max-width: 899px) {
+  .v-kalender .kbar .knav { gap: 2px; }
+  .v-kalender .kbar .knav .qb { background: transparent !important; border: 0 !important; box-shadow: none !important; height: 36px !important; min-width: 36px; padding: 0 8px !important; color: var(--ink) !important; font-size: 16px; font-weight: 500; }
+  .v-kalender .kbar .knav [data-kgo="prev"], .v-kalender .kbar .knav [data-kgo="next"] { display: none !important; }
+  .v-kalender .kbar .seg { height: 36px !important; padding: 2px !important; border-radius: 10px !important; background: rgba(18,18,20,.07) !important; }
+  .v-kalender .kbar .seg > * { height: 32px !important; border-radius: 8px !important; font-size: 13.5px !important; font-weight: 600 !important; }
+  .v-kalender .ksetbar { gap: 6px !important; height: auto !important; background: transparent !important; box-shadow: none !important; }
+  .v-kalender .ksetbar > button { height: 32px !important; padding: 0 12px !important; border-radius: 9px !important; font-size: 13.5px !important; font-weight: 600 !important; }
+  .v-kalender .ksetbar > button:not(.on) { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.25)) !important; border: 1px solid rgba(255,255,255,.7) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 4px 10px rgba(18,18,20,.05) !important; }
+  .v-kalender .ksetbar > button.ksb-edit { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 6px !important; }
+  .v-kalender .kmainwrap, .v-kalender .kgrid, .v-kalender .kmm, .v-kalender .kag-b, .v-kalender .kmonth { background: transparent !important; box-shadow: none !important; border-color: var(--line, rgba(18,18,20,.09)) !important; }
+  .v-kalender .kmainwrap { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+  .v-kalender .kag-b { border-radius: 0 !important; border-top: 1px solid var(--line, rgba(18,18,20,.09)); border-bottom: 1px solid var(--line, rgba(18,18,20,.09)); }
+}
+
+/* iPhone Uppgifter: samma rutor som på Mac i stället för segmentet, fyra per rad, Inkorg dubbel bredd (Mathias 2026-12-13). */
+@media (max-width: 899px) {
+  .tpdt.tpdt-mob { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 2px 0 12px; }
+  .tpdt-mob .tpdt-t { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px; padding: 9px 10px; min-height: 0; border-radius: 14px; color: var(--ink); text-decoration: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,.28)); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 4px 12px rgba(18,18,20,.05); }
+  .tpdt-mob .tpdt-ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--rc); color: #fff; }
+  .tpdt-mob .tpdt-ic svg { width: 12px; height: 12px; }
+  .tpdt-mob .tpdt-t b { justify-self: end; font-size: 17px; font-weight: 700; }
+  .tpdt-mob .tpdt-l { grid-column: 1 / -1; font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tpdt-mob .tpdt-t.on { background: var(--rc); border-color: transparent; color: #fff; }
+  .tpdt-mob .tpdt-t.on .tpdt-ic { background: rgba(255,255,255,.25); }
+  .tpdt-mob .tpdt-t.on .tpdt-l { color: rgba(255,255,255,.9); }
+  .tpdt-mob .tpdt-in { grid-column: span 2; }
+  .tpdt-mob .tpdt-in .tpdt-a { position: absolute; inset: 0; border-radius: inherit; }
+  .tpdt-mob .tpdt-in > :not(.tpdt-a) { position: relative; pointer-events: none; }
+  .tpdt-mob .tpdt-in .tpdt-l { grid-column: 1; }
+  .tpdt-mob .tpdt-in .tpdt-go { pointer-events: auto; grid-column: 2; justify-self: end; display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 9px; border: 0; border-radius: 8px; background: var(--ink); color: var(--canvas, #fff); font-family: inherit; font-size: 11.5px; font-weight: 600; }
+  .tpdt-mob .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); }
+  @media (prefers-color-scheme: dark) { .tpdt-mob .tpdt-t:not(.on) { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); box-shadow: none; } }
+}
