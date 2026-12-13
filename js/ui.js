@@ -103,7 +103,7 @@ const DIALOGS = `
       <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><div class="ev-gw"><div class="ev-gbox"><span class="ev-gchips" id="eGChips"></span><input id="eGuestQ" placeholder="Namn eller e-post" autocomplete="off" role="combobox" aria-controls="eGList"></div><div class="ev-places" id="eGList" role="listbox" hidden></div></div><div class="ev-gfreq" id="eGFreq"></div><div class="ev-ft" id="eFind" hidden></div><input type="hidden" id="eGuests"></div></div>
       <div class="prop enew"><span class="pk">Video</span><div class="pval"><div class="evid" role="group" aria-label="Videomöte">${[['', 'Inget'], ['meet', 'Meet'], ['zoom', 'Zoom'], ['teams', 'Teams'], ['facetime', 'FaceTime']].map(([k, l]) => `<button type="button" data-evid="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div></div></div>
       <div class="prop"><span class="pk">Plats</span><div class="pval"><div class="ev-locw"><input id="eLoc" placeholder="Sök adress eller ställe" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ePlaces"><div class="ev-places" id="ePlaces" role="listbox" hidden></div></div></div></div>
-      <div class="prop"><span class="pk">Kalender</span><div class="pval"><div class="ev-cals" id="eCals"></div><span class="ev-calsel enew"><i id="eCalDot"></i><select id="eCal" aria-label="Kalender"></select><button type="button" class="ev-calord" data-ecalorder title="Välj ordningen i listan">Ordna …</button></span></div></div>
+      <div class="prop"><span class="pk">Kalender</span><div class="pval"><div class="ev-cals" id="eCals"></div><span class="ev-calsel enew"><span class="ev-cpick"><button type="button" class="ev-cbtn" id="eCalBtn" data-ecalbtn aria-haspopup="listbox"><i id="eCalDot"></i><span id="eCalName"></span><b>⌄</b></button><div class="ev-cmenu" id="eCalMenu" role="listbox" hidden></div></span><select id="eCal" aria-label="Kalender" hidden></select><button type="button" class="ev-calord" data-ecalorder title="Välj ordningen i listan">Ordna …</button></span></div></div>
       <details class="ev-opts enew" id="eOpts" open><summary>Restid, påminnelse och mallar</summary>
         <div class="prop"><span class="pk">Restid</span><div class="pval"><select id="eTravel" aria-label="Restid"><option value="0">Ingen</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option></select><small class="ehint">Blockar tiden före i kalendern</small></div></div>
         <div class="prop"><span class="pk">Påminn</span><div class="pval"><select id="eRemind" aria-label="Påminnelse"><option value="">Kalenderns standard</option><option value="none">Ingen</option><option value="0">När det börjar</option><option value="5">5 min före</option><option value="10">10 min före</option><option value="15">15 min före</option><option value="30">30 min före</option><option value="60">1 tim före</option><option value="1440">1 dag före</option></select></div></div>
@@ -432,22 +432,45 @@ function orderedCals() {
   return (S.data?.writableCalendars || []).slice().sort((a, b) => ix(a) - ix(b));
 }
 const evCalOptions = () => orderedCals().map(c => `<option value="${esc(c.id)}" data-src="${esc(c._src)}">${esc(cleanName(c.name || ''))}</option>`).join('');
-function calDot() { const c = (S.data?.writableCalendars || []).find(x => x.id === $('#eCal').value); const d = $('#eCalDot'); if (d) d.style.background = c ? calColorOf(c) : 'var(--ink-3)'; }
+function calDot() { const c = (S.data?.writableCalendars || []).find(x => x.id === $('#eCal').value); const d = $('#eCalDot'); if (d) d.style.background = c ? calColorOf(c) : 'var(--ink-3)'; const n = $('#eCalName'); if (n) n.textContent = c ? cleanName(c.name || '') : 'Välj kalender'; }
+/* Egen kalenderväljare: rullista med kalenderns färg framför varje namn (en vanlig select kan inte visa färg). */
+function calMenu(open) {
+  const m = $('#eCalMenu'); if (!m) return;
+  if (open === undefined) open = m.hidden;
+  if (!open) { m.hidden = true; return; }
+  const cur = $('#eCal').value;
+  m.innerHTML = orderedCals().map(c => `<button type="button" role="option" class="ev-copt ${c.id === cur ? 'on' : ''}" data-ecpick="${esc(c.id)}"><i style="background:${calColorOf(c)}"></i><span>${esc(cleanName(c.name || ''))}</span><em>${c.mode === 'privat' ? 'Privat' : 'Jobb'}</em></button>`).join('');
+  m.hidden = false; m.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
 function calOrderDlg() {
   document.querySelector('#evCalOrd')?.remove();
   let list = orderedCals();
   const d = document.createElement('dialog'); d.id = 'evCalOrd'; d.className = 'sheet tptiles-dlg'; document.body.appendChild(d);
-  const draw = () => { d.innerHTML = `<form method="dialog"><h2>Ordna kalendrar</h2><p class="tpt-hint">Ordningen i listan när du skapar en händelse. Den översta för Jobb eller Privat blir förvald. Samma ordning används i kalenderpanelen.</p>
-    <div class="tpt-list">${list.map((c, i) => `<div class="tpt-r"><i class="tpdc-d" style="--tc:${calColorOf(c)};width:10px;height:10px;border-radius:50%;background:var(--tc)"></i><span class="tpt-l">${esc(cleanName(c.name || ''))}</span><span class="tpt-kind">${c.mode === 'privat' ? 'Privat' : 'Jobb'}</span><span class="tpt-mv"><button type="button" data-cu="${i}" ${i ? '' : 'disabled'} aria-label="Upp">${icon('up', 12)}</button><button type="button" data-cd="${i}" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Ned" style="transform:rotate(180deg)">${icon('up', 12)}</button></span></div>`).join('')}</div>
+  const draw = () => { d.innerHTML = `<form method="dialog"><h2>Ordna kalendrar</h2><p class="tpt-hint">Dra kalendrarna i den ordning du vill ha dem i listan när du skapar en händelse. Den översta för Jobb eller Privat blir förvald. Samma ordning används i kalenderpanelen.</p>
+    <div class="tpt-list">${list.map((c, i) => `<div class="tpt-r cord-r" data-ci="${i}"><span class="cord-grip" aria-hidden="true">⋮⋮</span><i class="tpdc-d" style="--tc:${calColorOf(c)};width:10px;height:10px;border-radius:50%;background:var(--tc)"></i><span class="tpt-l">${esc(cleanName(c.name || ''))}</span><span class="tpt-kind">${c.mode === 'privat' ? 'Privat' : 'Jobb'}</span></div>`).join('')}</div>
     <div class="row"><span class="sp"></span><button class="btn solid" data-cs>Spara</button></div></form>`; };
   d.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.cu) { const i = +b.dataset.cu; [list[i - 1], list[i]] = [list[i], list[i - 1]]; e.preventDefault(); draw(); }
-    else if (b.dataset.cd) { const i = +b.dataset.cd; [list[i + 1], list[i]] = [list[i], list[i + 1]]; e.preventDefault(); draw(); }
-    else if (b.hasAttribute('data-cs')) {
+    if (b.hasAttribute('data-cs')) {
+      list = [...d.querySelectorAll('.cord-r')].map(r => list[+r.dataset.ci]);
       const keys = new Set(list.map(calPrefKey)), rest = (S.data?.calendars || []).filter(c => !keys.has(calPrefKey(c)));
       setCalOrder([...list, ...rest]); const cur = $('#eCal').value; $('#eCal').innerHTML = evCalOptions(); $('#eCal').value = cur; calDot(); toast('Ordningen sparad');
     }
+  });
+  // Dra och släpp med pekare (mus och finger): raden följer med, de andra flyttar sig.
+  d.addEventListener('pointerdown', e => {
+    const row = e.target.closest('.cord-r'); if (!row || e.button > 0) return;
+    e.preventDefault();
+    const box = row.parentElement;
+    row.classList.add('drag');
+    const mv = ev => {
+      const rows = [...box.querySelectorAll('.cord-r')].filter(r => r !== row);
+      const after = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (after) { if (row.nextElementSibling !== after) box.insertBefore(row, after); } else if (box.lastElementChild !== row) box.appendChild(row);
+    };
+    // Lyssna på dokumentet: att flytta raden i DOM:en släpper annars pekarfångsten.
+    const up = () => { row.classList.remove('drag'); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   });
   draw(); d.showModal();
 }
@@ -633,7 +656,13 @@ function bindEvent() {
   $('#eAllDay').addEventListener('change', () => { setAllDay(); evSync(); });
   $('#eTitle').addEventListener('input', evParse);
   $('#eCal').addEventListener('change', calDot);
-  $('#evForm').addEventListener('click', ev => { if (ev.target.closest('[data-ecalorder]')) { ev.preventDefault(); calOrderDlg(); } });
+  $('#evForm').addEventListener('click', ev => {
+    if (ev.target.closest('[data-ecalorder]')) { ev.preventDefault(); calMenu(false); calOrderDlg(); return; }
+    if (ev.target.closest('[data-ecalbtn]')) { ev.preventDefault(); calMenu(); return; }
+    const pk = ev.target.closest('[data-ecpick]'); if (pk) { ev.preventDefault(); $('#eCal').value = pk.dataset.ecpick; $('#eCal').dispatchEvent(new Event('change')); calMenu(false); return; }
+    if (!ev.target.closest('#eCalMenu')) calMenu(false);
+  });
+  $('#evForm').addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#eCalMenu').hidden) { ev.preventDefault(); ev.stopPropagation(); calMenu(false); } }, true);
   $('#eGuestQ').addEventListener('input', () => { const q = $('#eGuestQ').value; if (/[,;]\s*$/.test(q)) { const v = q.replace(/[,;]\s*$/, '').trim(); const c = gCandidates(v)[0]; if (/@/.test(v)) gAdd(v); else if (c) gAdd(c.email, c.name); return; } G_LIST = q.trim() ? gCandidates(q.trim()) : []; G_SEL = G_LIST.length ? 0 : -1; gDraw(); });
   $('#eGuestQ').addEventListener('focus', () => { if (!$('#eGuestQ').value.trim()) { G_LIST = gCandidates('').slice(0, 10); G_SEL = 0; gDraw(); } });
   $('#eGuestQ').addEventListener('blur', () => setTimeout(() => { const v = $('#eGuestQ').value.trim(); if (/^\S+@\S+\.\S+$/.test(v)) gAdd(v); G_LIST = []; gDraw(); }, 180));

@@ -260,10 +260,10 @@ function setProject(t, g) {
   patch(t, { title }); t.tags = tags;
 }
 /** Projekt och taggar: massredigera. Markera flera och arkivera, återställ, dölj eller radera taggen från uppgifterna. */
-function projClean() {
+export function projClean(pre = []) {
   document.querySelector('#tpProjDlg')?.remove();
   const d = document.createElement('dialog'); d.id = 'tpProjDlg'; d.className = 'sheet tptiles-dlg tpproj-dlg'; document.body.appendChild(d);
-  let sel = new Set(), q = '', show = 'alla';
+  let sel = new Set(pre), q = '', show = 'alla';
   const rowsOf = () => {
     const n = {}, tot = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { n[g] = (n[g] || 0) + 1; })); (S.data?.tasks || []).forEach(t => (t.tags || []).forEach(g => { tot[g] = (tot[g] || 0) + 1; }));
     const hid = cfg().hideProj || [];
@@ -333,7 +333,7 @@ function filterRows(v, o = {}) {
   const fler = o.grp ? `<details class="tpr-fler" ${pref('t2_fler', false) ? 'open' : ''}><summary>${icon('right', 11)}Listor, kontexter och smarta listor</summary><div class="tpdchips">${o.grp('Smarta listor', o.sm)}${o.grp('Listor', o.ls)}${o.grp('Kontexter', o.cx)}<button class="tpdc more" data-tpsheet>Etiketter …</button><button class="tpdc more" data-tptiles>${icon('gear', 13)} Anpassa</button></div></details>` : '';
   return `<section class="tprows">
     ${fRow('status', '!', 'Status', st, 99)}
-    ${fRow('proj', '#', 'Projekt', pj, isMob ? 6 : 9, isMob ? '' : `<button class="tpr-tog" data-tprojclean title="Arkivera, dölj eller radera projekt och taggar">Redigera …</button>`)}
+    ${fRow('proj', '#', 'Projekt', pj, isMob ? 6 : 9)}
     ${fRow('pers', '@', 'Personer', ps, isMob ? 6 : 10)}
     ${fler}</section>`;
 }
@@ -639,7 +639,6 @@ function bind(el, v) {
   el.querySelectorAll('[data-tpin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.tpin, c = structuredClone(cfg()), tk = tileKeys(); c.tiles = tk.includes(k) ? tk.filter(x => x !== k) : [...tk, k]; c.hide = (c.hide || hiddenKeys()).filter(x => x !== k); saveCfg(c); toast(tk.includes(k) ? 'Lossad från översta raden' : 'Fäst i översta raden'); });
   el.querySelector('.tpr-fler')?.addEventListener('toggle', e => setPref('t2_fler', e.target.open));
   el.querySelector('.tpmrows')?.addEventListener('toggle', e => setPref('t2_mrows', e.target.open));
-  el.querySelector('[data-tprojclean]')?.addEventListener('click', projClean);
   el.querySelectorAll('[data-tptriage]').forEach(b => b.onclick = () => { const inb = inboxList(); if (inb) openTaskDeck(allOpen().filter(t => t.listId === inb.id)); });
   el.querySelectorAll('[data-newctx]').forEach(b => b.onclick = () => { const n = prompt('Ny kontext (t.ex. Telefon, Dator, Ärenden):'); if (!n?.trim()) return; const x = n.trim().replace(/^:/, ''); const name = x[0].toUpperCase() + x.slice(1); if (!ctxCfg().some(c => c.toLowerCase() === name.toLowerCase())) saveCtxCfg([...ctxCfg(), name]); });
   const po = el.querySelector('.tpopts');

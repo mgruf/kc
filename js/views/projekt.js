@@ -11,6 +11,7 @@ import { renderTeam, teamFor, openTeamAdd } from './team.js';
 import { planTimelineHtml, embedPlan } from './plan.js';
 
 import { browse, prefixOf } from '../drive.js';
+import { projClean } from './uppgifter.js';
 const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
 let editing = false;
 
@@ -43,10 +44,11 @@ function overview(el) {
       ${next ? `<div class="pc-small">Nästa: ${esc(next.name)} · ${esc(dayLabel(next.date))}</div>` : ''}
       <div class="pc-stats"><span><b>${open}</b> uppgifter</span><span><b>${p.notes.length}</b> anteckningar</span>${p.rows.length ? `<span><b>${p.rows.length}</b> rader</span>` : ''}</div></a>`;
   };
-  el.innerHTML = head('Projekt', `${main.length} aktiva`, `<a class="btn solid" href="#/samling/Projekt/ny">+ Nytt projekt</a><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
+  el.innerHTML = head('Projekt', `${main.length} aktiva`, `<button class="btn" data-pedit title="Arkivera, dölj eller radera projekt och taggar">Redigera projekt och taggar</button><a class="btn solid" href="#/samling/Projekt/ny">+ Nytt projekt</a><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
     `<div class="pcards">${main.map(card).join('') || empty('Inga projekt än. Lägg till ett i projektregistret, eller tagga en uppgift med #NAMN.')}</div>` +
     (rest.length ? section('restproj', 'Övriga taggar', rest.length, `<div class="pcards small">${rest.map(card).join('')}</div>`) : '') +
     (arch.length ? section('arkiv', 'Arkiv', arch.length, `<div class="pcards small archived">${arch.map(card).join('')}</div>`) : '');
+  el.querySelector('[data-pedit]').onclick = () => projClean();
   if (S.closed.restproj === undefined) { S.closed.restproj = true; el.querySelector('[data-sec="restproj"]')?.classList.add('closed'); }
   if (S.closed.arkiv === undefined) { S.closed.arkiv = true; el.querySelector('[data-sec="arkiv"]')?.classList.add('closed'); }
 }
@@ -72,13 +74,14 @@ function page(el, p, tab, rest) {
   el.style.setProperty('--pc', tagColor(p.tag));
   el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
     head(`<span class="ptag" style="--tc:${tagColor(p.tag)}">${esc(p.tag.slice(1))}</span>${esc(p.name)}`, [c.phase, c.client].filter(Boolean).map(esc).join(' · '),
-      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
+      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-pedit1 title="Dölj eller radera taggen">Redigera …</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
     (tab === 'oversikt' ? statusStrip(p) : '') +
     `<nav class="ptabs">${tabs.map(([k, l]) => `<a href="#/projekt/${encodeURIComponent(p.tag)}/${k}" class="${k === tab ? 'on' : ''}">${l}${counts[k] ? `<span>${counts[k]}</span>` : ''}</a>`).join('')}</nav>
     <div class="ptab" id="ptab"></div>`;
   const box = $('#ptab', el);
   el.querySelector('[data-ptask]').onclick = () => openTask(null, { tag: p.tag });
   el.querySelector('[data-pteam]').onclick = () => openTeamAdd({ tag: p.tag });
+  el.querySelector('[data-pedit1]').onclick = () => projClean([p.tag]);
   el.querySelector('[data-parch]').onclick = async () => {
     if (!arch && !confirm(`Arkivera ${p.name}? Det försvinner från sidomenyn och Idag men finns kvar under Projekt → Arkiv.`)) return;
     await setArchived(p.tag, !arch); if (!arch) location.hash = '#/projekt';
