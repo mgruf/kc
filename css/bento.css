@@ -1763,3 +1763,10 @@ body.cl-open .tpms { left: calc(50% - var(--clw) / 2); }
   .pv-menu { position: fixed; right: 10px; top: auto; }
   .pv-sel { flex-wrap: wrap; max-width: calc(100vw - 16px); }
 }
+@media (max-width: 899px) {
+  .pv-top .pv-title { flex: 1 1 0; }
+  .pv-hist button { width: 30px; }
+  .pv-sideb { padding: 0 9px; }
+  .pv-q { flex: 1 1 100%; }
+}
+.pv-cols:empty { display: none; }
