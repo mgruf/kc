@@ -1141,3 +1141,18 @@ html { touch-action: manipulation; }
 .cord-grip { color: var(--ink-3); font-size: 12px; letter-spacing: -2px; margin-right: 2px; }
 #eCal[hidden] { display: none !important; }
 .cord-r .tpt-l { flex: 1; text-align: left; }
+
+/* Direkt på grått (Mathias 2026-12-13, som Projektregistret): Kalender och Uppgifter utan vita paneler på Mac. */
+@media (min-width: 900px) {
+  .v-kalender .kmainwrap, .v-kalender .kgrid, .v-kalender .kgrid .khead, .v-kalender .kgrid .kallday, .v-kalender .kmonth { background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+  .v-kalender .kmonth { border-top: 1px solid var(--line, rgba(0,0,0,.09)) !important; }
+  .v-kalender .kgrid { border-top: 1px solid var(--line, rgba(0,0,0,.09)) !important; }
+  .v-kalender .kgrid .wkend, .v-kalender .kgrid .sat, .v-kalender .kgrid .sun, .v-kalender .kgrid [class*="we"] { background: rgba(127,127,127,.035) !important; }
+  .v-uppgifter .tpdin, .v-uppgifter .tprows, .v-uppgifter .tpbody { background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .v-uppgifter .tpdin { border-top: 1px solid var(--line, rgba(0,0,0,.09)) !important; border-bottom: 1px solid var(--line, rgba(0,0,0,.09)) !important; }
+  .v-uppgifter .tprows { border-bottom: 1px solid var(--line, rgba(0,0,0,.09)) !important; }
+  .v-uppgifter .tpbody .tprow { border-bottom: 1px solid var(--line, rgba(0,0,0,.07)) !important; }
+  .v-uppgifter .tpdc { background: rgba(255,255,255,.55) !important; }
+}
+:root.dark .v-uppgifter .tpdc, [data-theme=dark] .v-uppgifter .tpdc { background: rgba(255,255,255,.06) !important; }
+@media (prefers-color-scheme: dark) { :root:not(.light) .v-uppgifter .tpdc { background: rgba(255,255,255,.06) !important; } }
