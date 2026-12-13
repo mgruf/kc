@@ -1,12 +1,31 @@
 /* ANTECKNINGAR – KC:s egen anteckningsapp, byggd som Apple Notes: mappar, lista och skrivyta bredvid varandra.
    KC-anteckningar ligger som Markdown på respektive kontos Drive (jobb på Bigster, privat på det privata kontot).
    Apple Notes finns kvar som ett arkiv man läser i och kan flytta in anteckningar från. */
-import { S, on, parseRoute, emit, esc, relTime, notes as appleNotes, cleanName, modeCls, toast, MONTHS, loadNoteText, notesUrl, richText, noteByTitle, claudeUrl } from '../core.js';
+import { S, api, on, parseRoute, emit, esc, relTime, notes as appleNotes, cleanName, modeCls, toast, MONTHS, loadNoteText, notesUrl, richText, noteByTitle, claudeUrl } from '../core.js';
 import { pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
 import * as st from './store.js';
 import { createEditor, printableHtml } from './editor.js';
 import { titleOf } from './md.js';
+import * as lk from './lock.js';
+
+// ---------- smarta mappar och taggar (som i Apple Notes) ----------
+const smarts = () => S.data?.layouts?._KNSMART || [];
+async function saveSmarts(list) { (S.data.layouts ||= {})._KNSMART = list; emit('render'); try { await api('setLayout', { tag: '_KNSMART', layout: list }, true); } catch { toast('Kunde inte spara den smarta mappen'); } }
+function matchSmart(n, sf) {
+  const i = st.noteInfo(n);
+  if (sf.tags?.length) { const has = sf.tags.map(t => i.tags.has(t.toLowerCase())); if (sf.mode === 'all' ? !has.every(Boolean) : !has.some(Boolean)) return false; }
+  if (+sf.edited && (Date.now() - new Date(n.modified || 0)) / 864e5 > +sf.edited) return false;
+  if (sf.chk && !i.chk) return false; if (sf.att && !i.att) return false;
+  if (sf.pinned && !n.pinned) return false; if (sf.lock && !i.lock) return false;
+  return true;
+}
+/** Alla taggar: [nyckel, visningsnamn, antal], flest först. */
+function allTags() {
+  const m = new Map();
+  st.kcNotes().filter(n => modeCls(n.mode) !== null).forEach(n => st.noteInfo(n).tags.forEach((l, k) => { const x = m.get(k) || [k, l, 0]; x[2]++; m.set(k, x); }));
+  return [...m.values()].sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1], 'sv'));
+}
 
 const ACC = { jobb: 'Jobb', privat: 'Privat', apple: 'Apple Notes' };
 let E = null, cur = null;           // aktiv skrivyta och vilken anteckning den visar
@@ -16,6 +35,8 @@ const folderPref = () => pref('kn_folder', 'alla');
 function kcInFolder(f) {
   let ns = st.kcNotes();
   if (f === 'alla') return ns;
+  if (f.startsWith('tag:')) return ns.filter(n => st.noteInfo(n).tags.has(f.slice(4)));
+  if (f.startsWith('smart:')) { const sf = smarts().find(x => x.id === f.slice(6)); return sf ? ns.filter(n => matchSmart(n, sf)) : []; }
   const [src, ...rest] = f.split(':'), name = rest.join(':');
   ns = ns.filter(n => n._src === src);
   return f.endsWith(':') ? ns : ns.filter(n => (n.folder || '') === name);
@@ -27,6 +48,8 @@ function appleInFolder(f) {
 }
 function folderLabel(f) {
   if (f === 'alla') return 'Alla anteckningar';
+  if (f.startsWith('tag:')) return '#' + (allTags().find(t => t[0] === f.slice(4))?.[1] || f.slice(4));
+  if (f.startsWith('smart:')) return smarts().find(x => x.id === f.slice(6))?.name || 'Smart mapp';
   const [src, ...r] = f.split(':'), name = r.join(':');
   return name ? cleanName(name) : (src === 'apple' ? 'Apple Notes' : 'Alla i ' + ACC[src]);
 }
@@ -58,6 +81,10 @@ function side(box) {
     const mine = all.filter(n => n._src === s.id);
     h += `<div class="kn-acc ${modeCls(s.id === 'privat' ? 'privat' : 'jobb') || ''}"><div class="kn-ah">${esc(ACC[s.id] || s.label)}</div>${row(s.id + ':', 'Anteckningar', mine.filter(n => !n.folder).length)}${st.kcFolders(s.id).map(fn => row(s.id + ':' + fn, fn, mine.filter(n => n.folder === fn).length)).join('')}</div>`;
   });
+  const sm = smarts();
+  h += `<div class="kn-acc"><div class="kn-ah kn-ahb"><span>Smarta mappar</span><button class="kn-ib" data-newsmart title="Ny smart mapp" aria-label="Ny smart mapp">${icon('plus', 13)}</button></div>${sm.map(x => row('smart:' + x.id, x.name, kcInFolder('smart:' + x.id).length, 'target')).join('') || '<p class="kn-hint">Samla anteckningar efter taggar, datum, checklistor eller bilagor.</p>'}</div>`;
+  const tg = allTags();
+  if (tg.length) h += `<div class="kn-acc"><div class="kn-ah">Taggar</div><div class="kn-tags">${tg.map(([k, l, n]) => `<button class="kn-tagc ${f === 'tag:' + k ? 'on' : ''}" data-f="tag:${esc(k)}">#${esc(l)}<small>${n}</small></button>`).join('')}</div></div>`;
   const ap = appleNotes();
   if (ap.length) {
     const fl = {}; ap.forEach(n => fl[n.folder] = (fl[n.folder] || 0) + 1);
@@ -68,6 +95,7 @@ function side(box) {
   h += `</div>${ls.error && !/ej kopplad/.test(ls.error) ? `<p class="kn-err">${esc(/notesList|okänd|Unknown/i.test(ls.error) ? 'Backend behöver uppdateras för KC-anteckningar.' : ls.error)}</p>` : ''}`;
   box.innerHTML = h;
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { setPref('kn_folder', b.dataset.f); setPref('kn_mview', 'list'); setPref('kn_q', ''); if (/^#\/anteckningar\/./.test(location.hash) && matchMedia('(max-width: 760px)').matches) location.hash = '#/anteckningar'; else emit('render'); });
+  box.querySelector('[data-newsmart]').onclick = () => smartDlg();
   box.querySelector('[data-fold]').onclick = () => { setPref('kn_fold', true); emit('render'); };
   box.querySelector('[data-appletog]')?.addEventListener('click', () => { setPref('kn_apple_open', !pref('kn_apple_open', false)); emit('render'); });
   box.querySelector('[data-newfolder]').onclick = () => {
@@ -97,7 +125,7 @@ function list(box, src, id) {
   if (q) {
     const s = q.toLowerCase();
     if (q !== serverQ && q.length > 2 && !apple) { serverQ = q; serverHits = null; st.searchText(q).then(ids => { if (pref('kn_q', '') === q) { serverHits = ids; emit('render'); } }); }
-    ns = ns.filter(n => (n.title + ' ' + (n.excerpt || '') + ' ' + (n.folder || '')).toLowerCase().includes(s) || serverHits?.has(n.id));
+    ns = ns.filter(n => (n.title + ' ' + (n.excerpt || '') + ' ' + (n.folder || '') + (apple ? '' : ' #' + [...st.noteInfo(n).tags.values()].join(' #'))).toLowerCase().includes(s) || serverHits?.has(n.id));
   }
   ns = ns.filter(n => modeCls(n.mode) !== null).sort((a, b) => String(b.modified || '').localeCompare(String(a.modified || '')));
   const pinned = apple ? [] : ns.filter(n => n.pinned), rest = ns.filter(n => apple || !n.pinned);
@@ -106,7 +134,7 @@ function list(box, src, id) {
     const sel = n._src === src && n.id === id;
     const ex = (n.excerpt || '').replace(/\[ritning\]/g, '✎ Ritning').replace(/\[bild\]/g, '▣ Bild');
     return `<a class="kn-it ${sel ? 'on' : ''} ${modeCls(n.mode) || ''}" href="#/anteckningar/${n._src}/${encodeURIComponent(n.id)}" data-key="${esc(key)}">
-      <b>${esc(n.title || 'Ny anteckning')}</b>
+      <b>${!apple && st.noteInfo(n).lock ? `<i class="kn-lk">${LOCK_IC}</i>` : ''}${esc(n.title || 'Ny anteckning')}</b>
       <span class="kn-meta"><time>${esc(when(n.modified))}</time><span class="kn-ex">${esc(ex || 'Ingen ytterligare text')}</span></span>
       ${f === 'alla' || f.endsWith(':') ? `<span class="kn-fo">${icon('folder', 11)}${esc(n._src === 'apple' ? cleanName(n.folder) : (n.folder || 'Anteckningar'))}${f === 'alla' && st.noteSources().length > 1 ? ` · ${ACC[n._src]}` : ''}</span>` : ''}
       ${n.unsaved ? '<i class="kn-dot" title="Inte sparad i Drive än"></i>' : ''}${n.pinned ? `<i class="kn-pin" title="Fäst">${icon('flag', 11)}</i>` : ''}</a>`;
@@ -125,6 +153,7 @@ function list(box, src, id) {
       <button class="kn-ib kn-showside" data-unfold title="Visa mappar" aria-label="Visa mappar">${icon('rail', 15)}</button>
       <button class="kn-ib kn-mback" data-mfolders aria-label="Mappar">${icon('left', 16)}</button>
       <div class="kn-lt"><b>${esc(folderLabel(f))}</b><small>${ns.length} ${ns.length === 1 ? 'anteckning' : 'anteckningar'}</small></div>
+      ${f.startsWith('smart:') ? `<button class="kn-ib" data-editsmart title="Redigera den smarta mappen" aria-label="Redigera">${icon('edit', 15)}</button>` : ''}
       ${apple ? '' : `<button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>`}
     </div>
     <label class="kn-q">${icon('search', 14)}<input data-knq value="${esc(q)}" placeholder="Sök" aria-label="Sök i anteckningar">${q ? `<button data-qx aria-label="Rensa">${icon('x', 12)}</button>` : ''}</label>
@@ -135,6 +164,7 @@ function list(box, src, id) {
   qi.onkeydown = e => { if (e.key === 'Escape') { setPref('kn_q', ''); emit('render'); } if (e.key === 'Enter') box.querySelector('.kn-it')?.click(); };
   box.querySelector('[data-qx]')?.addEventListener('click', () => { setPref('kn_q', ''); emit('render'); });
   box.querySelectorAll('[data-new]').forEach(b => b.onclick = () => newNote());
+  box.querySelector('[data-editsmart]')?.addEventListener('click', () => smartDlg(smarts().find(x => x.id === f.slice(6))));
   box.querySelector('[data-unfold]').onclick = () => { setPref('kn_fold', false); emit('render'); };
   box.querySelector('[data-mfolders]').onclick = () => { setPref('kn_mview', 'folders'); emit('render'); };
   box.querySelector('.kn-it.on')?.scrollIntoView?.({ block: 'nearest' });
@@ -143,10 +173,12 @@ function list(box, src, id) {
 function newNote() {
   const f = folderPref(), srcs = st.noteSources();
   if (!srcs.length) return toast('Koppla ett konto först (Inställningar)');
-  let src = f !== 'alla' && !f.startsWith('apple') ? f.split(':')[0] : (S.mode === 'privat' && srcs.some(s => s.id === 'privat') ? 'privat' : srcs[0].id);
+  const virt = /^(tag|smart):/.test(f);
+  let src = f !== 'alla' && !virt && !f.startsWith('apple') ? f.split(':')[0] : (S.mode === 'privat' && srcs.some(s => s.id === 'privat') ? 'privat' : srcs[0].id);
   if (!srcs.some(s => s.id === src)) src = srcs[0].id;
-  const folder = f.includes(':') && !f.startsWith('apple') ? f.split(':').slice(1).join(':') : '';
+  const folder = f.includes(':') && !virt && !f.startsWith('apple') ? f.split(':').slice(1).join(':') : '';
   const id = st.newNote(src, folder);
+  if (f.startsWith('tag:')) st.edit(src, id, { title: 'Ny anteckning', content: `# \n\n#${allTags().find(t => t[0] === f.slice(4))?.[1] || f.slice(4)}\n` });
   location.hash = `#/anteckningar/${src}/${encodeURIComponent(id)}`;
 }
 
@@ -173,23 +205,137 @@ function editor(box, src, id) {
     toolbar(box, src, id, true);
     return;
   }
-  const host = box.querySelector('.kn-host');
+  if (txt && lk.isLocked(txt.content)) return lockScreen(box, src, id, txt.content);
+  mount(box, src, id, txt?.content || '', false);
+  const fresh = st.isDirty(id) && !txt?.content && String(id).startsWith('ny-');
+  if (fresh) setTimeout(() => E?.focusStart(), 30);
+}
+
+/** Skrivytan för en anteckning. Låsta anteckningar krypteras innan de sparas. */
+function mount(box, src, id, md, locked) {
+  if (!box.querySelector('.kn-host')) box.innerHTML = `<div class="kn-tb"></div><div class="kn-scroll"><div class="kn-date"></div><div class="kn-host"></div><div class="kn-back"></div></div>`;
+  const host = box.querySelector('.kn-host'); host.innerHTML = '';
+  box._locked = locked;
+  let chain = Promise.resolve();
   E = createEditor(host, {
-    md: txt?.content || '',
-    onChange: md => { st.edit(src, id, { title: titleOf(md), content: md, excerpt: st.excerptOf(md) }); paintListItem(src, st.renamed[id] || id, titleOf(md), md); },
+    md,
+    onChange: m => {
+      if (box._locked) {
+        chain = chain.then(() => lk.lock(m)).then(c => st.edit(src, id, { title: titleOf(m), content: c, excerpt: 'Låst anteckning' })).catch(() => toast('Kunde inte kryptera. Lås upp anteckningen igen.'));
+        paintListItem(src, st.renamed[id] || id, titleOf(m), '```kclock\n');
+      } else { st.edit(src, id, { title: titleOf(m), content: m, excerpt: st.excerptOf(m) }); paintListItem(src, st.renamed[id] || id, titleOf(m), m); }
+    },
     onSelection: s => paintState(box, s),
     onLink: title => openByTitle(title),
     titles: () => [...new Set([...st.kcNotes().map(x => x.title), ...appleNotes().map(x => x.title)])],
     image: imgId => st.imageUrl(src, imgId),
     upload: file => st.uploadImage(src, file),
+    uploadFile: file => st.uploadFile(src, file),
     toast,
     pencil: () => pref('kn_pencil', 'draw'),
     annot: () => pref('kn_ann', { tool: 'marker', k: 'y' }),
   });
   toolbar(box, src, id);
   meta(box, src, id);
-  const fresh = st.isDirty(id) && !txt?.content && String(id).startsWith('ny-');
-  if (fresh) setTimeout(() => E?.focusStart(), 30);
+}
+
+/* Ljudinspelning som i Apple Notes: tryck för att starta, tryck igen för att stoppa. Sparas som ljudfil i _bilagor. */
+let REC = null;
+async function toggleRec(btn) {
+  if (REC) { REC.mr.stop(); return; }
+  if (!E) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : {}), chunks = [], t0 = Date.now();
+    const fmt = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearInterval(REC?.tick); REC = null;
+      document.querySelectorAll('[data-rec]').forEach(b => { b.classList.remove('rec'); b.removeAttribute('data-t'); });
+      const label = `🎙 Inspelning ${new Date().toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} · ${fmt(Date.now() - t0)}`;
+      E?.audio(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }), label);
+    };
+    mr.start(1000);
+    REC = { mr, tick: setInterval(() => document.querySelectorAll('[data-rec]').forEach(b => b.dataset.t = fmt(Date.now() - t0)), 500) };
+    document.querySelectorAll('[data-rec]').forEach(b => b.classList.add('rec'));
+    toast('Spelar in … tryck på mikrofonen igen för att stoppa');
+  } catch (e) { toast('Mikrofonen gick inte att starta – ' + (e.message || e)); }
+}
+const LOCK_IC = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+/** Låst anteckning: be om lösenordet (eller öppna direkt om det redan är upplåst den här stunden). */
+async function lockScreen(box, src, id, content) {
+  if (lk.unlocked()) { try { return mount(box, src, id, await lk.unlock(content), true); } catch { /* annat lösenord: fråga */ } }
+  box.innerHTML = `<div class="kn-tb"></div><div class="kn-lock">${LOCK_IC.replace(/12/g, '34')}<h3>Den här anteckningen är låst</h3>
+    <form><input type="password" autocomplete="current-password" placeholder="Lösenord för låsta anteckningar" aria-label="Lösenord"><button class="btn solid">Visa anteckning</button></form>
+    ${lk.hint() ? `<p class="kn-lockhint">Ledtråd: ${esc(lk.hint())}</p>` : ''}</div>`;
+  toolbar(box, src, id, true);
+  const f = box.querySelector('.kn-lock form'), inp = f.querySelector('input');
+  setTimeout(() => inp.focus(), 30);
+  f.onsubmit = async e => {
+    e.preventDefault();
+    try { const plain = await lk.unlock(content, inp.value); box.innerHTML = ''; mount(box, src, id, plain, true); }
+    catch { inp.value = ''; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); toast('Fel lösenord'); }
+  };
+}
+document.addEventListener('kn-locked', () => { if (document.querySelector('.kn-ed')?._locked) { E?.destroy(); E = null; cur = null; emit('render'); } });
+
+/** Lösenordsruta: 'new' väljer lösenord (två gånger + ledtråd), 'enter' frågar efter det. */
+function pwDlg(mode) {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'sheet kn-pwdlg';
+    d.innerHTML = `<form method="dialog"><h3>${mode === 'new' ? 'Välj lösenord för låsta anteckningar' : 'Lösenord för låsta anteckningar'}</h3>
+      ${mode === 'new' ? '<p>Samma lösenord gäller alla låsta anteckningar. Använd samma som på dina andra enheter. Glömmer du det går texten inte att få tillbaka.</p>' : ''}
+      <input type="password" name="a" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" placeholder="Lösenord" required>
+      ${mode === 'new' ? '<input type="password" name="b" autocomplete="new-password" placeholder="Samma lösenord igen" required><input name="h" placeholder="Ledtråd (valfri)">' : ''}
+      <div class="kn-sf-b"><span class="sp"></span><button type="button" class="btn" data-x>Avbryt</button><button class="btn solid" value="ok">${mode === 'new' ? 'Lås' : 'OK'}</button></div></form>`;
+    document.body.appendChild(d); d.showModal();
+    const fm = d.querySelector('form');
+    d.querySelector('[data-x]').onclick = () => d.close();
+    fm.onsubmit = e => { if (mode === 'new' && fm.a.value !== fm.b.value) { e.preventDefault(); toast('Lösenorden är inte lika'); return; } };
+    d.addEventListener('close', () => { const ok = d.returnValue === 'ok'; res(ok ? { pw: fm.a.value, hint: fm.h?.value || '' } : null); d.remove(); });
+  });
+}
+async function toggleLock(box, src, id) {
+  if (!E) return;
+  const md = E.getMd();
+  if (box._locked) { box._locked = false; st.edit(src, id, { title: titleOf(md), content: md, excerpt: st.excerptOf(md) }); toast('Låset är borttaget'); return toolbar(box, src, id); }
+  if (!lk.unlocked()) {
+    if (lk.hasPassword()) { const r = await pwDlg('enter'); if (!r) return; if (!(await lk.checkPassword(r.pw))) return toast('Fel lösenord'); }
+    else { const r = await pwDlg('new'); if (!r) return; await lk.setPassword(r.pw, r.hint); }
+  }
+  box._locked = true;
+  st.edit(src, id, { title: titleOf(md), content: await lk.lock(md), excerpt: 'Låst anteckning' });
+  toast('Anteckningen är låst. Den låses igen när du lämnar KC eller väljer Lås alla nu.');
+  toolbar(box, src, id); emit('render');
+}
+
+/** Smart mapp: filter på taggar, ändringsdatum, checklistor, bilagor, fästa och låsta. */
+function smartDlg(sf) {
+  const exists = !!sf;
+  sf = sf ? structuredClone(sf) : { id: 's' + Date.now().toString(36), name: '', tags: [], mode: 'any', edited: 0 };
+  const tags = allTags();
+  const d = document.createElement('dialog'); d.className = 'sheet kn-smartdlg';
+  d.innerHTML = `<form method="dialog"><h3>${exists ? 'Redigera smart mapp' : 'Ny smart mapp'}</h3>
+    <label class="kn-sf-l">Namn<input name="name" value="${esc(sf.name)}" placeholder="t.ex. Casting" required></label>
+    <div class="kn-sf-h">Taggar <select name="mode"><option value="any">någon av</option><option value="all">alla</option></select></div>
+    <div class="kn-sf-tags">${tags.map(([k, l]) => `<label class="kn-tagc"><input type="checkbox" name="tag" value="${esc(l)}" ${(sf.tags || []).some(t => t.toLowerCase() === k) ? 'checked' : ''}>#${esc(l)}</label>`).join('') || '<small>Inga taggar än. Skriv #tagg i en anteckning.</small>'}</div>
+    <label class="kn-sf-l">Ändrad<select name="edited"><option value="0">när som helst</option><option value="1">idag</option><option value="7">senaste 7 dagarna</option><option value="30">senaste 30 dagarna</option><option value="90">senaste 3 månaderna</option></select></label>
+    <div class="kn-sf-c"><label><input type="checkbox" name="chk" ${sf.chk ? 'checked' : ''}> Har checklista</label><label><input type="checkbox" name="att" ${sf.att ? 'checked' : ''}> Har bilagor eller bilder</label><label><input type="checkbox" name="pinned" ${sf.pinned ? 'checked' : ''}> Fästa</label><label><input type="checkbox" name="lock" ${sf.lock ? 'checked' : ''}> Låsta</label></div>
+    <div class="kn-sf-b">${exists ? '<button type="button" class="btn danger" data-del>Radera</button>' : ''}<span class="sp"></span><button type="button" class="btn" data-x>Avbryt</button><button class="btn solid" value="ok">Spara</button></div></form>`;
+  document.body.appendChild(d);
+  const fm = d.querySelector('form'); fm.mode.value = sf.mode || 'any'; fm.edited.value = String(sf.edited || 0);
+  d.showModal();
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('[data-del]')?.addEventListener('click', () => { if (!confirm(`Radera den smarta mappen ”${sf.name}”? Anteckningarna finns kvar.`)) return; saveSmarts(smarts().filter(x => x.id !== sf.id)); if (folderPref() === 'smart:' + sf.id) setPref('kn_folder', 'alla'); d.close(); });
+  d.addEventListener('close', () => {
+    if (d.returnValue === 'ok') {
+      const o = { id: sf.id, name: fm.name.value.trim() || 'Smart mapp', mode: fm.mode.value, edited: +fm.edited.value, tags: [...fm.querySelectorAll('[name=tag]:checked')].map(x => x.value), chk: fm.chk.checked, att: fm.att.checked, pinned: fm.pinned.checked, lock: fm.lock.checked };
+      saveSmarts(exists ? smarts().map(x => x.id === o.id ? o : x) : [...smarts(), o]);
+      setPref('kn_folder', 'smart:' + o.id); emit('render');
+    }
+    d.remove();
+  });
 }
 
 function meta(box, src, id) {
@@ -269,6 +415,8 @@ function toolbar(box, src, id, waiting) {
           <button type="button" data-t="delrow">Ta bort rad</button><button type="button" data-t="delcol">Ta bort kolumn</button><button type="button" data-t="deltable" class="danger">Ta bort tabellen</button>
         </div></details>
       <label class="kn-ib" title="Bild" aria-label="Lägg till bild">${svg(IC.img)}<input type="file" accept="image/*" multiple hidden data-img></label>
+      <label class="kn-ib" title="Bifoga fil (eller dra in den)" aria-label="Bifoga fil">${svg('<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/>')}<input type="file" multiple hidden data-att></label>
+      <button class="kn-ib kn-rec ${REC ? 'rec' : ''}" data-rec title="Spela in ljud" aria-label="Spela in ljud">${svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button>
       <button class="kn-ib" data-draw title="Ritning – rita med Apple Pencil, finger eller mus" aria-label="Ny ritning">${svg(IC.pen)}</button>
       <details class="kn-pop" data-annot><summary class="kn-ib ${pencil === 'annotate' ? 'on' : ''}" title="Annotera texten med pennan" aria-label="Annotera">${svg(IC.hl)}</summary>
         <div class="kn-aam kn-annm">
@@ -288,7 +436,9 @@ function toolbar(box, src, id, waiting) {
         <button type="button" data-chk="sort">${icon('down', 14)} Flytta avbockade nederst</button>
         <button type="button" data-chk="none">${icon('repeat', 14)} Avbocka alla</button>
         <button type="button" data-chk="all">${icon('done', 14)} Bocka alla</button>
-        <hr><button type="button" data-move>${icon('folder', 14)} Flytta till mapp …</button>
+        <hr><button type="button" data-lock>${LOCK_IC.replace(/12/g, '14')} <span>${box._locked ? 'Ta bort lås' : 'Lås anteckning'}</span></button>
+        ${lk.unlocked() ? `<button type="button" data-lockall>${LOCK_IC.replace(/12/g, '14')} Lås alla nu</button>` : ''}
+        <button type="button" data-move>${icon('folder', 14)} Flytta till mapp …</button>
         <button type="button" data-pdf>${icon('doc', 14)} Spara som PDF</button>
         <button type="button" data-copy>${icon('template', 14)} Kopiera som Markdown</button>
         <button type="button" data-task>${icon('check', 14)} Skapa uppgift härifrån</button>
@@ -308,6 +458,10 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-tnew]').onclick = () => { E?.table(); close(); };
   tb.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { E?.tableOp(b.dataset.t); close(); });
   tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; };
+  tb.querySelector('[data-att]').onchange = e => { E?.attach([...e.target.files]); e.target.value = ''; };
+  tb.querySelector('[data-rec]').onclick = e => toggleRec(e.currentTarget);
+  tb.querySelector('[data-lock]').onclick = () => { close(); toggleLock(box, src, id); };
+  tb.querySelector('[data-lockall]')?.addEventListener('click', () => { close(); lk.lockAll(); toast('Alla låsta anteckningar är låsta'); });
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();
   tb.querySelector('[data-wlink]').onclick = () => E?.linkNote();

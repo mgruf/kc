@@ -31,6 +31,7 @@ export function createEditor(host, o) {
     root.querySelectorAll('figure.kc-draw').forEach(f => { if (!f.classList.contains('editing')) draw.show(f); });
     root.querySelectorAll('img[data-kcimg]:not([src])').forEach(img => o.image?.(img.dataset.kcimg).then(u => { if (u) img.src = u; }));
     root.querySelectorAll('a.kc-wl').forEach(a => a.setAttribute('contenteditable', 'false'));
+    root.querySelectorAll('span.kc-aud audio:not([src])').forEach(au => { const id = au.parentNode.dataset.aud; o.image?.(id).then(u => { if (u) au.src = u; }); });
   }
   hydrate();
 
@@ -178,6 +179,34 @@ export function createEditor(host, o) {
     }
   }
 
+  // ---------- bilagor och ljud ----------
+  const kb = n => n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' kB';
+  /** Filer in i anteckningen: bilder som bilder, allt annat som bilaga (sparas i _bilagor på Drive). */
+  async function attach(files) {
+    const imgs = files.filter(f => /^image\/(png|jpe?g|gif|webp|heic)/.test(f.type)), rest = files.filter(f => !imgs.includes(f));
+    if (imgs.length) await image(imgs);
+    for (const f of rest) {
+      restore();
+      const a = document.createElement('a'); a.className = 'kc-att kne-up'; a.contentEditable = 'false'; a.textContent = `📎 ${f.name} · ${kb(f.size)}`;
+      const p = document.createElement('p'); p.appendChild(a); p.appendChild(document.createTextNode('\u00a0'));
+      const b = curBlock(); if (b && b.parentNode === ed) b.after(p); else afterBlock(p);
+      try { const id = await o.uploadFile(f); a.dataset.att = id; a.href = `https://drive.google.com/file/d/${id}/view`; a.target = '_blank'; a.classList.remove('kne-up'); changed(true); }
+      catch (e) { p.remove(); o.toast?.('Kunde inte ladda upp ' + f.name + ' – ' + e.message); }
+    }
+  }
+  /** En ljudinspelning in i anteckningen. */
+  async function audio(blob, label) {
+    restore();
+    const sp = document.createElement('span'); sp.className = 'kc-aud kne-up'; sp.contentEditable = 'false';
+    sp.innerHTML = `<audio controls preload="metadata"></audio><small>${escH(label)}</small>`;
+    sp.querySelector('audio').src = URL.createObjectURL(blob);
+    const p = document.createElement('p'); p.appendChild(sp); p.appendChild(document.createTextNode('\u00a0'));
+    const b = curBlock(); if (b && b.parentNode === ed) b.after(p); else afterBlock(p);
+    const ext = /mp4|m4a|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+    try { const id = await o.uploadFile(new File([blob], label.replace(/[^\wåäöÅÄÖ :.-]/g, '').trim() + '.' + ext, { type: blob.type || 'audio/webm' })); sp.dataset.aud = id; sp.classList.remove('kne-up'); changed(true); }
+    catch (e) { p.remove(); o.toast?.('Kunde inte spara inspelningen – ' + e.message); }
+  }
+
   // ---------- ritningar ----------
   function editDrawing(fig, ev) {
     if (o.readOnly) return;
@@ -238,10 +267,10 @@ export function createEditor(host, o) {
     // Markdown in → formaterat. HTML från webben → rensad. Annars vanlig text.
     if (!html && /(^|\n)(#{1,3} |[-*] \[[ x]\] |[-*] |\d+\. |```|> )/.test(txt)) { e.preventDefault(); X('insertHTML', mdToHtml(txt)); hydrate(); changed(true); }
   });
-  ed.addEventListener('drop', e => { const files = [...(e.dataTransfer?.files || [])]; if (files.length) { e.preventDefault(); image(files); } });
+  ed.addEventListener('drop', e => { const files = [...(e.dataTransfer?.files || [])]; if (files.length) { e.preventDefault(); attach(files); } });
   function sanitizePaste() {
     ed.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(n => n.remove());
-    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up') && a.name === 'class')) n.removeAttribute(a.name); }); });
+    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up,a.kc-att,span.kc-aud,span.kc-tag,span.kc-ring') && a.name === 'class')) n.removeAttribute(a.name); }); });
     ed.querySelectorAll('h4,h5,h6').forEach(h => { const n = document.createElement('h3'); n.innerHTML = h.innerHTML; h.replaceWith(n); });
   }
 
@@ -372,7 +401,7 @@ export function createEditor(host, o) {
   ed.addEventListener('blur', () => setTimeout(wikiClose, 150));
 
   return {
-    el: ed, state, setBlock, inline, indent, table, tableOp, link, linkNote, mark, checks, image, save,
+    el: ed, state, setBlock, inline, indent, table, tableOp, link, linkNote, mark, checks, image, attach, audio, save,
     drawing: () => newDrawing(null),
     getMd: () => { normalize(); return htmlToMd(ed); },
     flush: () => changed(true),

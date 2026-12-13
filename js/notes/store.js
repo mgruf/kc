@@ -108,6 +108,7 @@ setTimeout(flushAll, 3000);
 /** Kort fingeravtryck av texten (FNV-1a), samma som i backend – avgör om någon annan ändrat. */
 export function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
 export function excerptOf(md) {
+  if (String(md || '').startsWith('```kclock')) return 'Låst anteckning';
   return String(md || '').replace(/```ritning[\s\S]*?```/g, '[ritning]').replace(/!\[[^\]]*\]\([^)]*\)/g, '[bild]').split('\n').slice(1)
     .map(l => l.replace(/^\s*([-*+]|\d+\.)\s+(\[[ xX]\]\s+)?/, '').replace(/^\|?\s*-{3,}.*$/, '').replace(/^#{1,3}\s+|^>\s?/, '').replace(/^\s*\[[ xX]\]\s*/, '')).join(' ')
     .replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/<\/?(mark|u)[^>]*>|==/g, '').replace(/[*_`~|\u200b]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -172,5 +173,34 @@ export async function uploadImage(src, file) {
   const data = btoa(bin);
   const r = await api('noteImagePut', { data, mime: 'image/jpeg', name: (file.name || 'bild').replace(/\.\w+$/, '') + '.jpg' }, true, src);
   try { const cache = await caches.open('kc-bilder'); await cache.put('/kc-bild/' + r.id, new Response(blob)); } catch {}
+  return r.id;
+}
+
+// ---------- taggar, smarta mappar, bilagor ----------
+const TAG_RE = /(^|[\s(])#(?![0-9A-Fa-f]{6}\b|[0-9A-Fa-f]{3}\b)([A-Za-zÅÄÖåäöÉéÜü][\wÅÄÖåäöÉéÜü-]*)/g;
+/** #taggar i en text (utan kodblock och ritningar). */
+export function tagsOf(md) {
+  const t = String(md || '').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ').replace(/\]\([^)]*\)/g, ']');
+  const out = []; let m; TAG_RE.lastIndex = 0;
+  while ((m = TAG_RE.exec(t))) out.push(m[2]);
+  return out;
+}
+/** Texten vi redan har lokalt (osparad eller hämtad), utan att hämta något. */
+export function cachedText(id) { const d = get('dirty', {})[id]; return d?.content ?? get('t_' + id, null)?.content ?? null; }
+/** Det smarta mappar filtrerar på: taggar, checklista, bilagor, låst. Från texten om den finns lokalt, annars från listan (Kod.gs). */
+export function noteInfo(n) {
+  const md = cachedText(n.id);
+  const tags = new Map();
+  [...(n.tags || []), ...tagsOf(md ?? n.excerpt ?? '')].forEach(t => { const k = t.toLowerCase(); if (!tags.has(k)) tags.set(k, t); });
+  if (md != null && !String(md).startsWith('```kclock')) return { tags, chk: /(^|\n)\s*[-*+] \[[ xX]\]/.test(md), att: /\]\(kc-(fil|ljud|bild):/.test(md) || /```ritning/.test(md), lock: false };
+  return { tags, chk: !!n.chk, att: !!n.att, lock: md != null ? true : !!n.lock };
+}
+/** Laddar upp en bilaga eller ljudfil i _bilagor. Returnerar filens id. */
+export async function uploadFile(src, file, name) {
+  if (file.size > 40e6) throw new Error('filen är större än 40 MB');
+  const u8 = new Uint8Array(await file.arrayBuffer()); let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  const r = await api('noteImagePut', { data: btoa(bin), mime: file.type || 'application/octet-stream', name: name || file.name || 'bilaga' }, true, src);
+  try { const cache = await caches.open('kc-bilder'); await cache.put('/kc-bild/' + r.id, new Response(file)); } catch {}
   return r.id;
 }

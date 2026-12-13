@@ -13,6 +13,9 @@ function inline(s) {
   t = t.replace(/!\[([^\]]*)\]\((kc-bild:[^)\s]+|https?:\/\/[^)\s]+)\)/g, (m, alt, src) => src.startsWith('kc-bild:')
     ? `<img data-kcimg="${src.slice(8)}" alt="${alt}">` : `<img src="${src}" alt="${alt}">`);
   t = t.replace(/\[\[([^\]]+)\]\]/g, '<a class="kc-wl" data-wl="$1" href="#">$1</a>');
+  // Bilagor och ljudinspelningar (filer i _bilagor på Drive).
+  t = t.replace(/\[([^\]]+)\]\(kc-fil:([\w-]+)\)/g, '<a class="kc-att" data-att="$2" href="https://drive.google.com/file/d/$2/view" target="_blank" rel="noopener" contenteditable="false">$1</a>');
+  t = t.replace(/\[([^\]]+)\]\(kc-ljud:([\w-]+)\)/g, '<span class="kc-aud" data-aud="$2" contenteditable="false"><audio controls preload="none"></audio><small>$1</small></span>');
   t = t.replace(/\[([^\]]+)\]\(((?:https?|mailto|mailpro|kc):[^)\s]+)\)/g, '<a href="$2">$1</a>');
   t = t.replace(/(^|[\s(])((?:https?:\/\/)[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2">$2</a>');
   t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
@@ -20,6 +23,8 @@ function inline(s) {
   // Annoteringar med pennan: överstrykning, färgad understrykning och inringat.
   t = t.replace(/==([^=]+)==/g, '<mark data-k="y">$1</mark>').replace(/&lt;mark k=(\w+)&gt;([\s\S]*?)&lt;\/mark&gt;/g, '<mark data-k="$1">$2</mark>')
     .replace(/&lt;ring k=(\w+)&gt;([\s\S]*?)&lt;\/ring&gt;/g, '<span class="kc-ring" data-k="$1">$2</span>').replace(/&lt;u k=(\w+)&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u data-k="$1">$2</u>');
+  // #taggar som i Apple Notes (måste börja med en bokstav, så att #1 och färgkoder inte blir taggar).
+  t = t.replace(/(^|[\s(>])#(?![0-9A-Fa-f]{6}\b|[0-9A-Fa-f]{3}\b)([A-Za-zÅÄÖåäöÉéÜü][\wÅÄÖåäöÉéÜü-]*)/g, '$1<span class="kc-tag">#$2</span>');
   t = t.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${codes[i]}</code>`);
   return t;
 }
@@ -101,6 +106,9 @@ function inl(node) {
     else if (t === 'S' || t === 'STRIKE' || t === 'DEL') s += `~~${c()}~~`;
     else if (t === 'CODE') s += '`' + n.textContent + '`';
     else if (t === 'IMG') s += n.dataset.kcimg ? `![${n.alt || ''}](kc-bild:${n.dataset.kcimg})` : (/^https?:/.test(n.getAttribute('src') || '') ? `![${n.alt || ''}](${n.getAttribute('src')})` : '');
+    else if (t === 'A' && n.dataset.att) s += `[${n.textContent.replace(/[\[\]]/g, '')}](kc-fil:${n.dataset.att})`;
+    else if (t === 'SPAN' && n.dataset.aud) s += `[${(n.querySelector('small')?.textContent || 'Inspelning').replace(/[\[\]]/g, '')}](kc-ljud:${n.dataset.aud})`;
+    else if (t === 'SPAN' && n.classList.contains('kc-tag')) s += n.textContent;
     else if (t === 'A') { if (n.dataset.wl) s += `[[${n.dataset.wl}]]`; else { const h = n.getAttribute('href') || '', x = c(); s += h && h !== x ? `[${x}](${h})` : x; } }
     else if (t === 'SPAN' && n.classList.contains('kc-chip')) s += n.textContent;
     else s += c();

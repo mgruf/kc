@@ -1429,3 +1429,47 @@ html { touch-action: manipulation; }
     main .hw.now { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
   }
 }
+
+/* Anteckningar: taggar, smarta mappar, bilagor, ljud, lås (Mathias 2026-12-13, allt från Apple Notes). */
+.kne-doc .kc-tag { color: var(--acc, #FF5B45); font-weight: 600; }
+.kne-doc .kc-att { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border-radius: 10px; background: rgba(18,18,20,.05); border: 1px solid rgba(18,18,20,.08); color: var(--ink) !important; text-decoration: none !important; font-size: .92em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.kne-doc .kc-att:hover { background: rgba(18,18,20,.08); }
+.kne-doc .kc-aud { display: inline-flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 12px; background: rgba(18,18,20,.05); border: 1px solid rgba(18,18,20,.08); max-width: 100%; }
+.kne-doc .kc-aud audio { height: 34px; max-width: 320px; }
+.kne-doc .kc-aud small { font-size: 12px; color: var(--ink-3); padding-left: 4px; }
+.kne-doc .kne-up { opacity: .5; }
+.kn-rec.rec { color: #fff !important; background: #E5484D !important; border-radius: 10px; position: relative; animation: knrec 1.2s ease-in-out infinite; }
+.kn-rec.rec[data-t]::after { content: attr(data-t); position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; font-size: 10.5px; font-weight: 700; color: #E5484D; }
+@keyframes knrec { 50% { opacity: .7; } }
+.kn-ahb { display: flex; align-items: center; justify-content: space-between; }
+.kn-ahb .kn-ib { width: 24px; height: 24px; }
+.kn-hint { font-size: 12px; color: var(--ink-3); margin: 2px 10px 6px; line-height: 1.35; }
+.kn-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 8px 6px; }
+.kn-tagc { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; border: 0; background: rgba(18,18,20,.06); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.kn-tagc small { font-weight: 600; color: var(--ink-3); font-size: 11px; }
+.kn-tagc.on, .kn-tagc:has(input:checked) { background: var(--acc, #FF5B45); color: #fff; }
+.kn-tagc.on small { color: rgba(255,255,255,.8); }
+.kn-tagc input { display: none; }
+.kn-lk { display: inline-grid; vertical-align: -1px; margin-right: 5px; color: var(--ink-3); }
+.kn-lock { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18vh 24px 0; text-align: center; color: var(--ink-2); }
+.kn-lock svg { color: var(--ink-3); }
+.kn-lock h3 { margin: 0; font-size: 18px; color: var(--ink); }
+.kn-lock form { display: flex; gap: 8px; width: min(420px, 100%); }
+.kn-lock input { flex: 1; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(18,18,20,.12); background: rgba(255,255,255,.7); font: inherit; }
+.kn-lock .shake { animation: knshake .35s; }
+@keyframes knshake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.kn-lockhint { font-size: 13px; color: var(--ink-3); margin: 0; }
+.kn-smartdlg form, .kn-pwdlg form { display: flex; flex-direction: column; gap: 12px; padding: 20px; min-width: min(460px, 92vw); }
+.kn-smartdlg h3, .kn-pwdlg h3 { margin: 0; font-size: 18px; }
+.kn-pwdlg p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.kn-pwdlg input, .kn-sf-l input, .kn-sf-l select, .kn-sf-h select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(18,18,20,.12); background: var(--tile, #fff); font: inherit; }
+.kn-sf-l { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.kn-sf-h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.kn-sf-h select { height: 30px; }
+.kn-sf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.kn-sf-c { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px; }
+.kn-sf-c label { display: flex; align-items: center; gap: 8px; }
+.kn-sf-b { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.kn-sf-b .sp { flex: 1; }
+.kn-sf-c label { display: flex !important; flex-direction: row !important; justify-content: flex-start !important; align-items: center; gap: 8px; text-align: left; font-weight: 500; }
+.kn-sf-c input[type=checkbox] { width: 16px !important; height: 16px; margin: 0; flex: none; }
