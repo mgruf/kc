@@ -216,7 +216,7 @@ function deskTiles(v) {
   const all = allOpen();
   const cnt = k => k === 'klart' ? doneList().length : k === 'granska' ? reviewDue().length : k === 'senare' || k === 'alla' ? viewTasks(parseView(k)).length : all.filter(t => inBuiltin(k, t)).length;
   const chip = (raw, label, lead, n, extra = '') => `<a class="tpdc ${v.raw === raw ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(raw)}" ${extra}>${lead}<span>${esc(label)}</span>${n ? `<b>${n}</b>` : ''}</a>`;
-  const ls = lists().filter(l => !isConsume(l) && !/INBOX/i.test(l.title)).map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
+  const ls = lists().filter(l => !isConsume(l) && !l.waiting && !/INBOX/i.test(l.title)).map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
   const cx = allContexts().map(c => chip('kontext:' + c, c, `<i class="tpdc-d" style="--tc:${tagColor(':' + c.toLowerCase())}"></i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('');
   const ps = taggedPeople().map(({ c, n }) => chip('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 18, false), n)).join('');
   const grp = (h, x) => x ? `<div class="tpdg"><span class="tpdg-h">${h}</span>${x}</div>` : '';
@@ -236,10 +236,18 @@ function projList() {
   Object.keys(n).forEach(g => { if (!ps.some(p => p.tag === g)) ps.push({ tag: g, name: g.slice(1), n: n[g], arch: false }); });
   return ps.filter(p => !p.arch && (p.n || p.tag === '#' + String(CUR?.val || '').toUpperCase())).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
 }
+/* Väntar på är både en status och en lista i Google Tasks. Status styr: KC flyttar uppgiften till eller från listan i bakgrunden. */
+const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
+const homeList = src => { const ls = (S.data?.taskLists || []).filter(l => l._src === src && !l.waiting && !isConsume(l)); return ls.find(l => !/INBOX/i.test(l.title)) || ls[0]; };
+async function applyStatus(t, s) {
+  await patch(t, { notes: setMetaLine(t.notes, 'Status', s?.name || '') });
+  if (s?.id === 'vantar' && !t.waiting) { const w = waitList(t._src); if (w) await moveToList(t.id, w.id, t._src); }
+  else if (s?.id !== 'vantar' && (S.data?.taskLists || []).find(l => l.id === t.listId)?.waiting) { const h = homeList(t._src); if (h) await moveToList(t.id, h.id, t._src); }
+}
 function setStatus(t, id) {
   const cur = statusOf(t), s = statuses().find(x => x.id === id);
   const off = cur?.id === id;
-  patch(t, { notes: setMetaLine(t.notes, 'Status', off ? '' : s?.name || '') });
+  applyStatus(t, off ? null : s);
   toast(off ? 'Status borttagen' : `Status: ${s?.name}`);
 }
 function setProject(t, g) {
@@ -368,8 +376,8 @@ function row(t, opt = {}) {
   const dleft = dl ? Math.round((parseYmd(dl) - parseYmd(today())) / 864e5) : null;
   // All metadata på en rad, alltid i samma ordning: lista, projekt, person, kontext, upprepning, deluppgifter, mejl, länkar – sedan anteckningens första rad.
   const chips = [
-    st && CUR?.kind !== 'status' && !(st.id === 'vantar' && t.waiting && !metaLine(t, 'Status')) ? `<span class="stc" style="--sc:${st.col}" title="Status">${esc(st.name)}</span>` : '',
-    showList ? `<span class="mc ls" title="Lista"><i></i>${esc(cleanName(t.list))}</span>` : '',
+    st && CUR?.kind !== 'status' ? `<span class="stc" style="--sc:${st.col}" title="Status">${esc(st.name)}</span>` : '',
+    showList && !t.waiting ? `<span class="mc ls" title="Lista"><i></i>${esc(cleanName(t.list))}</span>` : '',
     tagHtml(t.tags) ? `<span class="tags">${tagHtml(t.tags)}</span>` : '',
     p ? `<a class="mc pn" href="#/person/${encodeURIComponent(p.email.toLowerCase())}">${esc(p.name || p.email)}</a>` : '',
     ...ctxOf(t).map(c => `<span class="cxc" style="--tc:${tagColor(':' + c.toLowerCase())}">${esc(c)}</span>`),
@@ -400,7 +408,7 @@ function row(t, opt = {}) {
 function expandHtml(t, l) {
   const td = today(), tm = ymd(addDays(new Date(), 1)), p = contactOf(t), pr = prioOf(t), rec = recurOf(t) || '';
   const subs = (S.data?.tasks || []).filter(x => x.parent === t.id).sort((a, b) => String(a.position).localeCompare(String(b.position)));
-  const ls = lists().filter(x => x._src === t._src);
+  const ls = lists().filter(x => x._src === t._src && (!x.waiting || x.id === t.listId));
   const ctx = ctxOf(t), allc = allContexts();
   return `<div class="tpx" data-tpx="${esc(t.id)}">
     <textarea class="tpx-notes" data-xnotes rows="2" placeholder="Anteckning">${esc(noteBody(t.notes))}</textarea>
@@ -662,7 +670,7 @@ function bind(el, v) {
     zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dropzone'); fn(e); });
   };
   el.querySelectorAll('[data-droplist]').forEach(z => drop(z, e => { const id = e.dataTransfer.getData('text/kc-task'); if (id) moveToList(id, z.dataset.droplist, z.dataset.src); }));
-  el.querySelectorAll('[data-dropstatus]').forEach(z => drop(z, e => { const id = e.dataTransfer.getData('text/kc-task'), t = findOpen(id); if (!t) return; const s = statuses().find(x => x.id === z.dataset.dropstatus); patch(t, { notes: setMetaLine(t.notes, 'Status', s?.name || '') }); toast(s ? `Status: ${s.name}` : 'Status borttagen'); }));
+  el.querySelectorAll('[data-dropstatus]').forEach(z => drop(z, e => { const id = e.dataTransfer.getData('text/kc-task'), t = findOpen(id); if (!t) return; const s = statuses().find(x => x.id === z.dataset.dropstatus); applyStatus(t, s); toast(s ? `Status: ${s.name}` : 'Status borttagen'); }));
   el.querySelectorAll('[data-dropproj]').forEach(z => drop(z, e => { const t = findOpen(e.dataTransfer.getData('text/kc-task')); if (t) { setProject(t, z.dataset.dropproj); toast('Flyttad till ' + z.dataset.dropproj.slice(1)); } }));
   el.querySelectorAll('[data-dropsec]').forEach(z => drop(z, e => {
     const sid = e.dataTransfer.getData('text/kc-sec');
