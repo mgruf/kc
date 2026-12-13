@@ -18,7 +18,8 @@ let lastKey = '';
 let slots = null;             // { len, list: [{date, a, b}] } – förslag från "hitta tid"
 let quickText = '';           // snabbinmatningen överlever omritningar
 
-const isDesk = () => window.innerWidth >= 900;
+let _vw = window.innerWidth; addEventListener('resize', () => { _vw = window.innerWidth; });   // innerWidth mitt i omritningen tvingade fram layout
+const isDesk = () => _vw >= 900;
 const isLand = () => !isDesk() && matchMedia('(orientation: landscape) and (max-height: 600px)').matches;
 matchMedia('(orientation: landscape)').addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) setTimeout(() => emit('render'), 60); });
 function state(args) {
@@ -50,7 +51,15 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // ---------- kalendrar och set ----------
 const calKey = e => e.calId || e.cal || '?';
 /** Alla kalendrar KC känner till: från backend, annars ur händelserna. */
+// Cache: calendars() anropades en gång per händelse (calOn) – med hundratals händelser blev varje vybyte sekunder långt på iPhone.
+let _cals = null, _calsKey = [];
+const calsKey = () => [S.data, S.data?.events, S.data?.calendars, S.extraEvents, S.extraEvents.length, S.data?.layouts?._KCAL, S.data?.layouts?._KCALP, localStorage.getItem('kc_pref_kcal_local')];
 function calendars() {
+  const k = calsKey();
+  if (_cals && k.every((v, i) => v === _calsKey[i])) return _cals;
+  _calsKey = k; return (_cals = calendarsNow());
+}
+function calendarsNow() {
   const m = new Map();
   (S.data?.calendars || []).forEach(c => m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: !!c.writable, _src: c._src, color: c.color, extra: c.extra, own: c.own }));
   (S.data?.writableCalendars || []).forEach(c => { const x = m.get(c.id); if (x) x.writable = true; else m.set(c.id, { id: c.id, name: c.name, mode: c.mode, writable: true, _src: c._src }); });
@@ -81,8 +90,8 @@ function shownCals() {
   return new Set(calendars().map(c => c.id).filter(id => !hidden.has(id)));
 }
 let SHOWN = null;
-const calOn = e => !SHOWN || SHOWN.has(calKey(e)) || !calendars().some(c => c.id === calKey(e));
-const evs = () => allEventsRaw().filter(calOn);
+const calOn = (e, known) => !SHOWN || SHOWN.has(calKey(e)) || !(known || new Set(calendars().map(c => c.id))).has(calKey(e));
+const evs = () => { const known = new Set(calendars().map(c => c.id)); return allEventsRaw().filter(e => calOn(e, known)); };
 
 // ---------- ihopslagning (MergeEngine) ----------
 const norm = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -165,6 +174,7 @@ function freeSlots(days, len) {
 
 // ---------- rendering ----------
 export function render(el, args) {
+  _cals = null;   // räknas om en gång per omritning
   const { mode, date } = state(args);
   const r = range(mode, date);
   if (S.data) ensureRange(ymd(r.from), ymd(r.to));
@@ -936,4 +946,16 @@ function bindSetEditor(d) {
   document.addEventListener('dragstart', e => { const b = e.target.closest?.('.ksetbar [data-kset]'); if (!b) return; id = b.dataset.kset; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); });
   document.addEventListener('dragover', e => { if (!id) return; const b = e.target.closest?.('.ksetbar [data-kset]'), dr = document.querySelector(`.ksetbar [data-kset="${id}"]`); if (!b || !dr || b === dr) return; e.preventDefault(); const r = b.getBoundingClientRect(); b.parentElement.insertBefore(dr, e.clientX > r.left + r.width / 2 ? b.nextSibling : b); });
   document.addEventListener('dragend', () => { if (!id) return; id = null; const shown = [...document.querySelectorAll('.ksetbar [data-kset]')].map(x => x.dataset.kset); const rest = allSets().map(x => x.id).filter(x => !shown.includes(x)); setPref('k_setorder', [...shown, ...rest]); emit('render'); });
+})();
+// iPhone: svep vänster/höger i kalendern för nästa/föregående dag, vecka eller månad.
+(() => {
+  let sx = 0, sy = 0, st = 0, ok = false;
+  document.addEventListener('touchstart', e => { const k = e.target.closest?.('.kal'); ok = !!k && !isDesk() && !e.target.closest('input,textarea,select,.kev,.ksetbar,.kmore,[draggable="true"]') && e.touches.length === 1; if (!ok) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 600 || Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    if (e.target.closest?.('.kgrid')?.scrollWidth > e.target.closest?.('.kgrid')?.clientWidth + 4) return;   // veckan som scrollar i sidled
+    document.querySelector(`.kal [data-kgo="${dx < 0 ? 'next' : 'prev'}"]`)?.click();
+  }, { passive: true });
 })();
