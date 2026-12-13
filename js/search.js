@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { recentFiles, recentCached, kindOf } from './drive.js';
 /* Sök och hoppa (⌘K): allt KC vet om, plus kommandon med ">". */
 import {
@@ -120,7 +121,7 @@ function draw() {
   $('#pResults').innerHTML = items.map((x, i) => {
     const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : x.k === 'Fil' ? 'Senaste filer' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
     last = x.k;
-    return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
+    return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${x.k === 'Fånga' ? '<i class="pk-ic pk-cmd">⌘</i>' : x.k === 'Claude' ? `<i class="pk-ic pk-cl">${icon('spark', 13)}</i>` : ''}${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
   }).join('') + (REMOTE.busy && REMOTE.q === q.trim() ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="empty" style="padding:12px">Inget hittades. Skriv &gt; för kommandon.</p>`;
   $('#pResults').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
