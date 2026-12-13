@@ -225,7 +225,8 @@ function cover(mid = '') {
   return `<header class="os-cover ${h < 10 ? 'morn' : eve ? 'eve' : 'day'}">
     <div class="oc-top"><div><div class="g-hello">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</div>
       <div class="g-day">${hello}, ${esc(S.data?.me || 'Mathias')}</div>
-      <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div></div>
+      <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div>
+      ${(() => { const q = window.KC_QUOTES || []; const x = q.length ? q[Math.floor((parseYmd(t) - new Date(2026, 0, 1)) / 864e5) % q.length] : null; return x ? `<div class="g-quote"><q>${esc(x[0])}</q> <cite>${esc(x[1])}</cite></div>` : ''; })()}</div>
       ${S.data ? `<div class="oc-cap">${widget('capture')}</div>` : ''}
       ${S.data ? `<div class="oc-ritual"><button class="btn oc-claude" data-occlaude title="Fråga Claude" aria-label="Fråga Claude">${icon('spark', 15)}</button><button class="btn oc-edit" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna" aria-label="Redigera rutor">${icon('grip', 14)}<span>Redigera rutor</span></button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
