@@ -6,6 +6,7 @@ import {
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
 import { openPalette } from './search.js';
+import { comboOf, actionFor } from './keys.js';
 import * as idag from './views/idag.js';
 import * as kalender from './views/kalender.js';
 import * as uppgifter from './views/uppgifter.js';
@@ -179,20 +180,23 @@ document.addEventListener('dragend', e => e.target.closest?.('[data-task]')?.cla
 
 // ---------- kortkommandon ----------
 document.addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !e.target.closest?.('.kne-doc')) { e.preventDefault(); return openPalette(); }
-  if ((e.metaKey || e.ctrlKey) && (e.key === '\\' || e.code === 'Backslash' || e.key === "'")) { e.preventDefault(); return toggleSide(); }
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, dialog, [contenteditable]') || !$('#palette').hidden) return;
-  const k = e.key.toLowerCase();
-  const nav = { '1': 'idag', '2': 'kalender', '3': 'uppgifter', '4': 'anteckningar', '5': 'personer', '6': 'projekt', '7': 'horisont' }[k];
-  if (nav) return go(nav);
-  if (k === '/' ) { e.preventDefault(); return openPalette(); }
-  if (k === 'n') { e.preventDefault(); return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task'); }
-  if (k === 'j' || k === 'p') { S.mode = k === 'j' ? 'jobb' : 'privat'; store.set('mode', S.mode); return render(); }
-  if (k === 'd') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
-  if (k === 'r') return refresh();
-  if (k === 'c') { e.preventDefault(); return toggleClaude(); }
-  if (k === '§' || e.code === 'IntlBackslash' || e.code === 'Backquote') { e.preventDefault(); return toggleSide(); }
-  const view = VIEWS[S.route.view]; if (view?.key) view.key(e, S.route.args);
+  // Alla tangenter kommer från js/keys.js och kan ändras i Inställningar → Kortkommandon.
+  if (document.querySelector('#keysDlg[open]')) return;
+  const act = actionFor(comboOf(e), S.route.view);
+  if (act?.anywhere && !e.target.closest?.('.kne-doc')) { e.preventDefault(); return act.id === 'palette' ? openPalette() : toggleSide(); }
+  if (e.target.closest('input, textarea, select, dialog, [contenteditable]') || !$('#palette').hidden) return;
+  if (!act) { const view = VIEWS[S.route.view]; if (view?.key) view.key(e, S.route.args, null); return; }
+  const id = act.id;
+  if (id.startsWith('nav.')) return go(id.slice(4));
+  if (act.view) { const view = VIEWS[S.route.view]; if (view?.key) { e.preventDefault(); view.key(e, S.route.args, id); } return; }
+  e.preventDefault();
+  if (id === 'search2') return openPalette();
+  if (id === 'side2') return toggleSide();
+  if (id === 'new') return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task');
+  if (id === 'mode.jobb' || id === 'mode.privat') { S.mode = id.slice(5); store.set('mode', S.mode); return render(); }
+  if (id === 'dim') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
+  if (id === 'refresh') return refresh();
+  if (id === 'claude') return toggleClaude();
 });
 
 // ---------- Mer (mobil) ----------

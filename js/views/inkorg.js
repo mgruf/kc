@@ -15,7 +15,27 @@ const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] 
 export const inboxTasks = () => inboxAll().filter(t => !strayLink(t));
 export const strayLinks = () => inboxAll().filter(t => strayLink(t));
 export const inboxNotes = () => notes().filter(n => /^\W*(inbox|inkorg)\b/i.test(cleanName(n.folder || '')));
-export const inboxCount = () => S.data ? inboxTasks().length + inboxNotes().length + strayLinks().length + (beeperPossible() ? beeperChats().length : 0) : 0;
+export const inboxCount = () => S.data ? invites().length + inboxTasks().length + inboxNotes().length + strayLinks().length + (beeperPossible() ? beeperChats().length : 0) : 0;
+
+/* ---------- Inbjudningar: kalendermöten jag inte svarat på (EXTRA.invites i Kod.gs) ---------- */
+const INV = { list: null, at: 0, busy: false, err: '' };
+export function loadInvites(force) {
+  if (INV.busy || (!force && Date.now() - INV.at < 10 * 60e3)) return;
+  INV.busy = true;
+  api('invites', {}).then(r => { INV.list = r.invites || []; INV.err = ''; }).catch(e => { INV.err = e.message; INV.list = INV.list || []; })
+    .finally(() => { INV.busy = false; INV.at = Date.now(); emit('render'); });
+}
+export const invites = () => INV.list || [];
+const invWhen = x => x.allDay ? dayLabel(String(x.start).slice(0, 10)) : `${dayLabel(ymd(new Date(x.start)))} ${new Date(x.start).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}–${new Date(x.end).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`;
+const invRow = x => `<div class="ik-inv" data-inv="${esc(x.eventId)}"><span class="ik-inv-d"><b>${new Date(x.allDay ? x.start + 'T12:00' : x.start).getDate()}</b><i>${esc(new Date(x.allDay ? x.start + 'T12:00' : x.start).toLocaleDateString('sv-SE', { month: 'short' }))}</i></span>
+  <div class="main"><div class="title">${esc(x.title)}${x.recurringEventId ? ' <em>återkommande</em>' : ''}</div><div class="sub">${esc(invWhen(x))}${x.organizer ? ' · från ' + esc(x.organizer) : ''}${x.location ? ' · ' + esc(String(x.location).split(',')[0]) : ''}</div></div>
+  <span class="ik-inv-a"><button class="chip" data-rsvp2="accepted">Ja</button><button class="chip" data-rsvp2="tentative">Kanske</button><button class="chip" data-rsvp2="declined">Nej</button></span></div>`;
+async function answerInvite(id, status) {
+  const x = invites().find(i => i.eventId === id); if (!x) return;
+  INV.list = invites().filter(i => i !== x); emit('render');
+  try { await api('rsvp', { calendarId: x.calendarId, eventId: x.eventId, recurringEventId: x.recurringEventId, status, all: !!x.recurringEventId }, true); toast(`Svarat ${({ accepted: 'ja', tentative: 'kanske', declined: 'nej' })[status]}: ${x.title}`); refresh(); }
+  catch (e) { toast('Gick inte – ' + e.message); INV.list = [x, ...invites()]; emit('render'); }
+}
 
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
 export async function setDue(id, due) {
@@ -28,6 +48,7 @@ export async function setDue(id, due) {
 const FILTERS = [
   { key: 'alla', label: 'Allt', icon: 'inbox' },
   { key: 'meddelanden', label: 'Meddelanden', icon: 'chat' },
+  { key: 'inbjudningar', label: 'Inbjudningar', icon: 'calendar' },
   { key: 'uppgifter', label: 'Uppgifter', icon: 'check' },
   { key: 'mejl', label: 'Mejl', icon: 'mail' },
   { key: 'anteckningar', label: 'Anteckningar', icon: 'note' },
@@ -115,7 +136,8 @@ export function render(el, args = []) {
   const strays = strayLinks();
   const nSaved = saved.reduce((a, x) => a + x.items.length, 0) + ls.length + strays.length;
   const bOn = beeperPossible(), cs = bOn ? beeperChats() : [];
-  const count = { alla: ts.length + ns.length + ms.length + nSaved + cs.length, meddelanden: cs.length, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
+  loadInvites(); const iv = invites();
+  const count = { alla: ts.length + ns.length + ms.length + nSaved + cs.length + iv.length, meddelanden: cs.length, inbjudningar: iv.length, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
   const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
   const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec${n ? '' : ' is-empty'}" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
   const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
@@ -131,12 +153,13 @@ export function render(el, args = []) {
     || none('Inget sparat. Dela en länk till KC från iPhone, eller klistra in den i Fånga.', 'book');
   const parts = {
     meddelanden: () => sec('meddelanden', 'Meddelanden', 'chat', cs.length, beeperBody(f), beeperState().connected ? `<span class="mp-hint">Via Beeper</span><button class="qb icon sm" data-breload title="Hämta igen">${icon('refresh', 13)}</button>` : ''),
+    inbjudningar: () => sec('inbjudningar', 'Inbjudningar att svara på', 'calendar', iv.length, iv.map(invRow).join('') || (/okänd action/.test(INV.err) ? none('Lägg in nya Kod.gs så syns kalenderinbjudningarna här.', 'calendar') : INV.list === null ? none('Hämtar inbjudningar …', 'calendar') : none('Inga obesvarade inbjudningar', 'done'))),
     uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
     mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody),
     anteckningar: () => sec('anteckningar', 'Anteckningar', 'note', ns.length, noteBody),
     sparat: () => sec('sparat', 'Sparat att läsa, titta, lyssna, köpa', 'book', nSaved, savedBody, `<a class="qb icon sm" href="#/las" title="Öppna läslistan">${icon('out', 13)}</a>`),
   };
-  const order = (f === 'alla' ? ['meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn)
+  const order = (f === 'alla' ? ['inbjudningar', 'meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn)
     .sort((a, b) => (f === 'alla' ? (!count[a]) - (!count[b]) : 0));
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
@@ -144,6 +167,7 @@ export function render(el, args = []) {
     ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">Vänster släng · höger arkivera · upp uppgift</span></button>` : ''}
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
   bindInbox(el, ms);
+  el.querySelectorAll('[data-rsvp2]').forEach(b => b.onclick = e => { e.preventDefault(); answerInvite(b.closest('[data-inv]').dataset.inv, b.dataset.rsvp2); });
   el.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', () => store.set('ik_filter', a.dataset.filter)));
   el.querySelectorAll('[data-sort]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); OPEN = OPEN === b.dataset.sort ? '' : b.dataset.sort; emit('render'); });
   el.querySelectorAll('[data-due]').forEach(b => b.onclick = e => { e.stopPropagation(); OPEN = ''; setDue(b.dataset.id, b.dataset.due); });

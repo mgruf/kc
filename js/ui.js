@@ -149,7 +149,7 @@ const DIALOGS = `
     <label class="lbl">Claude i KC (valfritt)</label>
     <input id="setupClaude" type="password" autocomplete="off" placeholder="API-nyckel från console.anthropic.com (sk-ant-…)">
     <p class="hint" id="setupClaudeHint">Nyckeln sparas i ditt Apps Script, inte i webbläsaren. Lämna tomt för att behålla den som finns.</p>
-    <div class="actions"><button type="button" class="ghost" id="setupToApp" title="Öppnar KC-appen på den här datorn med samma adresser och nycklar">Koppla KC-appen</button><span class="spacer"></span><button type="button" class="ghost" id="setupCancel">Avbryt</button><button type="submit">Spara</button></div>
+    <div class="actions"><button type="button" class="ghost" id="setupToApp" title="Öppnar KC-appen på den här datorn med samma adresser och nycklar">Koppla KC-appen</button><button type="button" class="ghost" id="setupKeys">Kortkommandon …</button><span class="spacer"></span><button type="button" class="ghost" id="setupCancel">Avbryt</button><button type="submit">Spara</button></div>
   </form>
 </dialog>`;
 
@@ -859,6 +859,7 @@ export function openSetup() {
 }
 function bindSetup() {
   $('#setupCancel').addEventListener('click', () => $('#setupDlg').close());
+  $('#setupKeys').addEventListener('click', () => { $('#setupDlg').close(); import('./keys.js').then(m => m.openKeys()); });
   // Från webbläsaren till appen: samma källor skickas via kc://-länken och sparas i appens eget minne.
   $('#setupToApp').hidden = /KCApp\//.test(navigator.userAgent) || !sources().length;
   $('#setupToApp').addEventListener('click', () => { const d = btoa(unescape(encodeURIComponent(JSON.stringify(sources())))); location.href = 'kc://koppla?d=' + encodeURIComponent(d); });

@@ -80,6 +80,9 @@ function builtinSets() {
 const userSets = () => pref('k_sets', []);
 const sortedSets = () => { const o = pref('k_setorder', []), all = [...builtinSets(), ...userSets()]; const ix = id => { const i = o.indexOf(id); return i < 0 ? 1e3 + all.findIndex(x => x.id === id) : i; }; return all.sort((a, b) => ix(a.id) - ix(b.id)); };
 const allSets = () => sortedSets();
+/** Egen färg per kalender-set (pref k_setcol), väljs i Redigera set. */
+const setCol = id => (pref('k_setcol', {}) || {})[id] || '';
+const setKeyHint = id => { const i = barSets().findIndex(s => s.id === id); return i >= 0 && i < 6 ? ` · ⌥${i + 1}` : ''; };
 const barSets = () => { const h = new Set(pref('k_sethide', [])), cur = effSet('k_set'); return sortedSets().filter(s => !h.has(s.id) || s.id === cur); };
 const activeSet = () => allSets().find(s => s.id === effSet('k_set')) || builtinSets()[0];
 /** Kalendrar som syns just nu: setets kalendrar, minus de man bockat ur i "Alla". */
@@ -204,7 +207,7 @@ export function render(el, args) {
   const head = `<header class="kbar">${nav}<h1>${esc(title)}</h1>${sub ? `<span class="ksub">${esc(sub)}</span>` : ''}<span class="sp"></span>
     <button class="kcalbtn kdesk-only" data-kpanel aria-haspopup="true" title="Välj kalendrar, färg och ordning">Kalendrar<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     ${seg('kalmode', MODES, mode)}</header>
-    <nav class="ksetbar" aria-label="Kalender-set">${barSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}" draggable="true">${esc(s.name)}${s.id === effSet('k_set_idag') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-auto ${autoOn() ? 'on' : ''}" data-kautoset title="${autoOn() ? 'Byter själv: Jobb vardagar 8–18, annars Privat. Klicka för att stänga av.' : 'Slå på automatiskt byte: Jobb vardagar 8–18, annars Privat'}">Auto</button><button class="ksb-edit" data-ksetnew title="Nytt set">+</button><button class="ksb-edit" data-ksetedit title="Redigera set: namn, kalendrar, ordning">${icon('edit', 12)}</button></nav>`;
+    <nav class="ksetbar" aria-label="Kalender-set">${barSets().map(s => `<button class="${s.id === set.id ? 'on' : ''}" data-kset="${esc(s.id)}" draggable="true" style="${setCol(s.id) ? '--sc:' + setCol(s.id) : ''}" title="${esc(s.name)}${setKeyHint(s.id)}">${setCol(s.id) ? '<b class="ksb-dot"></b>' : ''}${esc(s.name)}${s.id === effSet('k_set_idag') ? `<i title="Visas i Idag">${icon('sun', 10)}</i>` : ''}</button>`).join('')}<button class="ksb-auto ${autoOn() ? 'on' : ''}" data-kautoset title="${autoOn() ? 'Byter själv: Jobb vardagar 8–18, annars Privat. Klicka för att stänga av.' : 'Slå på automatiskt byte: Jobb vardagar 8–18, annars Privat'}">Auto</button><button class="ksb-edit" data-ksetnew title="Nytt set">+</button><button class="ksb-edit" data-ksetedit title="Redigera set: namn, kalendrar, ordning">${icon('edit', 12)}</button></nav>`;
   const tools = `<div class="ktools">
     <div class="krow2">
       <div class="kqwrap"><input id="kq" class="kq" placeholder="Ny händelse – t.ex. lunch med Kim tis 12 på Kaféet" autocomplete="off" value="${esc(quickText)}"><div class="kqprev" id="kqprev">${previewHtml(quickText)}</div></div>
@@ -839,20 +842,24 @@ async function setDue(t, date) {
 }
 
 // ---------- kortkommandon och sammanhang ----------
-export function key(e, args) {
+export function key(e, args, id) {
   const { mode, date } = state(args);
-  const k = e.key.toLowerCase();
-  if (k === 'q') { e.preventDefault(); return $('#kq')?.focus(); }
-  if (k === 'b') return quickBlock();
-  if (k === 'f') return findTime(slots?.len || 60);
-  if (k === 'h') { setPref('k_hidewe', !hideWE()); return emit('render'); }
-  if (k === 't') { scrollTop = null; return go(`kalender/${mode}/${todayStr()}`); }
-  if (e.key === 'ArrowLeft') return go(`kalender/${mode}/${step(mode, date, -1)}`);
-  if (e.key === 'ArrowRight') return go(`kalender/${mode}/${step(mode, date, 1)}`);
-  if (k === 'g') return go(`kalender/dag/${date}`);
-  if (k === 'v') return go(`kalender/vecka/${date}`);
-  if (k === 'm') return go(`kalender/manad/${date}`);
-  if (k === 'a') return go(`kalender/agenda/${date}`);
+  if (!id) return;
+  if (id === 'k.quick') return $('#kq')?.focus();
+  if (id === 'k.block') return quickBlock();
+  if (id === 'k.find') return findTime(slots?.len || 60);
+  if (id === 'k.weekend') { setPref('k_hidewe', !hideWE()); return emit('render'); }
+  if (id === 'k.today') { scrollTop = null; return go(`kalender/${mode}/${todayStr()}`); }
+  if (id === 'k.prev') return go(`kalender/${mode}/${step(mode, date, -1)}`);
+  if (id === 'k.next') return go(`kalender/${mode}/${step(mode, date, 1)}`);
+  if (id === 'k.day') return go(`kalender/dag/${date}`);
+  if (id === 'k.week') return go(`kalender/vecka/${date}`);
+  if (id === 'k.month') return go(`kalender/manad/${date}`);
+  if (id === 'k.agenda') return go(`kalender/agenda/${date}`);
+  // Byt kalender-set med tangent: S/⇧S bläddrar, ⌥1–6 väljer direkt (i radens ordning)
+  const bs = barSets(), cur = bs.findIndex(s => s.id === activeSet().id);
+  if (id === 'k.setnext' || id === 'k.setprev') { const n = bs[(cur + (id === 'k.setnext' ? 1 : -1) + bs.length) % bs.length]; if (n) { setSet(n.id); toast(n.name); } return; }
+  const m = /^k\.set(\d)$/.exec(id); if (m) { const n = bs[+m[1] - 1]; if (n) { setSet(n.id); toast(n.name); } }
 }
 
 export function context(args) {
@@ -900,6 +907,7 @@ function seRender() {
   const row = st => `<div class="kse-s ${st.id === sel.id ? 'on' : ''}" draggable="true" data-sesel="${esc(st.id)}">
       <span class="kgrip" title="Dra för att ändra ordning">${icon('grip', 14)}</span>
       ${st.builtin ? `<span class="kse-n">${esc(st.name)}</span>` : `<input class="kse-n" data-sename="${esc(st.id)}" value="${esc(st.name)}" aria-label="Namn på setet">`}
+      <button class="kse-i kse-col" data-secol="${esc(st.id)}" title="Färg på setet"><i style="background:${setCol(st.id) || 'transparent'};${setCol(st.id) ? '' : 'box-shadow:inset 0 0 0 1.5px var(--ink-4)'}"></i></button>
       <button class="kse-i ${st.id === idag ? 'on' : ''}" data-seidag="${esc(st.id)}" title="${st.id === idag ? 'Visas i Idag' : 'Visa i Idag'}">${icon('sun', 13)}</button>
       <button class="kse-i ${hide.has(st.id) ? '' : 'on'}" data-sehide="${esc(st.id)}" title="${hide.has(st.id) ? 'Dold i raden – klicka för att visa' : 'Syns i raden – klicka för att dölja'}">${icon('eye', 13)}</button>
       ${st.builtin ? '<span class="kse-i ph"></span>' : `<button class="kse-i del" data-sedel="${esc(st.id)}" title="Ta bort setet">×</button>`}</div>`;
@@ -922,6 +930,8 @@ function bindSetEditor(d) {
   let dragId = null;
   d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-seclose]')) return d.close();
+    { const cb = e.target.closest('[data-secol]'); if (cb) { e.preventDefault(); e.stopPropagation(); const sid = cb.dataset.secol, nm = allSets().find(x => x.id === sid)?.name || '';
+      return import('./projekt.js').then(m => m.colorPop(cb, '#' + nm, { title: 'Färg för ' + nm, current: setCol(sid) || '#6E6E76', own: setCol(sid), onPick: c => { const o = { ...(pref('k_setcol', {}) || {}) }; if (c) o[sid] = c; else delete o[sid]; setPref('k_setcol', o); seRender(); emit('render'); } })); } }
     const t = e.target.closest('[data-seadd],[data-seidag],[data-sehide],[data-sedel],[data-seall],[data-senone],[data-sesel]'); if (!t) return;
     if (t.hasAttribute('data-seadd')) { SE_SEL = seNew(); seRender(); const i = d.querySelector(`[data-sename="${SE_SEL}"]`); i?.focus(); i?.select(); return; }
     if (t.dataset.seidag) { pickSet('k_set_idag', t.dataset.seidag); seDirty(); return seRender(); }

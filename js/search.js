@@ -24,6 +24,7 @@ const COMMANDS = [
   ['Byt till privatläge', () => { S.mode = 'privat'; store.set('mode', 'privat'); emit('render'); }],
   ['Uppdatera nu', () => refresh()],
   ['Koppla källor (jobb/privat)', () => openSetup()],
+  ['Kortkommandon: visa och ändra', () => import('./keys.js').then(m => m.openKeys())],
   ['Anpassa menyn: byt namn, flytta, dölj, lägg till', () => import('./meny.js').then(m => m.openNavEditor())],
 ];
 

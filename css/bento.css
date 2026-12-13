@@ -1249,3 +1249,29 @@ html { touch-action: manipulation; }
 .pcp-f label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .pcp-f input[type=color] { width: 28px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pcp-auto { border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 12.5px; cursor: pointer; }
+/* Inkorg: inbjudningar att svara på */
+.ik-inv { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line, rgba(0,0,0,.07)); }
+.ik-inv:last-child { border-bottom: 0; }
+.ik-inv-d { flex: none; width: 40px; height: 42px; border-radius: 10px; background: rgba(255,91,69,.1); color: #FF5B45; display: grid; place-items: center; align-content: center; line-height: 1.05; }
+.ik-inv-d b { font-size: 16px; } .ik-inv-d i { font-style: normal; font-size: 10.5px; text-transform: uppercase; }
+.ik-inv .main { flex: 1; min-width: 0; } .ik-inv .title { font-weight: 600; font-size: 14.5px; } .ik-inv .title em { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--ink-3); margin-left: 4px; }
+.ik-inv .sub { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ik-inv-a { display: flex; gap: 4px; flex: none; }
+.ik-inv-a .chip { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.ik-inv-a .chip[data-rsvp2="accepted"]:hover { background: #00B386; color: #fff; }
+.ik-inv-a .chip[data-rsvp2="declined"]:hover { background: #E5484D; color: #fff; }
+/* Kortkommandon */
+.keys-dlg { width: min(620px, calc(100vw - 24px)); }
+.ky-g { margin: 14px 0 6px; }
+.ky-r { display: grid; grid-template-columns: 1fr auto 26px; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.06)); font-size: 14px; }
+.ky-k { min-width: 64px; height: 28px; padding: 0 10px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 7px; background: var(--surface, #fff); box-shadow: 0 1px 0 rgba(0,0,0,.08); font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); cursor: pointer; }
+.ky-k.rec { border-color: #FF5B45; color: #FF5B45; font-family: inherit; font-weight: 500; }
+.ky-k.clash { border-color: #E5484D; background: rgba(229,72,77,.08); }
+.ky-reset { border: 0; background: none; color: var(--ink-3); cursor: pointer; font-size: 15px; }
+/* Kalender-set: mindre rundade (som knapparna till höger) och egen färg per set */
+.ksetbar button { border-radius: 9px !important; }
+.ksetbar button .ksb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sc); display: inline-block; }
+.ksetbar button.on[style*="--sc"] { background: var(--sc) !important; color: #fff !important; }
+.ksetbar button.on[style*="--sc"] .ksb-dot { background: rgba(255,255,255,.85); }
+.kse-col i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+.kset-dlg { position: relative; }

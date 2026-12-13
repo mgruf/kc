@@ -605,7 +605,8 @@ export const holidayOn = s => holidays(+String(s).slice(0, 4))[s] || null;
 export const wxGlyph = c => c === 0 ? '☀︎' : c <= 2 ? '⛅︎' : c === 3 ? '☁︎' : c <= 48 ? '≋' : c <= 67 ? '☂︎' : c <= 77 ? '❄︎' : c <= 82 ? '☂︎' : c <= 86 ? '❄︎' : 'ϟ';
 export const WX = c => c === 0 ? 'Klart' : c <= 2 ? 'Lätt molnigt' : c === 3 ? 'Mulet' : c <= 48 ? 'Dimma' : c <= 57 ? 'Duggregn' : c <= 67 ? 'Regn' : c <= 77 ? 'Snö' : c <= 82 ? 'Regnskurar' : c <= 86 ? 'Snöbyar' : 'Åska';
 export async function weather() {
-  const loc = S.data?.weather;
+  // Plats från Kod.gs (CONFIG); annars Stockholm så att vädret alltid syns i Idag och Kalender.
+  const loc = S.data?.weather || (S.data ? { lat: 59.33, lon: 18.07, name: 'Stockholm' } : null);
   if (!loc) return;
   if (S.weather && Date.now() - S.weather.t < 30 * 60e3) return;
   try {

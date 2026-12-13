@@ -368,15 +368,18 @@ export function context(args) {
 function safeCount(fn) { try { return fn(); } catch { return 0; } }
 
 /** Färgväljare för ett projekt: palett plus egen färg. Används på projektsidan och i Redigera projekt. */
-export function colorPop(anchor, tag) {
+export function colorPop(anchor, tag, opt = {}) {
   document.querySelector('.pcolpop')?.remove();
   const pop = document.createElement('div'); pop.className = 'pcolpop';
-  const cur = tagColor(tag), own = S.data?.layouts?._PCOL?.[tag];
-  pop.innerHTML = `<div class="pcp-h">Färg för ${esc(tag.slice(1))}</div><div class="pcp-g">${PICK_COLORS.map(c => `<button data-c="${c}" class="${c.toLowerCase() === String(cur).toLowerCase() ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
+  const cur = opt.current || tagColor(tag), own = opt.onPick ? opt.own : S.data?.layouts?._PCOL?.[tag];
+  const pick = opt.onPick || (c => setTagColor(tag, c));
+  pop.innerHTML = `<div class="pcp-h">${esc(opt.title || 'Färg för ' + tag.slice(1))}</div><div class="pcp-g">${PICK_COLORS.map(c => `<button data-c="${c}" class="${c.toLowerCase() === String(cur).toLowerCase() ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
     <div class="pcp-f"><label>Egen <input type="color" value="${esc(cur)}"></label>${own ? '<button data-c="" class="pcp-auto">Automatisk</button>' : ''}</div>`;
-  document.body.appendChild(pop);
-  const r = anchor.getBoundingClientRect(); pop.style.top = (r.bottom + 6 + scrollY) + 'px'; pop.style.left = Math.max(8, Math.min(innerWidth - 240, r.right - 230)) + 'px';
-  pop.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; setTagColor(tag, b.dataset.c); pop.remove(); };
-  pop.querySelector('input').onchange = e => { setTagColor(tag, e.target.value); pop.remove(); };
+  // I en dialog måste rutan ligga i dialogen (annars hamnar den under), placerad relativt dialogen.
+  const host = anchor.closest('dialog') || document.body; host.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), hr = host === document.body ? { top: -scrollY, left: 0 } : host.getBoundingClientRect(), st = host === document.body ? 0 : host.scrollTop;
+  pop.style.top = (r.bottom + 6 - hr.top + st) + 'px'; pop.style.left = Math.max(8, Math.min((host === document.body ? innerWidth : hr.width) - 240, r.left - hr.left)) + 'px';
+  pop.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; pick(b.dataset.c); pop.remove(); };
+  pop.querySelector('input').onchange = e => { pick(e.target.value); pop.remove(); };
   setTimeout(() => document.addEventListener('mousedown', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', off); } }), 0);
 }
