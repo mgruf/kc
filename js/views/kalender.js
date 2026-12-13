@@ -3,7 +3,7 @@
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, allEventsRaw, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -174,7 +174,7 @@ function freeSlots(days, len) {
 
 // ---------- rendering ----------
 export function render(el, args) {
-  _cals = null;   // räknas om en gång per omritning
+  _cals = null; pullSets();   // räknas om en gång per omritning
   const { mode, date } = state(args);
   const r = range(mode, date);
   if (S.data) ensureRange(ymd(r.from), ymd(r.to));

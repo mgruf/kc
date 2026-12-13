@@ -859,3 +859,23 @@ input.kse-n:focus { border-color: var(--accent, #FF5B45); background: var(--card
 .tprow:not(.open):not(.editing) { content-visibility: auto; contain-intrinsic-size: auto 54px; }
 /* iPhone: inget dubbeltryck-zoom = ingen fördröjning på tryck */
 html { touch-action: manipulation; }
+
+/* ---------- iPhone: större tryckytor (Mathias dec 2026: "knapparna är små och svåra") – minst ~40 px ---------- */
+@media (max-width: 899px) {
+  .qb, .qb.icon { min-height: 40px !important; min-width: 40px !important; }
+  [data-segname] [data-seg], .seg button { min-height: 38px !important; font-size: 15px !important; }
+  .ksetbar { gap: 8px; }
+  .ksetbar button { height: 38px !important; padding: 0 15px !important; font-size: 15px !important; border-radius: 19px !important; }
+  .ksetbar .ksb-edit { width: 38px !important; padding: 0 !important; }
+  .kmm-tog { min-height: 42px !important; }
+  .check { position: relative; }
+  .check::after { content: ''; position: absolute; inset: -12px; }
+  .tprow .more { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; }
+  .tpm-lists, .tpmseg a, .tpmseg button { min-height: 38px !important; }
+  .ik2-sort, .kn-ib { min-width: 40px !important; min-height: 40px !important; }
+  .v-uppgifter select, .kal select { min-height: 36px; font-size: 15px; }
+  .kse-i { width: 38px; height: 38px; }
+  .kse-n { font-size: 16px; padding: 8px; }
+  .etpl button { padding: 8px 6px 8px 12px; font-size: 14px; }
+  .etpl .x { padding: 8px 10px 8px 4px; }
+}

@@ -318,7 +318,35 @@ export function hiddenCals() {
 }
 /* Kalender-set (dec 2026): namngivna urval av kalendrar. Kalendervyn väljer set själv; resten av KC (Idag, Veckan …)
    följer setet som valts för Idag (pref k_set_idag). Alla = alla utom dolda; Jobb/Privat = läget, utom dolda; egna set = exakt de kalendrarna. */
-export const calSets = () => store.get('pref_k_sets', []);
+export const calSets = () => { pullSets(); return store.get('pref_k_sets', []); };
+/* Kalender-set synkas mellan Mac och iPhone via jobbkontot (layout _KSETS). Senast ändrade vinner (t).
+   Apple-kalendrar sparas med namn, eftersom deras id skiljer sig mellan enheterna. */
+export const SET_SYNC_KEYS = ['k_sets', 'k_setorder', 'k_sethide', 'k_set_idag', 'k_auto'];
+let _ksSeen = null, _ksTimer = null;
+export function pullSets() {
+  const L = S.data?.layouts?._KSETS;
+  if (!L) { if (S.data?.generated && !_ksSeen && store.get('pref_k_sets', []).length) { _ksSeen = true; pushSets(); } return; }   // första gången: lägg upp det som finns på den här enheten
+  if (L === _ksSeen) return; _ksSeen = L;
+  if ((L.t || 0) <= store.get('pref_ksets_t', 0)) return;
+  const cals = S.data?.calendars || [];
+  const fromKey = k => String(k).startsWith('apple:') ? (cals.find(c => c._src === 'apple' && 'apple:' + c.name === k)?.id || k) : k;
+  if (Array.isArray(L.sets)) store.set('pref_k_sets', L.sets.map(s => ({ ...s, cals: Array.isArray(s.cals) ? s.cals.map(fromKey) : s.cals })));
+  [['k_setorder', 'order'], ['k_sethide', 'hide'], ['k_set_idag', 'idag'], ['k_auto', 'auto']].forEach(([k, f]) => { if (L[f] !== undefined) store.set('pref_' + k, L[f]); });
+  store.set('pref_ksets_t', L.t);
+}
+export function pushSets() {
+  clearTimeout(_ksTimer);
+  _ksTimer = setTimeout(() => {
+    const cals = S.data?.calendars || [];
+    const toKey = id => { const c = cals.find(x => x.id === id); return c ? calPrefKey(c) : id; };
+    const t = Date.now();
+    const layout = { t, sets: store.get('pref_k_sets', []).map(s => ({ ...s, cals: Array.isArray(s.cals) ? s.cals.map(toKey) : s.cals })),
+      order: store.get('pref_k_setorder', []), hide: store.get('pref_k_sethide', []), idag: store.get('pref_k_set_idag', 'alla'), auto: store.get('pref_k_auto', true) };
+    store.set('pref_ksets_t', t);
+    if (S.data) { (S.data.layouts ||= {})._KSETS = layout; _ksSeen = layout; }
+    if (sources().some(s => s.id === 'jobb')) api('setLayout', { tag: '_KSETS', layout }, true, 'jobb').catch(() => toast('Kunde inte synka kalender-seten'));
+  }, 800);
+}
 export function setFilter(id) {
   const h = hiddenCals();
   if (id === 'jobb' || id === 'privat') return e => e.mode === id && !h.has(e.calId);
@@ -330,8 +358,8 @@ export function setFilter(id) {
 export const autoSet = () => { const d = new Date(), w = d.getDay(), h = d.getHours(); return w >= 1 && w <= 5 && h >= 8 && h < 18 ? 'jobb' : 'privat'; };
 const autoPeriod = () => todayStr() + autoSet();
 export const autoOn = () => store.get('pref_k_auto', true) !== false;
-export function effSet(key) { const man = store.get('pref_' + key, 'alla'); if (!autoOn()) return man; return store.get('pref_' + key + '_man', '') === autoPeriod() ? man : autoSet(); }
-export function pickSet(key, id) { store.set('pref_' + key, id); store.set('pref_' + key + '_man', autoPeriod()); }
+export function effSet(key) { pullSets(); const man = store.get('pref_' + key, 'alla'); if (!autoOn()) return man; return store.get('pref_' + key + '_man', '') === autoPeriod() ? man : autoSet(); }
+export function pickSet(key, id) { store.set('pref_' + key, id); store.set('pref_' + key + '_man', autoPeriod()); if (key === 'k_set_idag') pushSets(); }
 /* Videolänk i en händelse: Meet-länk från backend, annars första Meet/Zoom/Teams/FaceTime-länk i plats eller beskrivning. */
 const VID_RE = /https?:\/\/(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|facetime\.apple\.com|whereby\.com)\/[^\s<>"')]*/i;
 export function videoOf(e) {
