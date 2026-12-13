@@ -3,9 +3,10 @@ import {
   SET_SYNC_KEYS, pushSets, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
-  avatarHtml, prioOf, flagOf, timeOf,
+  avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf,
 } from './core.js';
 import { afterComplete } from './recur.js';
+import { parseQuick } from './quickparse.js';
 import { icon } from './icons.js';
 import { relatedHtml, eventKey } from './kopplat.js';
 
@@ -67,6 +68,7 @@ const DIALOGS = `
   <form id="taskForm">
     <textarea id="tTitle" class="big-input grow" placeholder="Uppgift" rows="1" required></textarea>
     <div class="props">
+      <div class="prop"><span class="pk" title="Var i flödet uppgiften står – skriv =fokus i titeln eller välj här">Status</span><div class="pval"><div class="tagpick stpick" id="tStatus"></div></div></div>
       <div class="prop"><span class="pk" title="När du tänkt göra den – visas på Idag från den dagen">Startdag</span><div class="pval"><input type="date" id="tDue" aria-label="Datum"><div class="quick" id="tQuick"><button type="button" data-due="0">Idag</button><button type="button" data-due="1">Imorgon</button><button type="button" data-due="sat">Helgen</button><button type="button" data-due="mon">Måndag</button><button type="button" data-due="7">Om en vecka</button><button type="button" data-due="">Inget datum</button></div></div></div>
       <div class="prop"><span class="pk" title="När den måste vara klar – brinner från den dagen">Deadline</span><div class="pval"><input type="date" id="tDeadline" aria-label="Deadline"></div></div>
       <div class="prop"><span class="pk" title="Uppgiften är gömd i Idag och listorna tills den dagen">Visa från</span><div class="pval"><input type="date" id="tDefer" aria-label="Visa från"><small class="ehint">Göms tills dess</small></div></div>
@@ -85,18 +87,28 @@ const DIALOGS = `
     <div class="actions"><button type="button" class="ghost danger" id="tDelete">Ta bort</button><span class="spacer"></span><button type="button" class="ghost" id="tCancel">Avbryt</button><button type="submit">Spara</button></div>
   </form>
 </dialog>
-<dialog id="evDlg" class="sheet">
+<dialog id="evDlg" class="sheet evdlg">
   <form id="evForm">
     <textarea id="eTitle" class="big-input grow" placeholder="Händelse" rows="1" required></textarea>
+    <div class="ev-parse enew" id="eParse"></div>
+    <div class="etpls ev-tpls enew" id="eTpls"></div>
     <div class="props">
-      <div class="prop enew"><span class="pk">Mall</span><div class="pval"><div class="etpls" id="eTpls"></div></div></div>
-      <div class="prop"><span class="pk">Tid</span><div class="pval"><div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="900" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="900" aria-label="Slut"><input type="date" id="eEndDate" aria-label="Sista dag" hidden></div><label class="inline"><input type="checkbox" id="eAllDay"> Heldag</label></div></div>
-      <div class="prop"><span class="pk">Kalender</span><div class="pval"><select id="eCal" aria-label="Kalender"></select></div></div>
-      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Adress eller plats" autocomplete="off"></div></div>
+      <div class="prop ev-tid"><span class="pk">Tid</span><div class="pval">
+        <div class="ev-sum" id="eSum"></div>
+        <div class="row when"><input type="date" id="eDate" aria-label="Dag"><input type="time" id="eStart" step="300" aria-label="Start"><span id="eDash" class="dash">–</span><input type="time" id="eEnd" step="300" aria-label="Slut"><span id="eDashD" class="dash" hidden>till</span><input type="date" id="eEndDate" aria-label="Sista dag" hidden><input type="checkbox" id="eAllDay" hidden></div>
+        <div class="ev-chips ev-days enew" id="eDays"></div>
+        <div class="ev-chips ev-dur" id="eDur"></div>
+        <p class="ev-clash" id="eClash" hidden></p>
+      </div></div>
+      <div class="prop"><span class="pk">Kalender</span><div class="pval"><div class="ev-cals" id="eCals"></div><select id="eCal" aria-label="Kalender" hidden></select></div></div>
+      <div class="prop"><span class="pk">Plats</span><div class="pval"><input id="eLoc" placeholder="Adress eller plats" autocomplete="off" list="eLocs"><datalist id="eLocs"></datalist></div></div>
       <div class="prop enew"><span class="pk">Video</span><div class="pval"><div class="evid" role="group" aria-label="Videomöte">${[['', 'Inget'], ['meet', 'Meet'], ['zoom', 'Zoom'], ['teams', 'Teams'], ['facetime', 'FaceTime']].map(([k, l]) => `<button type="button" data-evid="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div></div></div>
-      <div class="prop enew"><span class="pk">Restid</span><div class="pval"><select id="eTravel" aria-label="Restid"><option value="0">Ingen</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option></select><small class="ehint">Blockar tiden före i kalendern</small></div></div>
-      <div class="prop enew"><span class="pk">Påminn</span><div class="pval"><select id="eRemind" aria-label="Påminnelse"><option value="">Kalenderns standard</option><option value="none">Ingen</option><option value="0">När det börjar</option><option value="5">5 min före</option><option value="10">10 min före</option><option value="15">15 min före</option><option value="30">30 min före</option><option value="60">1 tim före</option><option value="1440">1 dag före</option></select></div></div>
-      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><input id="eGuests" placeholder="E-post, flera med komma – får en inbjudan" autocomplete="off"></div></div>
+      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><input id="eGuests" placeholder="E-post eller namn, flera med komma" autocomplete="off" list="eGuestList"><datalist id="eGuestList"></datalist></div></div>
+      <details class="ev-opts enew" id="eOpts"><summary>Restid, påminnelse och mallar</summary>
+        <div class="prop"><span class="pk">Restid</span><div class="pval"><select id="eTravel" aria-label="Restid"><option value="0">Ingen</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 tim</option><option value="90">1½ tim</option><option value="120">2 tim</option></select><small class="ehint">Blockar tiden före i kalendern</small></div></div>
+        <div class="prop"><span class="pk">Påminn</span><div class="pval"><select id="eRemind" aria-label="Påminnelse"><option value="">Kalenderns standard</option><option value="none">Ingen</option><option value="0">När det börjar</option><option value="5">5 min före</option><option value="10">10 min före</option><option value="15">15 min före</option><option value="30">30 min före</option><option value="60">1 tim före</option><option value="1440">1 dag före</option></select></div></div>
+        <div class="prop"><span class="pk">Mall</span><div class="pval"><button type="button" class="etpl-save" data-etplsave title="Spara det du fyllt i som mall">+ Spara som mall</button></div></div>
+      </details>
     </div>
     <textarea id="eDesc" rows="3" placeholder="Anteckning"></textarea>
     <div class="escope" id="eScope" hidden><span>Återkommande:</span><label><input type="radio" name="eScope" value="one" checked> Bara den här</label><label><input type="radio" name="eScope" value="all"> Hela serien</label><small id="eScopeHint"></small></div>
@@ -172,9 +184,10 @@ export function openTask(id, preset = {}) {
   $('#contactList').innerHTML = people().filter(p => p.email).slice(0, 800).map(p => `<option value="${esc(p.name !== p.email ? `${p.name} <${p.email}>` : p.email)}">`).join('');
   $('#tDeadline').value = deadlineOf(TASK) || '';
   $('#tDefer').value = (/^\s*Visa från:\s*(\d{4}-\d{2}-\d{2})/mi.exec(TASK.notes || '') || [])[1] || '';
-  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline|Kontext|Visa från):/i.test(l)).join('\n').replace(/^\n+/, '');
+  $('#tNotes').value = String(TASK.notes || '').split('\n').filter(l => !/^\s*(Kontakt|Deadline|Kontext|Visa från|Status):/i.test(l)).join('\n').replace(/^\n+/, '');
   TCTX = ctxOf(TASK); if (preset.ctx && !TCTX.includes(preset.ctx)) TCTX.push(preset.ctx);
-  drawTagPick(); drawCtxPick();
+  TSTATUS = preset.status || statusOf(TASK)?.id || '';
+  drawTagPick(); drawCtxPick(); drawStatusPick();
   $('#tbCal').innerHTML = calOptions();
   const pref = (S.data?.writableCalendars || []).find(x => x.mode === TASK.mode); if (pref) $('#tbCal').value = pref.id;
   $('#tbDate').value = TASK.due && TASK.due >= todayStr() ? TASK.due : todayStr();
@@ -191,6 +204,12 @@ export function openTask(id, preset = {}) {
   ].filter(Boolean).join('') + (t ? `<div class="dlg-rel">${safeRel(() => relatedHtml('task', t.id, cleanTitle(t.title), { compact: true }))}</div>` : '');
   $('#taskDlg').showModal(); $$('#taskDlg textarea.grow').forEach(growTitle); if (t) calmFocus($('#taskDlg'));
   if (!t) setTimeout(() => $('#tTitle').focus(), 30);
+}
+let TSTATUS = '';
+function drawStatusPick() {
+  const el = $('#tStatus'); if (!el) return;
+  el.innerHTML = statuses().map(s => `<button type="button" class="stp ${TSTATUS === s.id ? 'on' : ''}" data-tstatus="${esc(s.id)}" style="--sc:${s.col}" title="${esc(s.hint || '')}">${esc(s.name)}</button>`).join('');
+  if (!el._b) { el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-tstatus]'); if (!b) return; TSTATUS = TSTATUS === b.dataset.tstatus ? '' : b.dataset.tstatus; drawStatusPick(); }); }
 }
 let TCTX = [];
 function drawCtxPick() {
@@ -227,6 +246,7 @@ function bindTask() {
     const title = [$('#tTitle').value.trim() || cleanTitle(t.title), ...TTAGS, ...dateTags].join(' ');
     let notes = setCtxLine(setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value), TCTX);
     notes = setMetaLine(notes, 'Visa från', $('#tDefer').value || '');
+    { const s = statuses().find(x => x.id === TSTATUS), fromList = s?.id === 'vantar' && TASK.waiting && !/^\s*Status:/mi.test(TASK.notes || ''); notes = setMetaLine(notes, 'Status', s && !fromList ? s.name : ''); }
     const c = personIn($('#tContact').value);
     if (c) notes = contactLine(c) + (notes ? '\n' + notes : '');
     const due = $('#tDue').value || '', listId = $('#tList').value;
@@ -298,8 +318,8 @@ export function openEvent(id, start, preset = {}) {
   const isNew = !e;
   const cals = S.data?.writableCalendars || [];
   EVENT = e || { id: null, title: preset.title || (preset.tag ? ' ' + preset.tag : ''), allDay: !!preset.allDay, location: '', description: '', writable: true, mode: S.mode,
-    start: preset.allDay ? (preset.date || todayStr()) : new Date(`${preset.date || todayStr()}T${preset.time || '09:00'}`).toISOString(),
-    end: preset.allDay ? ymd(addDays(parseYmd(preset.date || todayStr()), 1)) : new Date(`${preset.date || todayStr()}T${preset.endTime || addMin(preset.time || '09:00', 60)}`).toISOString() };
+    start: preset.allDay ? (preset.date || todayStr()) : new Date(`${preset.date || todayStr()}T${preset.time || defTime(preset.date)}`).toISOString(),
+    end: preset.allDay ? ymd(addDays(parseYmd(preset.date || todayStr()), 1)) : new Date(`${preset.date || todayStr()}T${preset.endTime || addMin(preset.time || defTime(preset.date), 60)}`).toISOString() };
   const editable = isNew ? !!cals.length : (e.writable && !String(e.id).startsWith('tmp'));
   $('#eTitle').value = EVENT.title;
   $('#eAllDay').checked = !!EVENT.allDay;
@@ -317,15 +337,20 @@ export function openEvent(id, start, preset = {}) {
   $('#eDesc').value = EVENT.description || '';
   $('#eCal').innerHTML = calOptions();
   const pref = cals.find(c => c.mode === S.mode); if (pref) $('#eCal').value = pref.id;
-  $('#eCal').hidden = !isNew;
+  $('#eCals').innerHTML = isNew ? calChips() : `<span class="ev-calname"><i style="background:${esc(e.color || (S.data?.calendars || []).find(c => c.id === e.calId)?.color || 'var(--ink-3)')}"></i>${esc(e.cal || '')}</span>`;
   $$('#evForm .enew').forEach(x => x.hidden = !isNew);
+  $('#eOpts').open = false; $('#eParse').innerHTML = ''; EVP = null;
+  $$('#evForm [data-touched]').forEach(x => delete x.dataset.touched);
+  $('#eLocs').innerHTML = recentPlaces().map(x => `<option value="${esc(x)}">`).join('');
+  if (isNew) $('#eGuestList').innerHTML = people().filter(x => x.email).slice(0, 400).map(x => `<option value="${esc(x.email)}">${esc(x.name || '')}</option>`).join('');
+  $('#eTitle').placeholder = isNew ? 'T.ex. lunch med Kim tis 12 på Riche' : 'Händelse';
   $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
   if (isNew) renderTpls();
-  setAllDay();
+  setAllDay(); evSync(); if (isNew && String(EVENT.title).trim()) evParse();
   $('#evForm').querySelectorAll('input, textarea').forEach(x => x.disabled = !editable);
   $('#eSave').hidden = !editable; $('#eDelete').hidden = !editable || isNew;
   $('#eLoc').hidden = !editable && !EVENT.location; $('#eDesc').hidden = !editable && !EVENT.description;
-  $('#eAllDay').closest('label').hidden = !editable;
+  $('#eDur').hidden = !editable;
   $('#eCancel').textContent = editable ? 'Avbryt' : 'Stäng';
   $('#eHint').textContent = isNew ? '' : editable ? e.cal : `${e.cal} · Läses bara härifrån.`;
   $('#eScope').hidden = !(editable && !isNew && e.recurring); $('#eScope').querySelector('[value=one]').checked = true; $('#eScopeHint').textContent = '';
@@ -387,10 +412,76 @@ document.addEventListener('click', async ev => {
   } catch (err) { b.disabled = false; toast('Gick inte – ' + err.message); }
 });
 
+/** Nästa halvtimme idag (minst 15 min fram), annars 09:00. */
+const nextHalf = () => { const n = new Date(), m = Math.ceil((n.getHours() * 60 + n.getMinutes() + 15) / 30) * 30; return m >= 23 * 60 ? '09:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const defTime = d => !d || d === todayStr() ? nextHalf() : '09:00';
 const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return `${String(Math.min(23, Math.floor(x / 60))).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 function setAllDay() {
   const a = $('#eAllDay').checked;
-  $('#eStart').hidden = a; $('#eEnd').hidden = a; $('#eDash').hidden = a; $('#eEndDate').hidden = !a;
+  $('#eStart').hidden = a; $('#eEnd').hidden = a; $('#eDash').hidden = a; $('#eEndDate').hidden = !a; $('#eDashD').hidden = !a;
+}
+/* ---------- Ny händelse (dec 2026): skriv som till en människa, se vad KC förstod, justera med ett tryck ---------- */
+let EVP = null;   // senaste tolkningen av titeln
+const DUR = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1½ h'], [120, '2 h'], [180, '3 h']];
+const toMin = x => { const [h, m] = String(x || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+const fmtM = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const lenTxt = m => m < 60 ? m + ' min' : (m % 60 ? (Math.floor(m / 60) + (m % 60 === 30 ? '½' : ' h ' + m % 60 + ' min')).replace(/½$/, '½ h') : m / 60 + ' h');
+function calChips() {
+  const cals = S.data?.writableCalendars || [], cur = $('#eCal').value;
+  const col = c => c.color || (S.data?.calendars || []).find(x => x.id === c.id)?.color || 'var(--ink-3)';
+  return cals.map(c => `<button type="button" class="ev-cal ${c.id === cur ? 'on' : ''}" data-ecal="${esc(c.id)}" style="--cc:${esc(col(c))}"><i></i>${esc(cleanName(c.name || c.summary || ''))}</button>`).join('');
+}
+function recentPlaces() {
+  const cnt = {}; (S.data?.events || []).forEach(e => { const l = String(e.location || '').trim(); if (l && !/^https?:|meet\.google|zoom\.us|teams\./i.test(l) && l.length < 80) cnt[l] = (cnt[l] || 0) + 1; });
+  return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 40);
+}
+function evLen() { if ($('#eAllDay').checked) return 0; let m = toMin($('#eEnd').value) - toMin($('#eStart').value); if (m <= 0) m += 24 * 60; return m; }
+function setLen(m) {
+  if ($('#eAllDay').checked) { $('#eAllDay').checked = false; setAllDay(); }
+  const s = toMin($('#eStart').value || '09:00'); $('#eEnd').value = fmtM(Math.min(s + m, 24 * 60 - 5));
+  evSync();
+}
+/** Sammanfattning, val som är på, och krockar. */
+function evSync() {
+  const a = $('#eAllDay').checked, date = $('#eDate').value; if (!date) return;
+  const d = parseYmd(date), td = todayStr();
+  const rel = date === td ? 'Idag' : date === ymd(addDays(new Date(), 1)) ? 'Imorgon' : '';
+  const dl = `${DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1)} ${d.getDate()} ${d.toLocaleDateString('sv-SE', { month: 'long' })}`;
+  const ed = $('#eEndDate').value, multi = a && ed && ed > date;
+  $('#eSum').innerHTML = `<b>${esc(rel ? rel + ', ' + dl.toLowerCase() : dl)}</b>` + (a ? `<span>${multi ? 'till ' + esc(shortDate(ed)) + ' · ' : ''}heldag</span>` : `<span>${esc($('#eStart').value)}–${esc($('#eEnd').value)}</span><span class="ev-len">${esc(lenTxt(evLen()))}</span>`);
+  // dagar: idag, imorgon och veckans resterande dagar
+  const days = [...Array(7)].map((_, i) => addDays(new Date(), i));
+  $('#eDays').innerHTML = days.map((x, i) => { const v = ymd(x); return `<button type="button" data-eday="${v}" class="${v === date ? 'on' : ''}">${i === 0 ? 'Idag' : i === 1 ? 'Imorgon' : DAYS[x.getDay()].slice(0, 3)}</button>`; }).join('') + `<button type="button" data-eday="+7" title="Samma dag nästa vecka">+1 v</button>`;
+  const len = evLen();
+  $('#eDur').innerHTML = DUR.map(([m, l]) => `<button type="button" data-elen="${m}" class="${!a && len === m ? 'on' : ''}">${l}</button>`).join('') + `<button type="button" data-eallday class="${a ? 'on' : ''}">Heldag</button>`;
+  // krockar
+  let clash = [];
+  if (!a) {
+    const s0 = new Date(`${date}T${$('#eStart').value}`).getTime(), e0 = s0 + len * 60000;
+    clash = allEvents().filter(x => !x.allDay && x !== EVENT && !(EVENT?.id && x.id === EVENT.id) && !/^Restid/i.test(x.title || '') && new Date(x.start).getTime() < e0 && new Date(x.end).getTime() > s0).slice(0, 2);
+  }
+  const c = $('#eClash'); c.hidden = !clash.length;
+  c.innerHTML = clash.length ? `Krockar med ${clash.map(x => `<b>${esc(cleanTitle(x.title))}</b> ${esc(hhmm(x.start))}–${esc(hhmm(x.end))}`).join(' och ')}` : '';
+}
+/** Titeln tolkas medan man skriver: dag, tid, längd, plats och /kalender fyller fälten under (om man inte redan ändrat dem själv). */
+function evParse() {
+  if (EVENT?.id) return;
+  const raw = $('#eTitle').value, touched = id => $('#' + id).dataset.touched;
+  let p = null; try { p = raw.trim() ? parseQuick(raw, { kind: 'event' }) : null; } catch {}
+  EVP = p && (p.hasExplicitDate || p.time || p.location || p.calendarHint) ? p : null;
+  const chips = [];
+  if (EVP) {
+    if (EVP.time && !touched('eStart')) { $('#eAllDay').checked = false; setAllDay(); $('#eStart').value = EVP.time; $('#eEnd').value = EVP.endTime || fmtM(toMin(EVP.time) + 60); }
+    if (EVP.hasExplicitDate && !touched('eDate')) { $('#eDate').value = EVP.date; if (EVP.allDay && !EVP.time) { $('#eAllDay').checked = true; setAllDay(); $('#eEndDate').value = EVP.endDate || EVP.date; } }
+    if (EVP.location && !touched('eLoc')) $('#eLoc').value = EVP.location;
+    if (EVP.calendarHint) { const h = EVP.calendarHint.toLowerCase(), c = (S.data?.writableCalendars || []).find(x => (x.name || '').toLowerCase().startsWith(h)) || (S.data?.writableCalendars || []).find(x => (x.name || '').toLowerCase().includes(h)); if (c) { $('#eCal').value = c.id; $('#eCals').innerHTML = calChips(); chips.push(c.name); } }
+    if (EVP.hasExplicitDate) chips.unshift(shortDate(EVP.date) + (EVP.endDate ? '–' + shortDate(EVP.endDate) : ''));
+    if (EVP.time) chips.splice(1, 0, `${EVP.time}–${EVP.endTime || ''}`);
+    if (EVP.location) chips.push('📍 ' + EVP.location);
+    if (EVP.recur) chips.push('↻ ' + EVP.recur);
+  }
+  $('#eParse').innerHTML = EVP ? `<span class="ev-t">${esc(EVP.title || '')}</span>${chips.map(x => `<span class="ev-pc">${esc(x)}</span>`).join('')}` : '';
+  evSync();
 }
 
 /** Flyttar en händelse (drag i kalendern). */
@@ -410,7 +501,20 @@ export async function moveEvent(e, date, time, minutes) {
 }
 
 function bindEvent() {
-  $('#eAllDay').addEventListener('change', setAllDay);
+  $('#eAllDay').addEventListener('change', () => { setAllDay(); evSync(); });
+  $('#eTitle').addEventListener('input', evParse);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && $('#evDlg').open && !ev.target.matches?.('textarea.grow')) { ev.preventDefault(); $('#evForm').requestSubmit(); } });
+  ['eDate', 'eStart', 'eEnd', 'eEndDate', 'eLoc'].forEach(id => $('#' + id).addEventListener('input', () => { $('#' + id).dataset.touched = 1; if (id !== 'eLoc') evSync(); }));
+  $('#eEnd').addEventListener('change', evSync); $('#eDate').addEventListener('change', () => { if ($('#eEndDate').value < $('#eDate').value) $('#eEndDate').value = $('#eDate').value; evSync(); });
+  $('#evForm').addEventListener('click', ev => {
+    const t = ev.target.closest('[data-eday], [data-elen], [data-eallday], [data-ecal]'); if (!t) return;
+    ev.preventDefault();
+    if (t.dataset.eday) { const v = t.dataset.eday === '+7' ? ymd(addDays(parseYmd($('#eDate').value), 7)) : t.dataset.eday; const span = $('#eEndDate').value && $('#eEndDate').value > $('#eDate').value ? (parseYmd($('#eEndDate').value) - parseYmd($('#eDate').value)) / 864e5 : 0; $('#eDate').value = v; $('#eEndDate').value = ymd(addDays(parseYmd(v), span)); $('#eDate').dataset.touched = 1; }
+    else if (t.dataset.elen) { setLen(+t.dataset.elen); $('#eStart').dataset.touched = 1; return; }
+    else if (t.hasAttribute('data-eallday')) { $('#eAllDay').checked = !$('#eAllDay').checked; if ($('#eAllDay').checked && (!$('#eEndDate').value || $('#eEndDate').value < $('#eDate').value)) $('#eEndDate').value = $('#eDate').value; setAllDay(); }
+    else if (t.dataset.ecal) { $('#eCal').value = t.dataset.ecal; $('#eCals').innerHTML = calChips(); return; }
+    evSync();
+  });
   $('#eScope').addEventListener('change', () => { $('#eScopeHint').textContent = $('#eScope').querySelector('input:checked')?.value === 'all' ? 'Hela serien: titel, plats och beskrivning ändras. Tider ändras i Google Kalender.' : ''; });
   $('#eStart').addEventListener('change', () => {
     const e = EVENT; if (!e || e.allDay) return;
@@ -429,7 +533,8 @@ function bindEvent() {
     ev.preventDefault();
     const e = EVENT, before = { ...e };
     const allDay = $('#eAllDay').checked, date = $('#eDate').value;
-    const p = { title: $('#eTitle').value.trim() || e.title, location: $('#eLoc').value, description: $('#eDesc').value, date };
+    const p = { title: (!e.id && EVP?.title ? EVP.title : $('#eTitle').value.trim()) || e.title, location: $('#eLoc').value, description: $('#eDesc').value, date };
+    if (!e.id && EVP?.recur && !/Upprepas/.test(p.description)) p.description = [`Upprepas ${EVP.recur} – ställ in upprepningen i Google Kalender.`, p.description].filter(Boolean).join('\n\n');
     if (allDay) { p.endDate = $('#eEndDate').value > date ? $('#eEndDate').value : ''; }
     else { p.time = $('#eStart').value; p.endTime = $('#eEnd').value; if (p.endTime <= p.time) p.endDate = ymd(addDays(parseYmd(date), 1)); }
     $('#evDlg').close();
@@ -445,9 +550,13 @@ function bindEvent() {
       }
       const tr = Number($('#eTravel').value || 0); if (tr && !allDay) p.travel = tr;
       const rm = $('#eRemind').value; if (rm) p.reminders = rm;
-      const gs = $('#eGuests').value.split(/[,;\s]+/).map(x => x.trim()).filter(x => /@/.test(x)); if (gs.length) p.guests = gs.join(',');
-      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast(r?.meet ? 'Sparat med Meet-länk' : (p.meet ? 'Sparat – Meet kräver nya Kod.gs' : 'Sparat')); refresh(); }
-      catch (err) { toast('Kunde inte spara – ' + err.message); }
+      const gs = $('#eGuests').value.split(/[,;]+/).map(x => x.trim()).filter(Boolean).map(x => /@/.test(x) ? x.replace(/^.*<([^>]+)>.*$/, '$1') : (people().find(q => (q.name || '').toLowerCase() === x.toLowerCase()) || people().find(q => (q.name || '').toLowerCase().startsWith(x.toLowerCase())))?.email || '').filter(x => /@/.test(x)); if (gs.length) p.guests = gs.join(',');
+      const cal = (S.data?.writableCalendars || []).find(c => c.id === $('#eCal').value);
+      const tmp = { id: 'tmp' + Date.now(), calId: $('#eCal').value, cal: cal?.name || '', _src: opt?.dataset.src || 'jobb', mode: cal?.mode || S.mode, title: p.title, location: p.location || '', allDay, writable: true, pending: true, tags: (p.title.match(TAG_RE) || []).map(x => x.toUpperCase()),
+        start: allDay ? date : new Date(`${date}T${p.time}`).toISOString(), end: allDay ? ymd(addDays(parseYmd(p.endDate || date), 1)) : new Date(`${p.endDate || date}T${p.endTime}`).toISOString() };
+      S.data.events.push(tmp); emit('render');
+      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast(`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}${r?.meet ? ' · med Meet-länk' : p.meet ? ' · Meet kräver nya Kod.gs' : ''}`); refresh(); }
+      catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
       return;
     }
     Object.assign(e, { title: p.title, location: p.location, description: p.description, allDay, pending: true });
@@ -492,6 +601,7 @@ export function openAdd(k, preset = {}) {
       location.hash = `#/anteckningar/${src}/${encodeURIComponent(id)}`;
     });
   }
+  if (k === 'event') return openEvent(null, null, { title: preset.title || '', date: preset.date });
   closeAll();
   $('#addForm').reset();
   setKind(k || 'task');
@@ -519,7 +629,7 @@ function setKind(k) {
   if (k === 'event' && !$('#addDate').value) $('#addDate').value = todayStr();
 }
 function bindAdd() {
-  $$('#addDlg .seg button').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
+  $$('#addDlg .seg button').forEach(b => b.addEventListener('click', () => { if (b.dataset.kind === 'event') { const t = $('#addTitle').value, d = $('#addDate').value; $('#addDlg').close(); return openEvent(null, null, { title: t, date: d || undefined, time: nextHalf() }); } setKind(b.dataset.kind); }));
   $('#addCancel').addEventListener('click', () => $('#addDlg').close());
   $('#addForm').addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -601,7 +711,7 @@ function evTpls() { return pref('ev_tpl', null) || TPL_DEF; }
 function renderTpls() {
   const box = document.getElementById('eTpls'); if (!box) return;
   box.innerHTML = evTpls().map((t, i) => `<span class="etpl"><button type="button" data-etpl="${i}">${esc(t.name)}<small>${t.len >= 60 ? (t.len / 60).toString().replace('.', ',') + ' h' : t.len + ' min'}</small></button><button type="button" class="x" data-etpldel="${i}" title="Ta bort mallen" aria-label="Ta bort mallen ${esc(t.name)}">×</button></span>`).join('')
-    + `<button type="button" class="etpl-save" data-etplsave title="Spara det du fyllt i som mall">+ Spara som mall</button>`;
+    ;
 }
 function tplAddMin(t, m) { const [h, mi] = String(t || '09:00').split(':').map(Number); const x = Math.min(23 * 60 + 45, h * 60 + mi + m); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
 function applyTpl(t) {

@@ -404,9 +404,29 @@ export async function saveCtxCfg(list) {
   try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
 // ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
-export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
+export const META_KEYS = ['Status', 'Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
 const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
 export const isMetaLine = l => META_RE.test(l);
+/* Status (dec 2026): en uppgift har = Status, # Projekt och @ Person. Status sparas som raden "Status: Fokus" i anteckningen.
+   Statusarna går att döpa om, färga, lägga till och flytta (layout _TASKS.statuses). Uppgifter i listan "Väntar på" räknas som Väntar på. */
+export const STATUS_DEF = [
+  { id: 'fokus', name: 'Fokus', col: '#FF5B45', hint: 'Viktigt och brådskande – det du gör nu' },
+  { id: 'nasta', name: 'Nästa', col: '#2F6BFF', hint: 'Nästa konkreta steg när det finns tid' },
+  { id: 'planerad', name: 'Planerad', col: '#FF2D78', hint: 'Har fått en dag eller ett tidsblock' },
+  { id: 'svara', name: 'Svara', col: '#FF9F0A', hint: 'Någon väntar på svar från dig' },
+  { id: 'delegerad', name: 'Delegerad', col: '#B14BF4', hint: 'Lämnad till någon, du följer upp' },
+  { id: 'vantar', name: 'Väntar på', col: '#5856D6', hint: 'Blockerad tills något händer' },
+  { id: 'framtid', name: 'Framtiden', col: '#8A8A92', hint: 'Någon gång, kanske' },
+];
+export const statuses = () => { const s = S.data?.layouts?._TASKS?.statuses; return Array.isArray(s) && s.length ? s : STATUS_DEF; };
+export function statusOf(t) {
+  const ss = statuses(), v = (metaLine(t, 'Status') || '').toLowerCase();
+  if (v) { const s = ss.find(x => x.name.toLowerCase() === v || x.id === v); if (s) return s; }
+  if (t?.waiting) return ss.find(x => x.id === 'vantar') || null;
+  return null;
+}
+/** "=fok" → den status som heter så eller börjar så (snabbtillägg). */
+export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || null; };
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
 export const setMetaLine = (notes, key, val) => { const rest = String(notes || '').split('\n').filter(l => !new RegExp('^\\s*' + key + '\\s*:', 'i').test(l)); while (rest.length && !rest[rest.length - 1].trim()) rest.pop(); return (val ? [...rest, `${key}: ${val}`] : rest).join('\n'); };
 /** Anteckningens egen text (utan egenskapsrader) – och tillbaka igen med raderna kvar. */
