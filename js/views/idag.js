@@ -431,7 +431,7 @@ function widget(id, size) {
     case 'greet': return greet();
     case 'capture': {
       const inbox = tasks().filter(x => /INBOX/i.test(x.list));
-      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga eller fråga Claude…" autocomplete="off" aria-label="Fånga eller fråga">
+      return `<form class="capture omni" data-capture><span class="omni-i">${icon('plus', 18)}</span><input placeholder="Fånga eller fråga Claude…  ⌘K" autocomplete="off" aria-label="Fånga eller fråga">
           <button type="button" class="omni-c" data-askclaude title="Fråga Claude (⌘↵)">${icon('spark', 17)}<span>Fråga</span></button><button class="omni-go" aria-label="Lägg i inkorgen">↵</button></form>
         <div class="cap-prev" data-capprev></div>
         <div class="cap-meta"><a href="#/uppgifter">${icon('inbox', 14)} Inkorgen <b>${inbox.length}</b></a>${inbox.slice(-2).reverse().map(x => `<span class="mini" data-task="${esc(x.id)}">${esc(cleanTitle(x.title))}</span>`).join('')}</div>`;
@@ -661,6 +661,8 @@ function bind(el) {
       prev.innerHTML = inp.value.trim() ? (pc.person ? `<span class="pv">@ ${esc(pc.person.name)}</span>` : pc.personText ? `<span class="pv">@ ${esc(pc.personText)} – okänd</span>` : '') + (pc.deadline ? `<span class="pv dl">Deadline ${esc(dayLabel(pc.deadline))}</span>` : '') + `<span>${esc(String(r.title || '…').replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').trim() || '…')}</span>${r.date ? `<span class="pv">${esc(dayLabel(r.date))}${r.time ? ' ' + r.time : ''}</span>` : ''}${(r.tags || []).map(g => `<span class="pv tagpv" style="--tc:${tagColor(g)}">${esc(g.slice(1))}</span>`).join('')}${r.recur ? `<span class="pv">↻ ${esc(r.recur)}</span>` : ''}` : '';
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', () => capFocus = true); inp.addEventListener('blur', () => capFocus = false);
+    // Mac: rutan öppnar samma fönster som ⌘K (sök, fånga och fråga Claude på ett ställe).
+    if (matchMedia('(min-width: 900px)').matches) { inp.readOnly = true; inp.addEventListener('mousedown', e => { e.preventDefault(); import('../search.js').then(m => m.openPalette(inp.value)); }); }
     show();
     const toClaude = () => { const q = inp.value.trim(); if (!q) return askClaude('Vad är viktigast just nu?', 'Vad är viktigast just nu?'); capDraft = ''; inp.value = ''; prev.innerHTML = ''; askClaude(q); };
     f.querySelector('[data-askclaude]').onclick = toClaude;
@@ -668,19 +670,32 @@ function bind(el) {
     f.onsubmit = async e => {
       e.preventDefault();
       const raw = inp.value.trim(); if (!raw) return;
-      if (/\?$/.test(raw)) return toClaude();
-      const lk = linkCapture(raw);
-      if (lk) { capDraft = ''; inp.value = ''; prev.innerHTML = ''; return saveLink(lk.url, lk.fack, null, lk.title).catch(err => toast('Kunde inte spara – ' + err.message)); }
-      const pc = preCapture(raw), r = parse(pc.text);
-      const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
-      const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');
-      const notes = joinNotes(pc.notes, r.recur ? `Upprepa: ${r.recur}` : '');
       capDraft = ''; inp.value = ''; prev.innerHTML = '';
-      const inbox = (S.data.taskLists || []).find(l => /INBOX/i.test(l.title) && l._src === 'jobb');
-      try { await api('addTask', { title, notes, due: r.date || '', listId: inbox?.id || '' }, true); toast('I inkorgen' + (r.date ? ' · ' + dayLabel(r.date) : '') + (pc.deadline ? ' · deadline ' + dayLabel(pc.deadline).toLowerCase() : '') + (pc.person ? ' · ' + pc.person.name : '')); refresh(); }
-      catch (err) { toast('Kunde inte spara – ' + err.message); capDraft = raw; emit('render'); }
+      const ok = await captureRaw(raw); if (!ok) { capDraft = raw; emit('render'); }
     };
   }
+}
+/** Fånga text: fråga (slutar med ?) går till Claude, länk sparas i rätt fack, annars uppgift i inkorgen. Används av Idag och ⌘K. */
+export async function captureRaw(raw) {
+  raw = String(raw || '').trim(); if (!raw) return true;
+  if (/\?$/.test(raw)) { askClaude(raw); return true; }
+  const lk = linkCapture(raw);
+  if (lk) { try { await saveLink(lk.url, lk.fack, null, lk.title); return true; } catch (err) { toast('Kunde inte spara – ' + err.message); return false; } }
+  const pc = preCapture(raw), r = parse(pc.text);
+  const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
+  const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');
+  const notes = joinNotes(pc.notes, r.recur ? `Upprepa: ${r.recur}` : '');
+  const inbox = (S.data.taskLists || []).find(l => /INBOX/i.test(l.title) && l._src === 'jobb');
+  try { await api('addTask', { title, notes, due: r.date || '', listId: inbox?.id || '' }, true); toast('I inkorgen' + (r.date ? ' · ' + dayLabel(r.date) : '') + (pc.deadline ? ' · deadline ' + dayLabel(pc.deadline).toLowerCase() : '') + (pc.person ? ' · ' + pc.person.name : '')); refresh(); return true; }
+  catch (err) { toast('Kunde inte spara – ' + err.message); return false; }
+}
+/** Kort beskrivning av vad som händer med texten (visas i ⌘K). */
+export function captureHint(raw) {
+  raw = String(raw || '').trim(); if (!raw) return '';
+  if (/\?$/.test(raw)) return 'Går till Claude';
+  const lk = linkCapture(raw); if (lk) return 'Sparar länken';
+  const pc = preCapture(raw), r = parse(pc.text);
+  return ['Uppgift i inkorgen', r.date ? dayLabel(r.date) : '', r.time ? 'kl ' + r.time : '', pc.deadline ? 'deadline ' + dayLabel(pc.deadline).toLowerCase() : '', pc.person ? pc.person.name : '', ...(r.tags || [])].filter(Boolean).join(' · ');
 }
 let capDraft = '', capFocus = false;
 function parse(text) {
@@ -719,5 +734,5 @@ export function context() {
   return lines.join('\n');
 }
 export function key(e) {
-  if (e.key === 'f' || e.key === 'i') { e.preventDefault(); document.querySelector('[data-capture] input')?.focus(); }
+  if (e.key === 'f' || e.key === 'i') { e.preventDefault(); if (matchMedia('(min-width: 900px)').matches) import('../search.js').then(m => m.openPalette()); else document.querySelector('[data-capture] input')?.focus(); }
 }

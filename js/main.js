@@ -59,7 +59,7 @@ function drawTopbar() {
   const open = isClaudeOpen();
   tb.innerHTML = `<button class="qb icon tb-side" data-sidetoggle title="Visa eller dölj sidolistens namn (⌘\\)">${icon('rail', 17)}</button><span class="tb-where">${where}</span><span class="sp"></span>
     <div class="mode" role="group" aria-label="Läge"><button data-mode="jobb" class="${S.mode === 'jobb' ? 'on' : ''}">Jobb</button><button data-mode="privat" class="${S.mode === 'privat' ? 'on' : ''}">Privat</button></div>
-    <button class="tb-search" data-tbsearch>${icon('search', 14)}<span>Sök i KC, Drive och mejl</span><kbd>⌘K</kbd></button>
+    <button class="tb-search" data-tbsearch>${icon('search', 14)}<span>Sök, fånga eller fråga</span><kbd>⌘K</kbd></button>
     <button class="qb" data-tbnew title="Ny (N)">${icon('plus', 15)}Ny<kbd>N</kbd></button>
     <button class="qb icon ${open ? 'on' : ''}" data-tbpanel title="Panelen: Claude, dagen, väntar (C)">${icon('panel', 17)}</button>`;
 }

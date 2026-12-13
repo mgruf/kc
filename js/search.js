@@ -93,14 +93,23 @@ function search(q) {
   }
   const words = norm(q).split(/\s+/).filter(Boolean);
   idx ||= index();
-  return idx.map(x => {
+  const hits = idx.map(x => {
     const T = norm(x.t), B = norm(x.s + ' ' + x.body);
     if (!words.every(w => T.includes(w) || B.includes(w))) return null;
     let sc = x.w;
     if (T.startsWith(words[0])) sc += 10; else if (T.includes(' ' + words[0])) sc += 6; else if (T.includes(words[0])) sc += 4;
     return { ...x, sc };
-  }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 30).concat(REMOTE.q === q ? REMOTE.items : []);
+  }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 30);
+  // Fånga och fråga Claude direkt i ⌘K (samma som rutan på Idag). Står först om inget träffar bra, annars efter de tre bästa.
+  const cap = [
+    { k: 'Fånga', t: q, s: CAP.hint ? CAP.hint(q) : 'Uppgift i inkorgen', go: () => import('./views/idag.js').then(m => m.captureRaw(q)) },
+    { k: 'Claude', t: q, s: 'Fråga Claude (⌘↵)', go: () => import('./claude.js').then(m => m.ask(q)) },
+  ];
+  const strong = hits.filter(x => x.sc >= 10).length;
+  const at = Math.min(strong, 3);
+  return [...hits.slice(0, at), ...cap, ...hits.slice(at)].concat(REMOTE.q === q ? REMOTE.items : []);
 }
+const CAP = {}; import('./views/idag.js').then(m => { CAP.hint = m.captureHint; }).catch(() => {});
 
 function draw() {
   const q = $('#pInput').value;
@@ -138,6 +147,7 @@ $('#pInput').addEventListener('input', () => { sel = 0; draw(); });
 $('#pInput').addEventListener('keydown', e => {
   if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); draw(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
+  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const q = $('#pInput').value.trim(); if (q) { close(); import('./claude.js').then(m => m.ask(q)); } }
   else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
   else if (e.key === 'Escape') { e.preventDefault(); close(); }
 });
