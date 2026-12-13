@@ -49,7 +49,7 @@ const VIEWS = {
 };
 
 // ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
-const TB_LABEL = { las: 'Läslistan', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
+const TB_LABEL = { las: 'Konsumera', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
 function drawTopbar() {
   const tb = $('#topbar'); if (!tb) return;
   const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;

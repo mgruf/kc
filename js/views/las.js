@@ -101,7 +101,7 @@ function listView(el, k) {
     body = fackItems(k).map(t => itemRow(t, f)).join('') || `<div class="mp-empty">${icon(f.icon, 20)}<span>Inget i ${esc(f.label.toLowerCase())}. Dela en länk till KC från iPhone och välj ${esc(f.short)}, eller klistra in den i Fånga.</span></div>`;
   }
   const cur = TILES.find(x => x.key === k);
-  el.innerHTML = `<div class="os mp bento ik2">${head('Läslistan', 'Det du sparat, och nyhetsbreven som hör hit')}${tiles}
+  el.innerHTML = `<div class="os mp bento ik2">${head('Konsumera', 'Att läsa, titta, lyssna på och köpa – och nyhetsbreven')}${tiles}
     <div class="ik2-cols one"><section class="bt ik2-sec"><header class="mp-h"><span class="mp-ic">${icon(cur.icon, 15)}</span><h3>${esc(cur.label)}</h3><span class="mp-n">${countOf(k)}</span></header><div class="bt-b">${body}</div></section></div></div>`;
   el.querySelectorAll('[data-k]').forEach(a => a.addEventListener('click', () => store.set('las_k', a.dataset.k)));
   bindArchive(el);
@@ -175,7 +175,7 @@ function savePdf(fr, title) {
 function reader(el, o) {
   const p = RD(), th = themeOf(p);
   el.innerHTML = `<div class="os mp rd rd-t-${th}">
-    <div class="rd-bar"><a class="rd-back" href="${o.back}">${icon('left', 16)}${esc(o.backLabel || 'Läslistan')}</a><span class="sp"></span>
+    <div class="rd-bar"><a class="rd-back" href="${o.back}">${icon('left', 16)}${esc(o.backLabel || 'Konsumera')}</a><span class="sp"></span>
       <details class="rd-aa"><summary class="btn" title="Text och utseende">Aa</summary><div class="rd-aam">
         <div class="rd-row"><span>Storlek</span><button data-rsz="-1" aria-label="Mindre text">A−</button><button data-rsz="1" aria-label="Större text">A+</button></div>
         <div class="rd-row"><span>Typsnitt</span><button data-rfont="serif" class="${p.font === 'serif' ? 'on' : ''}" style="font-family:${SERIF}">Bok</button><button data-rfont="sans" class="${p.font === 'sans' ? 'on' : ''}">Ren</button></div>
@@ -242,7 +242,7 @@ function letter(el, src, id) {
 }
 
 export function render(el, args = []) {
-  if (!S.data) { el.innerHTML = head('Läslistan') + '<p class="empty">Ingen data än.</p>'; return; }
+  if (!S.data) { el.innerHTML = head('Konsumera') + '<p class="empty">Ingen data än.</p>'; return; }
   const [a, b, c] = args;
   if (a === 'brev' && b && c) return letter(el, b, c);
   if (a === 'flode' && b) return feedArticle(el, b);

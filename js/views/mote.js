@@ -157,7 +157,7 @@ async function saveAfter(e, key, ppl, tag, day) {
 // ---------- laddning ----------
 async function loadDetail(e, key) {
   DETAIL[key] = { loading: true };
-  try { const r = await api('eventDetail', { calendarId: e.calId, id: e.id, start: e.allDay ? '' : e.start }, false, e._src || 'jobb'); DETAIL[key] = r.event; }
+  try { const r = await api('eventDetail', { calendarId: e.calId, id: e.id, start: e.allDay ? '' : e.start }, false, e._src || 'jobb'); DETAIL[key] = r.event || { attendees: [], missing: true }; }
   catch (err) { DETAIL[key] = { error: err.message, attendees: [] }; }
   emit('render');
 }

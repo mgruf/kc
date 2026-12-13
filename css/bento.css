@@ -781,7 +781,7 @@ a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
 .rv-a select { font: inherit; font-size: 12px; border: 1px solid var(--line, #e5e5ea); border-radius: 8px; padding: 3px 6px; background: transparent; color: inherit; }
 .rv-a .sp { flex: 1; }
 .rv-a small { font-size: 11px; color: var(--ink-3, #6b6b73); }
-.rv-ok { font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ink, #121214); color: #fff; cursor: pointer; }
+.rv-ok { font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ink, #121214); color: var(--canvas, #fff); cursor: pointer; }
 .rv-more summary { cursor: pointer; font-size: 13px; color: var(--ink-3, #6b6b73); margin: 6px 0 10px; }
 .tdeadl { font-size: 11px; font-weight: 600; color: #FF3B30; background: #FF3B3014; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
 .ksetbar .ksb-auto { font-size: 11px; font-weight: 700; letter-spacing: .02em; opacity: .55; }
