@@ -5,7 +5,7 @@ import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
   S, store, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
   tasks, eventsOnce as events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
-  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor,
+  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor, joinChip, videoOf,
 } from '../core.js';
 import { waitingThreads } from '../mejl.js';
 import { preCapture, joinNotes } from '../capture.js';
@@ -174,7 +174,7 @@ export function render(el) {
   const until = nextEv ? Math.round((new Date(nextEv.start) - now) / 60e3) : 0;
   const untilTxt = !nextEv ? '' : until <= 0 ? 'Pågår nu' : until < 60 ? `Härnäst, om ${until} min` : until < 24 * 60 ? `Härnäst, om ${Math.floor(until / 60)} tim${until % 60 ? ' ' + until % 60 + ' min' : ''}` : 'Härnäst';
   const hero = nextEv
-    ? `<a class="bt bt-hero" data-bt="next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="bt-k">${untilTxt}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="bt-s"><i></i>${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ', ' + esc(String(nextEv.location).split(',')[0]) : ''}</span></a>`
+    ? `<a class="bt bt-hero" data-bt="next" href="#/mote/${encodeURIComponent(nextEv.id)}/${encodeURIComponent(nextEv.start)}" style="--tc:${evColor(nextEv)}"><span class="bt-k">${untilTxt}</span><b>${esc(cleanTitle(nextEv.title))}</b><span class="bt-s"><i></i>${evOnDay(nextEv, t) ? '' : esc(dayLabel(ymd(new Date(nextEv.start)))) + ' '}${hhmm(nextEv.start)}–${hhmm(nextEv.end)}${nextEv.location ? ', ' + esc(String(nextEv.location).split(',')[0]) : ''}</span>${joinChip(nextEv, true)}</a>`
     : `<div class="bt bt-hero calm" data-bt="next"><span class="bt-k">Kalendern</span><b>Inget mer inbokat</b><span class="bt-s">Resten av dagen är din</span></div>`;
   const todoRows = tt.list.filter(x => !isFire(x));
   const oldest = w.ws.length ? Math.max(...w.ws.map(waitedDays)) : 0;
@@ -451,7 +451,7 @@ function widget(id, size) {
       const cur = up.find(e => new Date(e.start) <= now), nx = up.find(e => new Date(e.start) > now);
       const mins = nx ? Math.round((new Date(nx.start) - now) / 60e3) : 0;
       const when = m => m < 60 ? `om ${m} min` : m < 24 * 60 ? `om ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : dayLabel(ymd(new Date(nx.start))) + ' ' + hhmm(nx.start);
-      const video = e => (/(https?:\/\/[^\s]*(meet\.google|zoom\.us|teams\.microsoft)[^\s]*)/.exec((e.location || '') + ' ' + (e.description || '')) || [])[1];
+      const video = e => videoOf(e)?.url;
       const block = (e, label) => `<div class="nx item event" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}"><div class="main"><div class="nx-l">${label}</div><div class="nx-t">${esc(cleanTitle(e.title))}</div><div class="sub">${hhmm(e.start)}–${hhmm(e.end)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div>${video(e) ? `<a class="btn solid nx-join" href="${esc(video(e))}" target="_blank" rel="noopener">Anslut</a>` : ''}</div></div>`;
       // Inspelningsdag (idag/imorgon) räknas som nästa sak om den börjar före nästa händelse
       const sd = cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).map(d => ({ p, d })))

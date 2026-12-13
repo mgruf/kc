@@ -276,7 +276,22 @@ export const modeCls = m => (m && m !== S.mode) ? (S.other === 'dolj' ? null : '
 export const visible = x => modeCls(x.mode) !== null;
 
 // ---------- urval ----------
-export const tasks = () => (S.data?.tasks || []).filter(visible);
+/** Visa från (som OmniFocus defer): uppgiften göms i Idag och listorna tills den dagen. Raden "Visa från: ÅÅÅÅ-MM-DD" i anteckningen. */
+export const deferOf = t => { const m = /^\s*Visa från:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
+export const isDeferred = t => { const d = deferOf(t); return !!d && d > todayStr(); };
+/** Nästa steg (som OmniFocus sekventiella projekt): i ett projekt "i ordning" syns bara första öppna uppgiften. */
+let _seqKey = null, _seqHide = new Set();
+export function seqHidden() {
+  const seq = S.data?.layouts?._TASKS?.seq || [];
+  const key = JSON.stringify(seq) + '|' + (S.data?.tasks || []).length + '|' + Object.keys(S.done || {}).length + '|' + S.data?.generated;
+  if (key === _seqKey) return _seqHide;
+  _seqKey = key; _seqHide = new Set();
+  seq.forEach(g => (S.data?.tasks || []).filter(t => !S.done[t.id] && (t.tags || []).includes(g))
+    .sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')) || (a.due || '9').localeCompare(b.due || '9'))
+    .slice(1).forEach(t => _seqHide.add(t.id)));
+  return _seqHide;
+}
+export const tasks = () => { const h = seqHidden(); return (S.data?.tasks || []).filter(visible).filter(t => !isDeferred(t) && !h.has(t.id)); };
 // Dolda kalendrar gäller överallt (väljs under Kalendrar i kalendervyn). Utan eget val döljs andras kalendrar
 // (kollegor, delade) som kommit med från kontot – de syns bara när Mathias slår på dem.
 export function hiddenCals() {
@@ -284,11 +299,42 @@ export function hiddenCals() {
   if (Array.isArray(own)) return new Set(own);
   return new Set((S.data?.calendars || []).filter(c => c.extra && !c.own).map(c => c.id));
 }
-export const events = () => { const h = hiddenCals(); return [...(S.data?.events || []), ...S.extraEvents].filter(visible).filter(e => !h.has(e.calId)); };
+/* Kalender-set (dec 2026): namngivna urval av kalendrar. Kalendervyn väljer set själv; resten av KC (Idag, Veckan …)
+   följer setet som valts för Idag (pref k_set_idag). Alla = alla utom dolda; Jobb/Privat = läget, utom dolda; egna set = exakt de kalendrarna. */
+export const calSets = () => store.get('pref_k_sets', []);
+export function setFilter(id) {
+  const h = hiddenCals();
+  if (id === 'jobb' || id === 'privat') return e => e.mode === id && !h.has(e.calId);
+  const s = calSets().find(x => x.id === id);
+  if (s && Array.isArray(s.cals)) { const c = new Set(s.cals); return e => c.has(e.calId || e.cal); }
+  return e => !h.has(e.calId);
+}
+/* Automatiskt set (som Fantastical): vardagar 8–18 = Jobb, annars Privat. Ett manuellt val gäller tills perioden byts. */
+export const autoSet = () => { const d = new Date(), w = d.getDay(), h = d.getHours(); return w >= 1 && w <= 5 && h >= 8 && h < 18 ? 'jobb' : 'privat'; };
+const autoPeriod = () => todayStr() + autoSet();
+export const autoOn = () => store.get('pref_k_auto', true) !== false;
+export function effSet(key) { const man = store.get('pref_' + key, 'alla'); if (!autoOn()) return man; return store.get('pref_' + key + '_man', '') === autoPeriod() ? man : autoSet(); }
+export function pickSet(key, id) { store.set('pref_' + key, id); store.set('pref_' + key + '_man', autoPeriod()); }
+/* Videolänk i en händelse: Meet-länk från backend, annars första Meet/Zoom/Teams/FaceTime-länk i plats eller beskrivning. */
+const VID_RE = /https?:\/\/(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|facetime\.apple\.com|whereby\.com)\/[^\s<>"')]*/i;
+export function videoOf(e) {
+  const url = e?.meet || (VID_RE.exec(`${e?.location || ''} ${e?.description || ''}`) || [])[0];
+  if (!url) return null;
+  const kind = /meet\.google/i.test(url) ? 'Meet' : /zoom/i.test(url) ? 'Zoom' : /teams/i.test(url) ? 'Teams' : /facetime/i.test(url) ? 'FaceTime' : 'Video';
+  return { url, kind };
+}
+/** Anslut-knapp: från 5 min före start tills mötet slutar. */
+export function joinNow(e, now = Date.now()) {
+  if (!e || e.allDay) return null; const v = videoOf(e); if (!v) return null;
+  return now >= new Date(e.start).getTime() - 5 * 60e3 && now < new Date(e.end).getTime() ? v : null;
+}
+export const joinChip = (e, big = false) => { const v = joinNow(e); return v ? `<span class="kjoin ${big ? 'big' : ''}" role="link" tabindex="0" data-join="${esc(v.url)}" title="Anslut till ${v.kind}">Anslut${big ? ' till ' + v.kind : ''}</span>` : ''; };
+export const allEventsRaw = () => [...(S.data?.events || []), ...S.extraEvents].filter(visible);
+export const events = () => allEventsRaw().filter(setFilter(effSet('k_set_idag')));
 /** Samma händelse i flera kalendrar (egen, kollegans, projektets) räknas en gång – den skrivbara/rikaste kopian vinner. Kalendervyn slår ihop själv. */
 let _eoKey = null, _eo = [], _eoSrc = null;
 export function eventsOnce() {
-  const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', '')].join('|');
+  const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', ''), effSet('k_set_idag'), JSON.stringify(calSets())].join('|');
   if (key === _eoKey && S.data?.events === _eoSrc) return _eo;
   _eoSrc = S.data?.events; _eoKey = key;
   const b = new Map(), rich = e => (e.mode === S.mode ? 4 : 0) + (e.writable && !e.recurring ? 3 : 0) + (e.location ? 1 : 0) + ((e.tags || []).length ? 2 : 0);
@@ -313,7 +359,7 @@ export async function saveCtxCfg(list) {
   try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
 // ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
-export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
+export const META_KEYS = ['Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
 const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
 export const isMetaLine = l => META_RE.test(l);
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
@@ -470,13 +516,32 @@ export function richText(text) {
 }
 
 // ---------- väder ----------
+/* Svenska helgdagar (röda dagar + aftnar), räknas fram lokalt. */
+const _hol = {};
+export function holidays(y) {
+  if (_hol[y]) return _hol[y];
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const easter = new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  const E = n => ymd(addDays(easter, n)), F = (mo, dd) => ymd(new Date(y, mo - 1, dd));
+  const firstDow = (mo, from, dow) => { const x = new Date(y, mo - 1, from); while (x.getDay() !== dow) x.setDate(x.getDate() + 1); return x; };
+  const mids = firstDow(6, 20, 6), allh = firstDow(10, 31, 6);
+  const L = [[F(1, 1), 'Nyårsdagen', 1], [F(1, 6), 'Trettondedag jul', 1], [E(-2), 'Långfredagen', 1], [E(-1), 'Påskafton', 0], [E(0), 'Påskdagen', 1], [E(1), 'Annandag påsk', 1],
+    [F(4, 30), 'Valborg', 0], [F(5, 1), 'Första maj', 1], [E(39), 'Kristi himmelsfärd', 1], [E(49), 'Pingstdagen', 1], [F(6, 6), 'Nationaldagen', 1],
+    [ymd(addDays(mids, -1)), 'Midsommarafton', 0], [ymd(mids), 'Midsommardagen', 1], [ymd(addDays(allh, -1)), 'Allhelgonaafton', 0], [ymd(allh), 'Alla helgons dag', 1],
+    [F(12, 24), 'Julafton', 0], [F(12, 25), 'Juldagen', 1], [F(12, 26), 'Annandag jul', 1], [F(12, 31), 'Nyårsafton', 0]];
+  return (_hol[y] = Object.fromEntries(L.map(([dt, name, red]) => [dt, { name, red: !!red }])));
+}
+export const holidayOn = s => holidays(+String(s).slice(0, 4))[s] || null;
+/** Liten väderglyf per WMO-kod. */
+export const wxGlyph = c => c === 0 ? '☀︎' : c <= 2 ? '⛅︎' : c === 3 ? '☁︎' : c <= 48 ? '≋' : c <= 67 ? '☂︎' : c <= 77 ? '❄︎' : c <= 82 ? '☂︎' : c <= 86 ? '❄︎' : 'ϟ';
 export const WX = c => c === 0 ? 'Klart' : c <= 2 ? 'Lätt molnigt' : c === 3 ? 'Mulet' : c <= 48 ? 'Dimma' : c <= 57 ? 'Duggregn' : c <= 67 ? 'Regn' : c <= 77 ? 'Snö' : c <= 82 ? 'Regnskurar' : c <= 86 ? 'Snöbyar' : 'Åska';
 export async function weather() {
   const loc = S.data?.weather;
   if (!loc) return;
   if (S.weather && Date.now() - S.weather.t < 30 * 60e3) return;
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Europe%2FStockholm&forecast_days=7`;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Europe%2FStockholm&forecast_days=14`;
     const j = await (await fetch(u)).json();
     S.weather = { t: Date.now(), place: loc.name, temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0],
       days: j.daily.time.map((d, i) => ({ date: d, max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], code: j.daily.weather_code[i] })) };

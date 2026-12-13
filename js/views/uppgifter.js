@@ -3,17 +3,19 @@
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
-  metaLine, setMetaLine, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
+  metaLine, setMetaLine, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
+import { openTaskDeck } from '../tasktriage.js';
 import { preCapture } from '../capture.js';
 import { RULES, recurOf, withRule, afterComplete, normRule } from '../recur.js';
 
 // ---------- data ----------
 const today = () => todayStr();
 const weekEnd = () => ymd(addDays(new Date(), 6));
-const allOpen = () => (S.data?.tasks || []).filter(visible);
+const allOpenAll = () => (S.data?.tasks || []).filter(visible);
+const allOpen = () => { const h = seqHidden(); return allOpenAll().filter(t => !isDeferred(t) && !h.has(t.id)); };   // Visa från och Nästa steg
 /** Avklarade senaste 14 dagarna. merge() i core tar inte med dem än – läs direkt ur källorna. */
 function doneList() {
   const out = [];
@@ -52,7 +54,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 // ---------- vyer ----------
 const BUILTIN = [
   ['idag', 'Idag', icon('sun', 15)], ['planerade', 'Planerade', icon('calendar', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['flaggade', 'Flaggade', icon('flag', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
-  ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['klart', 'Avklarade', icon('done', 15)],
+  ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['projekt', 'Projekt', icon('folder', 15)], ['senare', 'Visas senare', icon('clock', 15)], ['granska', 'Granska', icon('done', 15)], ['klart', 'Avklarade', icon('done', 15)],
 ];
 function parseView(arg) {
   const a = decodeURIComponent(arg || pref('t2_last', 'idag'));
@@ -69,6 +71,7 @@ function inBuiltin(kind, t) {
     case 'flaggade': return flagOf(t);
     case 'vantar': return t.waiting;
     case 'utandatum': return !d;
+    case 'projekt': return (t.tags || []).some(x => !isDateTag(x) && x !== '#PRIVAT');
     default: return true;
   }
 }
@@ -94,9 +97,12 @@ function ruleMatch(r, t) {
 function viewTasks(v) {
   const all = allOpen();
   if (v.kind === 'klart') return doneList();
-  if (v.kind === 'personer') return [];
+  if (v.kind === 'personer' || v.kind === 'granska') return [];
+  if (v.kind === 'senare') return allOpenAll().filter(isDeferred).sort((a, b) => deferOf(a).localeCompare(deferOf(b)));
+  if (v.kind === 'alla') return allOpenAll();
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
-  if (v.kind === 'tagg') return all.filter(t => (t.tags || []).includes('#' + v.val));
+  if (v.kind === 'tagg') return allOpenAll().filter(t => (t.tags || []).includes('#' + v.val.toUpperCase()) || (t.tags || []).includes('#' + v.val));
+  if (v.kind === 'projekt') return allOpenAll().filter(t => inBuiltin('projekt', t));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
   if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: people().find(p => p.key === String(v.val).toLowerCase())?.name || '' }); return all.filter(t => { const c = contactOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()); }); }
   if (v.kind === 'smart') {
@@ -126,7 +132,7 @@ export function render(el, args) {
   const home = false;   // ingen separat startsida: på Mac ligger smarta listor som rutor överst, på iPhone som segmentknapp (dec 2026)
   const v = parseView(args[0]);
   CUR = v; if (!home) setPref('t2_last', v.raw);
-  const layout = v.kind === 'klart' ? 'lista' : pref('t2_view', 'lista');
+  const layout = v.kind === 'klart' || v.kind === 'personer' || v.kind === 'granska' ? 'lista' : viewLayout(v);
   const q = pref('t2_q', '');
   let items = viewTasks(v);
   const cf = v.kind === 'kontext' || v.kind === 'klart' ? '' : pref('t2_ctx', '');
@@ -135,8 +141,8 @@ export function render(el, args) {
   const ctxBar = ctxs.length && v.kind !== 'kontext' && v.kind !== 'klart' ? `<div class="ctxbar"><button class="cx ${!cf ? 'on' : ''}" data-cf="">Alla</button>${ctxs.map(c => `<button class="cx ${cf.toLowerCase() === c.toLowerCase() ? 'on' : ''}" data-cf="${esc(c)}" style="--tc:${tagColor(':' + c.toLowerCase())}"><i></i>${esc(c)}</button>`).join('')}</div>` : '';
   if (q) { const s = q.toLowerCase(); items = items.filter(t => (t.title + ' ' + (t.notes || '') + ' ' + t.list).toLowerCase().includes(s)); }
   const color = v.kind === 'lista' ? listColor((S.data?.taskLists || []).find(l => l.id === v.val)) : (TILES.find(x => x[0] === v.kind) || [])[3] || 'var(--ink)';
-  const n = v.kind === 'klart' ? items.length : items.length;
-  const canAdd = v.kind !== 'klart' && v.kind !== 'personer' && layout === 'lista';
+  const n = v.kind === 'granska' ? reviewDue().length : items.length;
+  const canAdd = v.kind !== 'klart' && v.kind !== 'personer' && v.kind !== 'granska' && layout === 'lista';
   const menu = `<details class="tpopts" ${POPOPEN ? 'open' : ''}><summary class="btn icon" title="Visa och sortera">⋯</summary><div class="tpop">
       <label class="tpop-r">Sök<input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök i listan"></label>
       ${v.kind !== 'klart' ? `<div class="tpop-r">Visa ${seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout)}</div>` : ''}
@@ -148,14 +154,14 @@ export function render(el, args) {
       ${v.kind === 'smart' ? `<button class="tpop-b" data-editsmart="${esc(v.val)}">Redigera smart lista</button>` : ''}
       <button class="tpop-b" data-tquick>Klistra in flera …</button>
     </div></details>`;
-  const body = !S.data ? empty('Ingen data än.') : v.kind === 'personer' ? peopleBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
+  const body = !S.data ? empty('Ingen data än.') : v.kind === 'personer' ? peopleBody() : v.kind === 'granska' ? reviewBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
   const addRow = canAdd ? `<form class="tpadd" data-tpadd><span class="tpadd-c" style="--tc:${color}"></span><input placeholder="${v.kind === 'lista' ? 'Ny påminnelse' : 'Ny påminnelse' + (v.kind === 'idag' ? ' för idag' : '')}" autocomplete="off" aria-label="Ny påminnelse"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
   el.innerHTML = `<div class="tp ${home ? 'home' : ''} ${pref('t2_compact', false) ? 'compact' : ''} ${pref('t2_fold', false) && !home ? 'folded' : ''}">
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
       <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
-      ${isDeskU() ? deskTiles(v) : mobBar(v)}
+      ${isDeskU() ? deskTiles(v) : inboxBar(v) + mobBar(v)}
       ${ctxBar}<div class="tpbody">${body}${addRow}</div>
     </div></div>
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
@@ -166,17 +172,44 @@ export function render(el, args) {
   sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('a[href]')) sh.close(); });
 }
 
+/* ---------- vilka smarta listor finns, och vilka är stora rutor (redigeras via Anpassa) ---------- */
+const TILE_DEF = {
+  idag: ['Idag', 'sun', '#2F6BFF'], planerade: ['Planerade', 'calendar', '#FF2D78'], vecka: ['Vecka', 'week', '#5856D6'], alla: ['Alla', 'all', '#5E5E63'],
+  flaggade: ['Flaggade', 'flag', '#FF9F0A'], vantar: ['Väntar på', 'clock', '#B14BF4'], forsenade: ['Försenade', 'flame', '#FF5B45'],
+  utandatum: ['Utan datum', 'minus', '#8A8A92'], projekt: ['Projekt', 'folder', '#00A3C4'], klart: ['Avklarade', 'done', '#00B386'],
+  senare: ['Visas senare', 'clock', '#8A8A92'], granska: ['Granska', 'done', '#5856D6'],
+};
+const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'vantar', 'forsenade', 'klart'];
+const tileKeys = () => (cfg().tiles || DEF_TILES).filter(k => TILE_DEF[k] || (cfg().smart || []).some(s => 'smart:' + s.id === k));
+const hiddenKeys = () => cfg().hide || ['vecka', 'utandatum', 'flaggade'];
+const tileInfo = k => { if (TILE_DEF[k]) return TILE_DEF[k]; const s = (cfg().smart || []).find(x => 'smart:' + x.id === k); return [s?.name || 'Smart lista', 'target', s?.color || '#5E5E63']; };
+const viewLayout = v => pref('t2_view:' + v.raw, v.raw === 'alla' || v.raw === 'projekt' ? 'tavla' : 'lista');
+/** Listor för att titta, lyssna, läsa och köpa nås via Konsumera; i Uppgifter tonas de ned. */
+const isConsume = l => /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|poddar|serier)\b/i.test(cleanName(l.title || ''));
+const inboxList = () => (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
+
+/** Inkorgen överst i Uppgifter, med svepkort för att ge varje sak en plats. */
+function inboxBar(v) {
+  const inb = inboxList(); if (!inb) return '';
+  const inN = allOpen().filter(t => t.listId === inb.id).length;
+  return `<div class="tpdin ${inN ? '' : 'empty'}"><a href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" class="${v.raw === 'lista:' + inb.id ? 'on' : ''}">${icon('inbox', 16)}<b>Inkorg</b><span>${inN ? `${inN} att ge en plats` : 'Tom'}</span></a>${inN ? `<button class="tpdin-go" data-tptriage>${icon('right', 13)}Svepkort</button>` : ''}</div>`;
+}
 /** Mac: smarta listor som räknarrutor överst i stället för en andra menykolumn. Listor, kontexter och personer finns under Listor. */
 function deskTiles(v) {
   const all = allOpen();
-  const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
+  const cnt = k => k === 'klart' ? doneList().length : k === 'granska' ? reviewDue().length : k === 'senare' || k === 'alla' ? viewTasks(parseView(k)).length : all.filter(t => inBuiltin(k, t)).length;
   const chip = (raw, label, lead, n, extra = '') => `<a class="tpdc ${v.raw === raw ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(raw)}" ${extra}>${lead}<span>${esc(label)}</span>${n ? `<b>${n}</b>` : ''}</a>`;
-  const ls = lists().map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
+  const ls = lists().filter(l => !isConsume(l) && !/INBOX/i.test(l.title)).map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
   const cx = allContexts().map(c => chip('kontext:' + c, c, `<i class="tpdc-d" style="--tc:${tagColor(':' + c.toLowerCase())}"></i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('');
   const ps = taggedPeople().map(({ c, n }) => chip('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 18, false), n)).join('');
   const grp = (h, x) => x ? `<div class="tpdg"><span class="tpdg-h">${h}</span>${x}</div>` : '';
-  return `<nav class="tpdt" aria-label="Smarta listor">${TILES.map(([k, l, ic, c]) => `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${k}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cnt(k)}</b><span class="tpdt-l">${l}</span></a>`).join('')}</nav>
-    <div class="tpdchips">${grp('Listor', ls)}${grp('Kontexter', cx)}${grp('Personer', ps)}<button class="tpdc more" data-tpsheet>Etiketter och smarta listor …</button></div>`;
+  const tk = tileKeys(), hid = hiddenKeys();
+  const cntK = k => k.startsWith('smart:') ? viewTasks(parseView(k)).length : cnt(k);
+  const sm = [...Object.keys(TILE_DEF).filter(k => !tk.includes(k) && !hid.includes(k)), ...(cfg().smart || []).map(x => 'smart:' + x.id).filter(k => !tk.includes(k) && !hid.includes(k))]
+    .map(k => { const [l, , c] = tileInfo(k); return chip(k, l, `<i class="tpdc-d" style="--tc:${c}"></i>`, cntK(k)); }).join('');
+  const inBar = inboxBar(v);
+  return `${inBar}<nav class="tpdt" aria-label="Smarta listor" style="--n:${tk.length}">${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}</nav>
+    <div class="tpdchips">${grp('Smarta listor', sm)}${grp('Listor', ls)}${grp('Kontexter', cx)}${grp('Personer', ps)}<button class="tpdc more" data-tpsheet>Etiketter …</button><button class="tpdc more" data-tptiles>${icon('gear', 13)} Anpassa</button></div>`;
 }
 const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
 const isSeg = v => SEG.some(x => x[0] === v.raw);
@@ -207,7 +240,7 @@ const TILES = [
 ];
 function sideHtml(v, allPeople = false) {
   const all = allOpen();
-  const cnt = k => k === 'klart' ? doneList().length : all.filter(t => inBuiltin(k, t)).length;
+  const cnt = k => k === 'klart' ? doneList().length : k === 'granska' ? reviewDue().length : k === 'senare' || k === 'alla' ? viewTasks(parseView(k)).length : all.filter(t => inBuiltin(k, t)).length;
   const a = (raw, label, icon, n, extra = '') => `<a href="#/uppgifter/${encodeURIComponent(raw)}" class="${v.raw === raw ? 'on' : ''}" ${extra}><span class="ic">${icon}</span><span class="lb">${esc(label)}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`;
   const ls = lists();
   const tags = allTags();
@@ -405,6 +438,7 @@ function board(v, items) {
       <div class="kcol donecol" data-dropdone="1"><div class="kh"><span>Klart</span><span class="n">${done.length}</span></div><div class="kbody">${done.map(t => row(t, { done: true })).join('') || '<p class="tpdrop">Dra hit för att bocka av</p>'}</div></div>
       <button class="kcol addcol" data-addsec>+ Sektion</button></div>`;
   }
+  if (v.kind === 'projekt') return projBoard(items, card);
   const ls = lists();
   return `<div class="board tpboard">${ls.map(l => {
     const its = items.filter(t => t.listId === l.id);
@@ -413,10 +447,54 @@ function board(v, items) {
   }).join('')}</div>`;
 }
 
+/* ---------- Granska (som OmniFocus Review): varje projekt med eget intervall ---------- */
+const REV_EVERY = [[7, 'Varje vecka'], [14, 'Varannan vecka'], [30, 'Varje månad']];
+const revOf = g => (cfg().review || {})[g] || { every: 7, last: '' };
+const revNext = g => { const r = revOf(g); return r.last ? ymd(addDays(parseYmd(r.last), r.every || 7)) : ''; };
+function reviewProjects() { return projects().filter(p => p.tag && visible(p)); }
+function reviewDue() { const td = today(); return reviewProjects().filter(p => { const n = revNext(p.tag); return !n || n <= td; }); }
+function reviewBody() {
+  const due = reviewDue(), rest = reviewProjects().filter(p => !due.includes(p));
+  const open = g => allOpenAll().filter(t => (t.tags || []).includes(g));
+  const card = (p, isDue) => { const ts = open(p.tag), r = revOf(p.tag), seq = (cfg().seq || []).includes(p.tag);
+    const next = ts.slice().sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')))[0];
+    return `<div class="rv-c ${isDue ? 'due' : ''}" style="--tc:${tagColor(p.tag)}">
+      <div class="rv-h"><i></i><a href="#/projekt/${encodeURIComponent(p.tag)}"><b>${esc(p.name || p.tag.slice(1))}</b></a><span class="rv-n">${ts.length} öppna</span></div>
+      <div class="rv-m">${next ? `Nästa steg: <span>${esc(cleanTitle(next.title))}</span>` : '<em>Inget nästa steg – lägg till en uppgift</em>'}</div>
+      <div class="rv-a"><select data-rvevery="${esc(p.tag)}" aria-label="Hur ofta">${REV_EVERY.map(([d, l]) => `<option value="${d}" ${(r.every || 7) === d ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button class="rv-seq ${seq ? 'on' : ''}" data-tpseq="${esc(p.tag)}">${seq ? 'I ordning' : 'Fritt'}</button>
+        <span class="sp"></span><small>${r.last ? 'Granskad ' + esc(dayLabel(r.last)) : 'Aldrig granskad'}${!isDue && revNext(p.tag) ? ' · nästa ' + esc(dayLabel(revNext(p.tag))) : ''}</small>
+        ${isDue ? `<button class="rv-ok" data-rvok="${esc(p.tag)}">${icon('done', 14)} Granskad</button>` : ''}</div></div>`; };
+  return `<div class="rv"><p class="rv-intro">Gå igenom varje projekt: stämmer nästa steg, saknas något, ska något bort? Tryck Granskad när du är klar så kommer projektet tillbaka när det är dags igen.</p>
+    ${due.length ? `<div class="tpsec"><span class="h">Att granska</span><span class="n">${due.length}</span></div><div class="rv-g">${due.map(p => card(p, true)).join('')}</div>` : empty('Allt är granskat. Snyggt.')}
+    ${rest.length ? `<details class="rv-more"><summary>Granskade (${rest.length})</summary><div class="rv-g">${rest.map(p => card(p, false)).join('')}</div></details>` : ''}</div>`;
+}
+
+/** Projekt som Kanban: en rad per projekt, kolumner efter när (Mathias dec 2026). */
+const BUCKETS = [['nu', 'Idag och försenat'], ['vecka', 'Den här veckan'], ['senare', 'Senare'], ['ingen', 'Utan datum']];
+const bucketOf = t => { const d = t.due, td = today(); return !d ? 'ingen' : d <= td ? 'nu' : d <= weekEnd() ? 'vecka' : 'senare'; };
+function projBoard(items, card) {
+  const by = new Map();
+  items.forEach(t => { const g = (t.tags || []).find(x => !isDateTag(x) && x !== '#PRIVAT'); if (!g) return; (by.get(g) || by.set(g, []).get(g)).push(t); });
+  const ps = projects(), name = g => ps.find(p => p.tag === g)?.name || g.slice(1);
+  const rows = [...by.entries()].sort((a, b) => name(a[0]).localeCompare(name(b[0]), 'sv'));
+  if (!rows.length) return empty('Ingen öppen uppgift har ett projekt. Skriv #PROJEKT i en uppgift.');
+  return `<div class="pboard"><div class="pb-h"><span></span>${BUCKETS.map(([, l]) => `<span>${l}</span>`).join('')}</div>${rows.map(([g, ts]) => `<div class="pb-row" style="--tc:${tagColor(g)}">
+      <div class="pb-pw"><a class="pb-p" href="#/projekt/${encodeURIComponent(g)}"><i></i><b>${esc(name(g))}</b><span>${ts.length}</span></a>
+        <button class="pb-seq ${(cfg().seq || []).includes(g) ? 'on' : ''}" data-tpseq="${esc(g)}" title="I ordning: bara första uppgiften syns i Idag och listorna (Nästa steg)">${(cfg().seq || []).includes(g) ? '1 → 2 → 3 I ordning' : 'Fritt'}</button></div>
+      ${BUCKETS.map(([k]) => `<div class="pb-c">${ts.filter(t => bucketOf(t) === k).map(t => `<button class="pb-card" data-task="${esc(t.id)}"><span>${esc(cleanTitle(t.title))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${esc(dayLabel(t.due))}</small>` : ''}${deadlineOf(t) ? `<small class="tdeadl" title="Deadline">⚑ ${esc(dayLabel(deadlineOf(t)))}</small>` : ''}${contactOf(t) ? avatarHtml(contactOf(t), 18, false) : ''}</button>`).join('')}</div>`).join('')}</div>`).join('')}</div>`;
+}
+
 // ---------- händelser ----------
 function bind(el, v) {
-  el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view', b.dataset.seg); emit('render'); });
+  el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view:' + v.raw, b.dataset.seg); emit('render'); });
   el.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { setPref('t2_ctx', b.dataset.cf); emit('render'); });
+  el.querySelectorAll('[data-tptiles]').forEach(b => b.onclick = editTiles);
+  el.querySelectorAll('.pb-card').forEach(b => b.onclick = () => openTask(b.dataset.task));
+  el.querySelectorAll('[data-rvok]').forEach(b => b.onclick = () => { const c = structuredClone(cfg()); c.review ||= {}; c.review[b.dataset.rvok] = { ...revOf(b.dataset.rvok), last: today() }; saveCfg(c); toast('Granskad'); });
+  el.querySelectorAll('[data-rvevery]').forEach(s => s.onchange = () => { const c = structuredClone(cfg()); c.review ||= {}; c.review[s.dataset.rvevery] = { ...revOf(s.dataset.rvevery), every: +s.value }; saveCfg(c); });
+  el.querySelectorAll('[data-tpseq]').forEach(b => b.onclick = () => { const g = b.dataset.tpseq, c = structuredClone(cfg()); c.seq = (c.seq || []).includes(g) ? c.seq.filter(x => x !== g) : [...(c.seq || []), g]; saveCfg(c); toast(c.seq.includes(g) ? 'I ordning – bara nästa steg syns i Idag och listorna' : 'Fritt – alla uppgifter syns'); });
+  el.querySelectorAll('[data-tptriage]').forEach(b => b.onclick = () => { const inb = inboxList(); if (inb) openTaskDeck(allOpen().filter(t => t.listId === inb.id)); });
   el.querySelectorAll('[data-newctx]').forEach(b => b.onclick = () => { const n = prompt('Ny kontext (t.ex. Telefon, Dator, Ärenden):'); if (!n?.trim()) return; const x = n.trim().replace(/^:/, ''); const name = x[0].toUpperCase() + x.slice(1); if (!ctxCfg().some(c => c.toLowerCase() === name.toLowerCase())) saveCtxCfg([...ctxCfg(), name]); });
   const po = el.querySelector('.tpopts');
   if (po) {
@@ -874,8 +952,8 @@ export function key(e) {
   if (k === 'f' && SEL) { const t = findOpen(SEL); if (t) { e.preventDefault(); return patch(t, { notes: setMetaLine(t.notes, 'Flagga', flagOf(t) ? '' : 'ja') }); } }
   if (k === 'a' || k === 'i') { e.preventDefault(); return openQuick(); }
   if (k === 'h') { setPref('t2_done', !showDone()); return emit('render'); }
-  if (k === 'l') { setPref('t2_view', 'lista'); return emit('render'); }
-  if (k === 'b') { setPref('t2_view', 'tavla'); return emit('render'); }
+  if (k === 'l') { setPref('t2_view:' + (CUR?.raw || ''), 'lista'); return emit('render'); }
+  if (k === 'b') { setPref('t2_view:' + (CUR?.raw || ''), 'tavla'); return emit('render'); }
   if (k === 's') { e.preventDefault(); const d = document.querySelector('.tpopts'); if (d) { d.open = true; POPOPEN = true; } return document.querySelector('[data-t2q]')?.focus(); }
   if (!SEL) return;
   const t = findOpen(SEL);
@@ -893,4 +971,39 @@ export function context(args) {
   const v = parseView(args?.[0]);
   const list = viewTasks(v).slice(0, 40);
   return `Uppgifter – ${viewTitle(v)}:\n` + list.map(t => `- ${t.title}${t.due ? ' (' + t.due + ')' : ''} [${t.list}]${recurOf(t) ? ' ↻' + recurOf(t) : ''}`).join('\n');
+}
+
+/* ---------- Anpassa smarta listor: vilka finns, vilka är stora rutor, i vilken ordning ---------- */
+function editTiles() {
+  const c0 = structuredClone(cfg());
+  let tiles = tileKeys().slice(), hide = hiddenKeys().slice();
+  const allK = () => [...Object.keys(TILE_DEF), ...(c0.smart || []).map(x => 'smart:' + x.id)];
+  document.querySelector('#tpTilesDlg')?.remove();
+  const d = document.createElement('dialog'); d.id = 'tpTilesDlg'; d.className = 'sheet tptiles-dlg'; document.body.appendChild(d);
+  const draw = () => {
+    const order = [...tiles, ...allK().filter(k => !tiles.includes(k))];
+    d.innerHTML = `<form method="dialog"><h2>Smarta listor</h2><p class="tpt-hint">Välj vilka som syns, och vilka som är stora rutor överst. Pilarna ändrar ordningen på rutorna.</p>
+      <div class="tpt-list">${order.map(k => { const [l, ic, col] = tileInfo(k), big = tiles.includes(k), shown = !hide.includes(k); return `<div class="tpt-r ${shown ? '' : 'off'}">
+        <span class="tpdt-ic" style="--rc:${col}">${icon(ic, 13)}</span><span class="tpt-l">${esc(l)}</span>
+        <label><input type="checkbox" data-tshow="${esc(k)}" ${shown ? 'checked' : ''}> Visa</label>
+        <label><input type="checkbox" data-tbig="${esc(k)}" ${big ? 'checked' : ''} ${shown ? '' : 'disabled'}> Stor ruta</label>
+        <span class="tpt-mv">${big ? `<button type="button" data-tup="${esc(k)}" aria-label="Flytta upp">${icon('up', 12)}</button>` : ''}</span>
+        ${k.startsWith('smart:') ? `<button type="button" class="tpt-ed" data-tedit="${esc(k.slice(6))}">Ändra</button>` : '<span></span>'}</div>`; }).join('')}</div>
+      <div class="row"><button type="button" class="btn" data-tnew>+ Ny smart lista</button><span class="sp"></span><button type="button" class="btn" data-treset>Standard</button><button class="btn solid" data-tsave>Spara</button></div></form>`;
+  };
+  d.addEventListener('change', e => {
+    const t = e.target, k = t.dataset.tshow || t.dataset.tbig;
+    if (t.dataset.tshow) { hide = t.checked ? hide.filter(x => x !== k) : [...hide, k]; if (!t.checked) tiles = tiles.filter(x => x !== k); }
+    if (t.dataset.tbig) tiles = t.checked ? [...tiles, k] : tiles.filter(x => x !== k);
+    draw();
+  });
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tup) { const i = tiles.indexOf(b.dataset.tup); if (i > 0) { [tiles[i - 1], tiles[i]] = [tiles[i], tiles[i - 1]]; draw(); } }
+    else if (b.dataset.tedit) { d.close(); editSmart(b.dataset.tedit); }
+    else if (b.hasAttribute('data-tnew')) { d.close(); editSmart(null); }
+    else if (b.hasAttribute('data-treset')) { tiles = DEF_TILES.slice(); hide = ['vecka', 'utandatum', 'flaggade']; draw(); }
+    else if (b.hasAttribute('data-tsave')) { const c = structuredClone(cfg()); c.tiles = tiles; c.hide = hide; saveCfg(c); }
+  });
+  draw(); d.showModal();
 }

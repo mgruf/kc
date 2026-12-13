@@ -14,7 +14,7 @@ const ITEMS = {
   kalender: { label: 'Kalender', ic: 'calendar', col: '#FF5B45', href: 'kalender', views: ['kalender'] },
   uppgifter: { label: 'Uppgifter', ic: 'check', col: '#2F6BFF', href: 'uppgifter', views: ['uppgifter'] },
   anteckningar: { label: 'Anteckningar', ic: 'note', col: '#FFB800', href: 'anteckningar', views: ['anteckningar', 'anteckning'] },
-  las: { label: 'Läslistan', ic: 'book', col: '#FF2D78', href: 'las', views: ['las'] },
+  las: { label: 'Konsumera', ic: 'book', col: '#FF2D78', href: 'las', views: ['las'] },
   personer: { label: 'Personer', ic: 'people', col: '#B14BF4', href: 'personer', views: ['personer', 'person'] },
   horisont: { label: 'Horisont', ic: 'horizon', col: '#00B386', href: 'horisont', views: ['horisont'] },
   vecka: { label: 'Veckan', ic: 'week', col: '#5856D6', href: 'vecka', views: ['vecka'] },

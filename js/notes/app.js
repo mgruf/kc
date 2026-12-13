@@ -184,6 +184,7 @@ function editor(box, src, id) {
     upload: file => st.uploadImage(src, file),
     toast,
     pencil: () => pref('kn_pencil', 'draw'),
+    annot: () => pref('kn_ann', { tool: 'marker', k: 'y' }),
   });
   toolbar(box, src, id);
   meta(box, src, id);
@@ -231,11 +232,15 @@ const IC = {
   pen: '<path d="M4 20l1.2-4.4L15.6 5.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z"/><path d="M13.5 7.3l3.2 3.2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   more: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/><circle cx="16" cy="12" r=".6" fill="currentColor"/>',
+  hl: '<path d="M9 15l-2 5h4l1-2"/><path d="M8.5 14.5l8.8-8.8a2 2 0 0 1 2.8 2.8l-8.8 8.8-4-1z"/><path d="M4 21h16" opacity=".5"/>',
   scribble: '<path d="M4 15c2-5 4-5 5 0s3 5 5 0 3-5 6-1"/><path d="M4 20h16"/>',
 };
+const ANN_MARKS = [['y', '#FFD60A'], ['g', '#7EE081'], ['p', '#FF8FC7'], ['b', '#7CC4FF']];
+const ANN_INKS = [['red', '#E5484D'], ['blue', '#2F6BFF'], ['ink', '#1C1C1E']];
 function toolbar(box, src, id, waiting) {
   const tb = box.querySelector('.kn-tb');
-  const pencil = pref('kn_pencil', 'draw');
+  const pencil = pref('kn_pencil', 'draw'), ann = pref('kn_ann', { tool: 'marker', k: 'y' });
+  box.classList.toggle('kn-annotating', pencil === 'annotate');
   tb.innerHTML = `<a class="kn-ib kn-mback" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 18)}<span>${esc(folderLabel(folderPref()))}</span></a>
     <span class="sp"></span>
     <div class="kn-tools" ${waiting ? 'hidden' : ''}>
@@ -262,6 +267,15 @@ function toolbar(box, src, id, waiting) {
         </div></details>
       <label class="kn-ib" title="Bild" aria-label="Lägg till bild">${svg(IC.img)}<input type="file" accept="image/*" multiple hidden data-img></label>
       <button class="kn-ib" data-draw title="Ritning – rita med Apple Pencil, finger eller mus" aria-label="Ny ritning">${svg(IC.pen)}</button>
+      <details class="kn-pop" data-annot><summary class="kn-ib ${pencil === 'annotate' ? 'on' : ''}" title="Annotera texten med pennan" aria-label="Annotera">${svg(IC.hl)}</summary>
+        <div class="kn-aam kn-annm">
+          <div class="kn-annh">Överstrykningspenna</div>
+          <div class="kn-annr">${ANN_MARKS.map(([k, c]) => `<button type="button" data-ann="marker:${k}" class="${pencil === 'annotate' && ann.tool === 'marker' && ann.k === k ? 'on' : ''}" style="--c:${c}" aria-label="Överstrykning"><i></i></button>`).join('')}</div>
+          <div class="kn-annh">Penna – stryk under, stryk över, ringa in</div>
+          <div class="kn-annr">${ANN_INKS.map(([k, c]) => `<button type="button" data-ann="pen:${k}" class="${pencil === 'annotate' && ann.tool === 'pen' && ann.k === k ? 'on' : ''}" style="--c:${c}" aria-label="Penna"><i class="ink"></i></button>`).join('')}</div>
+          <p class="kn-annp">Dra över en rad för att stryka över, under raden för att stryka under, och en ögla runt ett ord för att ringa in. Tryck på en markering för att ta bort den.</p>
+          ${pencil === 'annotate' ? '<button type="button" data-annoff class="kn-annoff">Klar – tillbaka till tangentbordet (Esc)</button>' : ''}
+        </div></details>
       <button class="kn-ib" data-link title="Länk (⌘K)" aria-label="Länk">${svg(IC.link)}</button>
     </div>
     <details class="kn-pop kn-more"><summary class="kn-ib" title="Mer" aria-label="Mer">${svg(IC.more)}</summary>
@@ -272,7 +286,7 @@ function toolbar(box, src, id, waiting) {
         <button type="button" data-copy>${icon('template', 14)} Kopiera som Markdown</button>
         <button type="button" data-task>${icon('check', 14)} Skapa uppgift härifrån</button>
         <button type="button" data-claude>${icon('spark', 14)} Fråga Claude om anteckningen</button>
-        <button type="button" data-pencil>${svg(IC.scribble)} <span>${pencil === 'text' ? 'Pennan ritar (nu: skriver text)' : 'Pennan skriver text (nu: ritar)'}</span></button>
+        <button type="button" data-pencil>${svg(IC.scribble)} <span>${pencil === 'text' ? 'Pennan ritar (nu: skriver text)' : 'Pennan skriver text (nu: ' + (pencil === 'annotate' ? 'annoterar' : 'ritar') + ')'}</span></button>
         <hr><button type="button" data-del class="danger">${icon('x', 14)} Radera</button>
       </div></details>`;
   const n = () => { const rid = st.renamed[id] || id; return st.kcNotes().find(x => x.id === rid && x._src === src) || { id: rid, _src: src, title: 'Ny anteckning' }; };
@@ -289,6 +303,13 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; };
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();
+  // Annotera: klick på valt verktyg igen, på ikonen när läget är på, Escape eller att börja skriva = tillbaka till tangentbordet.
+  const annOff = () => { if (pref('kn_pencil', 'draw') !== 'annotate') return; setPref('kn_pencil', pref('kn_pencil_prev', 'draw')); close(); toolbar(box, src, id); toast('Tangentbordet igen'); E?.el?.focus?.(); };
+  box._annOff = annOff;
+  tb.querySelectorAll('[data-ann]').forEach(b => b.onclick = () => { if (b.classList.contains('on')) return annOff(); const [tool, k] = b.dataset.ann.split(':'); if (pencil !== 'annotate') setPref('kn_pencil_prev', pencil); setPref('kn_ann', { tool, k }); setPref('kn_pencil', 'annotate'); close(); toast((tool === 'marker' ? 'Pennan stryker över texten' : 'Pennan stryker under, stryker över och ringar in') + ' – Esc för tangentbordet'); toolbar(box, src, id); });
+  tb.querySelector('[data-annot] > summary')?.addEventListener('click', e => { if (pencil === 'annotate') { e.preventDefault(); annOff(); } });
+  if (!box._annKey) { box._annKey = true; document.addEventListener('keydown', e => { if (!box.isConnected || pref('kn_pencil', 'draw') !== 'annotate') return; if (e.key === 'Escape' || (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && (box.contains(e.target) || e.target === document.body))) box._annOff?.(); }, true); }
+  tb.querySelector('[data-annoff]')?.addEventListener('click', annOff);
   tb.querySelector('[data-pin]').onclick = () => { close(); st.setPinned(n(), !n().pinned); };
   tb.querySelector('[data-move]').onclick = () => { close(); moveDlg(n()); };
   tb.querySelector('[data-pdf]').onclick = async () => { close(); if (!E) return; printHtml(await printableHtml(E.el, n().title), n().title); };

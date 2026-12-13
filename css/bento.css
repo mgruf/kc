@@ -618,3 +618,239 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
 }
 /* Sidomenyn: ikonerna i färg (12 dec 2026) */
 .side .nav a .ic { color: var(--ic, var(--ink-2)) !important; }
+/* ---- Uppgifter runda 1 (12 dec 2026): inkorg överst, valbara rutor, projekt-Kanban ---- */
+.tpdin { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 4px 4px 4px 14px; border-radius: var(--r-card); background: var(--tile); box-shadow: var(--emb); }
+.tpdin > a { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--ink); text-decoration: none; }
+.tpdin > a svg { color: #00A3C4; }
+.tpdin > a b { font-size: 15px; }
+.tpdin > a span { color: var(--ink-3); font-size: 13.5px; }
+.tpdin:not(.empty) > a span { color: var(--acc, #FF5B45); font-weight: 600; }
+.tpdin-go { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--ink); color: var(--canvas); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tpdin.empty { box-shadow: none; background: transparent; padding-left: 4px; }
+@media (min-width: 900px) { .tpdt { grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); } }
+@media (max-width: 899px) { .tpdin { margin: 0 0 8px; border-radius: 12px; box-shadow: none; } }
+/* projekt som Kanban: en rad per projekt */
+.pboard { display: grid; gap: 8px; overflow-x: auto; }
+.pb-h, .pb-row { display: grid; grid-template-columns: 180px repeat(4, minmax(200px, 1fr)); gap: 8px; }
+.pb-h span { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 6px; }
+.pb-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.pb-p { display: flex; align-items: center; gap: 8px; align-self: start; padding: 8px 6px; color: var(--ink); text-decoration: none; }
+.pb-p i { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); flex: none; }
+.pb-p b { font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-p span { color: var(--ink-3); font-size: 12.5px; }
+.pb-c { display: flex; flex-direction: column; gap: 6px; min-height: 40px; padding: 4px; border-radius: 12px; background: var(--canvas); }
+.pb-c .tprow { background: var(--tile); border-radius: 10px; box-shadow: var(--emb); margin: 0 !important; }
+/* anpassa smarta listor */
+dialog.tptiles-dlg { width: min(560px, 94vw); border: 0; border-radius: 18px; padding: 20px; background: var(--canvas); color: var(--ink); }
+dialog.tptiles-dlg::backdrop { background: rgba(0,0,0,.3); }
+.tptiles-dlg h2 { margin: 0 0 4px; font-size: 20px; }
+.tpt-hint { margin: 0 0 12px; color: var(--ink-3); font-size: 13px; }
+.tpt-list { background: var(--tile); border-radius: 12px; max-height: 60vh; overflow: auto; }
+.tpt-r { display: grid; grid-template-columns: 26px 1fr auto auto 28px 56px; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tpt-r:last-child { border-bottom: 0; }
+.tpt-r.off .tpt-l { color: var(--ink-3); }
+.tpt-r label { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); }
+.tpt-r .tpdt-ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--rc); color: #fff; }
+.tpt-mv button, .tpt-ed { border: 0; background: var(--canvas); border-radius: 8px; height: 26px; padding: 0 8px; cursor: pointer; color: var(--ink); font-family: inherit; font-size: 12px; }
+.tptiles-dlg .row { display: flex; gap: 8px; margin-top: 14px; }
+.tptiles-dlg .row .sp { flex: 1; }
+/* svepkort för uppgifter */
+.dk-lists { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; }
+.dk-lists span { font-size: 12px; color: var(--ink-3); margin-right: 2px; }
+.dk-lists button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; cursor: pointer; }
+.dk-task-deck .dk-btns { grid-template-columns: repeat(4, 1fr); }
+@media (min-width: 900px) { .v-uppgifter .tp { max-width: 1280px; } }
+.pb-card { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--tile); box-shadow: var(--emb); color: var(--ink); font-family: inherit; font-size: 13px; cursor: pointer; }
+.pb-card:hover { box-shadow: var(--emb-h); }
+.pb-card span { flex: 1; min-width: 0; line-height: 1.3; }
+.pb-card small { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
+.pb-card small.late { color: var(--acc, #FF5B45); }
+.pb-h, .pb-row { grid-template-columns: 170px repeat(4, minmax(160px, 1fr)); }
+.tpt-r label { white-space: nowrap; }
+.tpt-r { grid-template-columns: 26px 1fr auto auto 28px 60px; }
+.dk-lists { padding: 0 2px; }
+.pb-card > :last-child:not(span):not(small) { flex: none; width: 18px !important; height: 18px !important; }
+/* ---- Kalender-set: snabbväxling under rubriken (12 dec 2026) ---- */
+.ksetbar { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; padding: 2px 0; }
+.ksetbar::-webkit-scrollbar { display: none; }
+.ksetbar button { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border: 0; border-radius: 15px; background: var(--tile); box-shadow: var(--emb); color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.ksetbar button.on { background: var(--ink); color: var(--canvas); box-shadow: none; }
+.ksetbar button i { display: inline-grid; color: #FF9F0A; }
+.ksetbar .ksb-edit { width: 30px; padding: 0; justify-content: center; background: transparent; box-shadow: none; color: var(--ink-3); }
+.kp-set { display: flex; align-items: center; gap: 4px; }
+.kp-set > button:first-child { flex: 1; text-align: left; }
+.kp-idag { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: 0; border-radius: 11px; background: transparent; color: var(--ink-3); font-family: inherit; font-size: 11px; cursor: pointer; }
+.kp-idag.on { background: color-mix(in srgb, #FF9F0A 18%, transparent); color: #C77700; font-weight: 600; }
+.kp-set .x { display: inline-grid; place-items: center; }
+/* ---- Ny händelse: video, restid, påminnelse, deltagare direkt synliga (12 dec 2026) ---- */
+.evid { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-bg, rgba(0,0,0,.06)); }
+.evid button { height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-family: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.evid button.on { background: var(--tile); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.ehint { margin-left: 8px; color: var(--ink-3); font-size: 11.5px; }
+#evForm .prop[hidden] { display: none !important; }
+.ksetbar .ksb-edit, .ksetbar .ksb-edit:hover { background: transparent !important; color: var(--ink-3) !important; box-shadow: none !important; }
+/* ---- Svepkort för uppgifter: snabbval på kortet (12 dec 2026) ---- */
+.dk-task-deck .dk-in { max-width: 720px; }
+.dkt { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.dkt-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.dkt-flag { width: 30px; height: 30px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.dkt-flag.on { background: #FF9F0A; color: #fff; }
+.dkt .mv-sub { margin: 2px 0 0; font-size: 22px; }
+.dkt-notes { margin: 0; color: var(--ink-2); font-size: 13.5px; }
+.dkt-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dkt-g { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: start; }
+.dkt-h { font-size: 12px; font-weight: 600; color: var(--ink-3); padding-top: 7px; }
+.dkt-c { display: flex; flex-wrap: wrap; gap: 6px; }
+.dkt-c > button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; cursor: pointer; }
+.dkt-c > button i { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+.dkt-c > button.on { background: var(--ink); color: var(--canvas); }
+.dkt-c > button.add { background: transparent; color: var(--ink-3); }
+.dkt-c > button > :first-child:not(i) { flex: none; }
+.dkt-date { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--canvas); color: var(--ink-3); }
+.dkt-date input { border: 0; background: transparent; font-family: inherit; font-size: 12.5px; color: var(--ink); width: 118px; }
+.dkt-who { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; width: 150px; }
+@media (max-width: 899px) { .dkt-g { grid-template-columns: 1fr; gap: 4px; } .dkt-h { padding-top: 0; } .dkt .mv-sub { font-size: 19px; } }
+.dk-card.dkt { padding: 18px 22px 20px !important; box-sizing: border-box; }
+@media (min-width: 900px) { .dk-task-deck .dk-stage { align-items: flex-start; } .dk-card.dkt { height: auto !important; bottom: auto !important; max-height: 100%; } }
+@media (min-width: 900px) { .dk-task-deck .dk-stage { flex: 0 0 440px !important; } .dk-task-deck .dk-btns { margin-top: 14px; } }
+@media (max-width: 899px) { .dkt-c { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -22px; padding-right: 22px; } .dkt-c::-webkit-scrollbar { display: none; } .dkt-c > * { flex: none; } .dkt-grid { gap: 10px; } }
+/* Kalender på dator: snabbraden behövs inte (⌘N finns), knapparna flyttar upp bredvid seten */
+@media (min-width: 900px) { .v-kalender .kqwrap { display: none !important; } .v-kalender .ktools { margin-top: -44px; margin-bottom: 8px; pointer-events: none; } .v-kalender .ktools .krow2 { justify-content: flex-end; } .v-kalender .ktools .kbtns, .v-kalender .ktools .kbtns * { pointer-events: auto; } .v-kalender .ksetbar { padding-right: 220px; } }
+/* ---- Kalender: blocka tid och lägg in uppgifter (13 dec 2026) ---- */
+.kblockm { position: relative; }
+.kblockm > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kblockm > summary::-webkit-details-marker { display: none; }
+.kblockm-m { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; padding: 12px; border-radius: 14px; background: var(--tile); box-shadow: 0 12px 32px -8px rgba(0,0,0,.25), 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px; }
+.kbm-title { height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 14px; }
+.kbm-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.kbm-row button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 15px; background: var(--canvas); color: var(--ink); font-family: inherit; font-size: 13px; cursor: pointer; }
+.kbm-row button:hover { background: var(--ink); color: var(--canvas); }
+.kbm-p button i { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+.kbm-hint { margin: 0; font-size: 11.5px; color: var(--ink-3); }
+.kp-t { position: relative; }
+.kp-auto { position: absolute; right: 2px; top: 8px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--canvas); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.kp-t:hover .kp-auto, .kp-auto:focus-visible { opacity: 1; }
+@media (hover: none) { .kp-auto { opacity: 1; } }
+/* Ihopfälld sidomeny: namnet syns när raden hovras (raden fälls ut) */
+.side .nav [data-tip]:hover::after { display: none !important; }
+a.rail-peek { position: fixed; z-index: 80; display: inline-flex !important; align-items: center; gap: 10px; padding: 0 14px 0 0; border-radius: 10px; background: var(--tile); box-shadow: 0 6px 20px -6px rgba(0,0,0,.25), 0 0 0 1px var(--line); color: var(--ink); text-decoration: none; font-size: 13.5px; font-weight: 500; white-space: nowrap; animation: railpeek .12s ease-out; }
+a.rail-peek .ic { width: 40px; display: grid; place-items: center; flex: none; }
+a.rail-peek .lb { display: block !important; }
+a.rail-peek .cnt, a.rail-peek .dot { display: none; }
+@keyframes railpeek { from { clip-path: inset(0 60% 0 0); } to { clip-path: inset(0 0 0 0); } }
+a.rail-peek .ic { color: var(--ic, var(--ink-2)); }
+/* ---- Anteckningar: annotera text med pennan (13 dec 2026) ---- */
+.kne-doc mark { background: color-mix(in srgb, #FFD60A 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.kne-doc mark[data-k="g"] { background: color-mix(in srgb, #7EE081 55%, transparent); }
+.kne-doc mark[data-k="p"] { background: color-mix(in srgb, #FF8FC7 50%, transparent); }
+.kne-doc mark[data-k="b"] { background: color-mix(in srgb, #7CC4FF 55%, transparent); }
+.kne-doc u[data-k] { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.kne-doc u[data-k="red"] { text-decoration-color: #E5484D; }
+.kne-doc u[data-k="blue"] { text-decoration-color: #2F6BFF; }
+.kne-doc .kc-ring { border: 2px solid #E5484D; border-radius: 999px; padding: 0 4px; margin: 0 -2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.kne-doc .kc-ring[data-k="blue"] { border-color: #2F6BFF; }
+.kne-doc .kc-ring[data-k="ink"] { border-color: currentColor; }
+.kn-annotating .kne-doc { cursor: crosshair; }
+.kn-annm { width: 280px; display: flex; flex-direction: column; gap: 8px; }
+.kn-annh { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.kn-annr { display: flex; gap: 8px; }
+.kn-annr button { width: 34px; height: 34px; border-radius: 17px; border: 2px solid transparent; background: var(--canvas); display: grid; place-items: center; cursor: pointer; }
+.kn-annr button.on { border-color: var(--ink); }
+.kn-annr i { width: 20px; height: 10px; border-radius: 3px; background: var(--c); opacity: .8; }
+.kn-annr i.ink { width: 18px; height: 3px; border-radius: 2px; opacity: 1; }
+.kn-annp { margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+.kn-annoff { height: 32px; border: 0; border-radius: 10px; background: var(--ink); color: var(--canvas); font-family: inherit; font-size: 13px; cursor: pointer; }
+.kn-tb summary.kn-ib.on { background: color-mix(in srgb, #FFD60A 45%, transparent); }
+
+/* ---------- Nästa steg (I ordning) + Granska ---------- */
+.pb-pw { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pb-seq, .rv-seq { font: inherit; font-size: 11px; font-weight: 600; border: 1px solid var(--line, #e5e5ea); background: transparent; color: var(--ink-3, #6b6b73); border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.pb-seq.on, .rv-seq.on { background: color-mix(in srgb, var(--accent, #FF5B45) 12%, transparent); color: var(--accent, #FF5B45); border-color: transparent; }
+.rv { max-width: 980px; }
+.rv-intro { color: var(--ink-3, #6b6b73); font-size: 13px; margin: 4px 0 14px; }
+.rv-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rv-c { background: var(--card, #fff); border-radius: var(--r-card, 14px); padding: 12px 14px; border: 1px solid var(--line, #ececf0); display: flex; flex-direction: column; gap: 8px; }
+.rv-c.due { box-shadow: inset 3px 0 0 var(--tc); }
+.rv-h { display: flex; align-items: center; gap: 8px; }
+.rv-h i { width: 10px; height: 10px; border-radius: 3px; background: var(--tc); flex: none; }
+.rv-h a { color: inherit; text-decoration: none; }
+.rv-n { margin-left: auto; font-size: 12px; color: var(--ink-3, #6b6b73); }
+.rv-m { font-size: 13px; color: var(--ink-3, #6b6b73); }
+.rv-m span { color: var(--ink, #121214); font-weight: 500; }
+.rv-a { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-a select { font: inherit; font-size: 12px; border: 1px solid var(--line, #e5e5ea); border-radius: 8px; padding: 3px 6px; background: transparent; color: inherit; }
+.rv-a .sp { flex: 1; }
+.rv-a small { font-size: 11px; color: var(--ink-3, #6b6b73); }
+.rv-ok { font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ink, #121214); color: #fff; cursor: pointer; }
+.rv-more summary { cursor: pointer; font-size: 13px; color: var(--ink-3, #6b6b73); margin: 6px 0 10px; }
+.tdeadl { font-size: 11px; font-weight: 600; color: #FF3B30; background: #FF3B3014; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+.ksetbar .ksb-auto { font-size: 11px; font-weight: 700; letter-spacing: .02em; opacity: .55; }
+.ksetbar .ksb-auto.on { opacity: 1; color: var(--accent, #FF5B45); }
+.etpls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.etpl { display: inline-flex; align-items: center; border: 1px solid var(--line, #e5e5ea); border-radius: 999px; overflow: hidden; }
+.etpl button { font: inherit; font-size: 12px; border: 0; background: transparent; color: inherit; padding: 4px 4px 4px 10px; cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; }
+.etpl button small { color: var(--ink-3, #6b6b73); font-size: 11px; }
+.etpl button.on { color: var(--accent, #FF5B45); font-weight: 600; }
+.etpl .x { padding: 4px 8px 4px 4px; opacity: 0; color: var(--ink-3, #6b6b73); }
+.etpl:hover .x, .etpl .x:focus-visible { opacity: 1; }
+.etpl-save { font: inherit; font-size: 12px; border: 1px dashed var(--line, #d5d5dc); background: transparent; color: var(--ink-3, #6b6b73); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+@media (hover: none) { .etpl .x { opacity: .6; } }
+/* Anslut till videomöte (5 min före tills slut) */
+.kjoin { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #00B386; color: #fff !important; font-size: 11px; font-weight: 700; cursor: pointer; vertical-align: middle; animation: kjoinp 2s ease-in-out infinite; }
+.kjoin.big { margin: 10px 0 0; padding: 7px 14px; font-size: 13px; align-self: flex-start; }
+.kjoin:hover { filter: brightness(1.08); }
+@keyframes kjoinp { 50% { box-shadow: 0 0 0 4px rgba(0, 179, 134, .22); } }
+@media (prefers-reduced-motion: reduce) { .kjoin { animation: none; } }
+/* Helgdagar och väder per dag */
+.kad.holi { background: transparent; color: var(--ink-3, #6b6b73); font-weight: 600; box-shadow: none; border: 1px dashed var(--line, #dcdce2); }
+.kad.holi.red, .kml.holi.red { color: #E5484D; border-color: #E5484D44; }
+.kml.holi { font-weight: 600; color: var(--ink-3, #6b6b73); }
+.kdh.red .kdn, .kdh.red .wd, .kmc.red .kmd b, .kag.red .kag-h b, .kag.red .kag-h span { color: #E5484D; }
+.kag-holi { font-style: normal; font-size: 12px; font-weight: 600; color: #E5484D; margin-left: 6px; }
+.kdh .wx i, .kmwx { font-style: normal; }
+.kdh .wx i { margin-right: 2px; opacity: .8; }
+.kmwx { font-size: 10px; color: var(--ink-3, #6b6b73); margin-left: auto; margin-right: 4px; font-weight: 500; }
+
+/* ---------- Redigera kalender-set ---------- */
+.kset-dlg { width: min(760px, 96vw); padding: 0; }
+.kset-dlg #ksetBody { padding: 18px 20px 20px; }
+.kse-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.kse-h h2 { margin: 0; font-size: 20px; }
+.kse-h .sp, .kse-g .kp-h .sp { flex: 1; }
+.kse-done { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 7px 16px; background: var(--ink); color: var(--canvas, #fff); cursor: pointer; }
+.kse-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .kse-cols { grid-template-columns: 1fr; } }
+.kse-l { display: flex; flex-direction: column; gap: 4px; }
+.kse-s { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; cursor: pointer; }
+.kse-s:hover { background: var(--tile, #f2f2f5); }
+.kse-s.on { background: color-mix(in srgb, var(--accent, #FF5B45) 10%, transparent); }
+.kse-s.dragging { opacity: .4; }
+.kse-s .kgrip { cursor: grab; color: var(--ink-3); display: inline-grid; }
+.kse-n { flex: 1; min-width: 0; font: inherit; font-size: 14px; font-weight: 500; border: 1px solid transparent; background: transparent; color: inherit; border-radius: 7px; padding: 5px 7px; }
+input.kse-n:hover { border-color: var(--line, #e5e5ea); }
+input.kse-n:focus { border-color: var(--accent, #FF5B45); background: var(--card, #fff); outline: none; }
+.kse-i { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--ink-3); opacity: .45; cursor: pointer; font: inherit; flex: none; }
+.kse-i.on { opacity: 1; color: var(--ink); }
+.kse-i[data-seidag].on { color: #FF9F0A; }
+.kse-i.del { font-size: 16px; opacity: .6; }
+.kse-i.del.sure { width: auto; padding: 0 8px; font-size: 12px; font-weight: 600; color: #fff; background: #E5484D; opacity: 1; }
+.kse-i.ph { visibility: hidden; }
+.kse-add { font: inherit; font-size: 13px; font-weight: 600; text-align: left; border: 1px dashed var(--line, #d5d5dc); background: transparent; color: var(--ink-2, #3a3a40); border-radius: 10px; padding: 8px 10px; margin-top: 6px; cursor: pointer; }
+.kse-r { background: var(--tile, #f5f5f7); border-radius: 12px; padding: 12px 14px; max-height: 60vh; overflow: auto; }
+.kse-rh { font-size: 13px; color: var(--ink-3); margin-bottom: 8px; }
+.kse-rh b { color: var(--ink); }
+.kse-g { margin-bottom: 10px; }
+.kse-g .kp-h { display: flex; align-items: center; gap: 6px; }
+.kse-g .kp-h button { font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--accent, #FF5B45); cursor: pointer; padding: 2px 4px; }
+.kse-c { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
+.kse-c i { width: 10px; height: 10px; border-radius: 3px; background: var(--tc); flex: none; }
+.kse-c input:disabled + i { opacity: .5; }
+.kp-setbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.ksetbar [data-kset].dragging { opacity: .4; }
+.ksetbar [data-ksetnew] { font-size: 17px !important; font-weight: 400 !important; }
+.kse-c { justify-content: flex-start !important; }
+.kse-c input { width: 16px !important; height: 16px; margin: 0 !important; flex: none; accent-color: var(--accent, #FF5B45); }
+.kse-c span { flex: 1; text-align: left; }
+.kset-dlg .kp-hint { font-size: 12px; color: var(--ink-3); line-height: 1.5; margin: 8px 2px 0; }
+.kset-dlg .kp-hint svg { vertical-align: -1px; }
+.kse-g .kp-h { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: none; margin: 4px 0; }

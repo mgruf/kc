@@ -3,6 +3,7 @@
    [[länkar]] till andra anteckningar och rubriker som kan fällas ihop. Texten sparas som Markdown. */
 import { mdToHtml, htmlToMd } from './md.js';
 import * as draw from './draw.js';
+import * as annot from './annotate.js';
 
 const BLOCK = 'P,DIV,H1,H2,H3,LI,PRE,BLOCKQUOTE,TD,TH';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS/.test(navigator.userAgent);
@@ -264,6 +265,12 @@ export function createEditor(host, o) {
     if (fig) {
       if (fig.classList.contains('editing')) return;
       if (e.pointerType === 'pen' || !o.readOnly) { e.preventDefault(); editDrawing(fig, e.pointerType === 'pen' ? e : null); }
+      return;
+    }
+    // Annoteringsläge: pennan (eller musen) stryker över, stryker under och ringar in texten.
+    if (o.pencil?.() === 'annotate' && (e.pointerType === 'pen' || e.pointerType === 'mouse') && !o.readOnly) {
+      e.preventDefault();
+      annot.startStroke(ed, e, o.annot?.() || { tool: 'marker', k: 'y' }, ch => { if (ch) changed(true); });
       return;
     }
     // Apple Pencil på text: en ny ritning där pennan landar (går att stänga av för Scribble).

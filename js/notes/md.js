@@ -17,6 +17,9 @@ function inline(s) {
   t = t.replace(/(^|[\s(])((?:https?:\/\/)[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2">$2</a>');
   t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
   t = t.replace(/~~([^~]+)~~/g, '<s>$1</s>').replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>');
+  // Annoteringar med pennan: överstrykning, färgad understrykning och inringat.
+  t = t.replace(/==([^=]+)==/g, '<mark data-k="y">$1</mark>').replace(/&lt;mark k=(\w+)&gt;([\s\S]*?)&lt;\/mark&gt;/g, '<mark data-k="$1">$2</mark>')
+    .replace(/&lt;ring k=(\w+)&gt;([\s\S]*?)&lt;\/ring&gt;/g, '<span class="kc-ring" data-k="$1">$2</span>').replace(/&lt;u k=(\w+)&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u data-k="$1">$2</u>');
   t = t.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${codes[i]}</code>`);
   return t;
 }
@@ -92,7 +95,9 @@ function inl(node) {
     if (t === 'BR') s += '\n';
     else if (t === 'B' || t === 'STRONG') { const x = c(); s += x.trim() ? `**${x}**` : x; }
     else if (t === 'I' || t === 'EM') { const x = c(); s += x.trim() ? `*${x}*` : x; }
-    else if (t === 'U') s += `<u>${c()}</u>`;
+    else if (t === 'U') s += n.dataset.k ? `<u k=${n.dataset.k}>${c()}</u>` : `<u>${c()}</u>`;
+    else if (t === 'MARK') { const k = n.dataset.k || 'y'; s += k === 'y' ? `==${c()}==` : `<mark k=${k}>${c()}</mark>`; }
+    else if (t === 'SPAN' && n.classList.contains('kc-ring')) s += `<ring k=${n.dataset.k || 'red'}>${c()}</ring>`;
     else if (t === 'S' || t === 'STRIKE' || t === 'DEL') s += `~~${c()}~~`;
     else if (t === 'CODE') s += '`' + n.textContent + '`';
     else if (t === 'IMG') s += n.dataset.kcimg ? `![${n.alt || ''}](kc-bild:${n.dataset.kcimg})` : (/^https?:/.test(n.getAttribute('src') || '') ? `![${n.alt || ''}](${n.getAttribute('src')})` : '');
