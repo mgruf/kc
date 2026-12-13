@@ -533,11 +533,16 @@ export const notesUrl = n => `shortcuts://run-shortcut?name=${encodeURIComponent
 export const claudeUrl = c => 'https://claude.ai/new?q=' + encodeURIComponent(`Från KC (${new Date().toLocaleDateString('sv-SE')}):\n${c}\n\n`);
 
 // ---------- projekt (tagg → allt som hör dit) ----------
+/** Sådant som ser ut som en tagg men inte är det: bara siffror (#1, #2258) och färgkoder (#0800FF). */
+export const isJunkTag = t => /^#\d+$/.test(t) || (/^#[0-9A-F]{6}$/i.test(t) && /\d/.test(t));
+/** Taggar som raderats på Taggar-sidan. De visas inte längre någonstans i KC (layout _TASKS.delTags). */
+export const deletedTags = () => S.data?.layouts?._TASKS?.delTags || [];
 export function projects() {
   const map = {};
   const ensure = tag => (map[tag] ||= { tag, tasks: [], notes: [], events: [], rows: [], modes: {}, cfg: cfgProject(tag) || null });
+  const del = new Set(deletedTags());
   const add = (tag, kind, x) => {
-    if (isDateTag(tag) || tag === '#PRIVAT') return;
+    if (isDateTag(tag) || tag === '#PRIVAT' || isJunkTag(tag) || (del.has(tag) && !cfgProject(tag))) return;
     const p = ensure(tag);
     p[kind].push(x);
     p.modes[x.mode] = (p.modes[x.mode] || 0) + 1;
