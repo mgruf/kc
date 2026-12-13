@@ -227,7 +227,58 @@ function tileNav(v, mob = false) {
   const inb = inboxList(), inN = inb ? all.filter(t => t.listId === inb.id).length : 0, n = tk.length + (inb ? 1 : 0);
   const inTile = inb ? `<div class="tpdt-t tpdt-in ${v.raw === 'lista:' + inb.id ? 'on' : ''} ${inN ? '' : 'empty'}" style="--rc:#00A3C4"><a class="tpdt-a" href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" aria-label="Inkorg"></a><span class="tpdt-ic">${icon('inbox', 15)}</span><b>${inN}</b><span class="tpdt-l">Inkorg</span>${inN ? `<button class="tpdt-go" data-tptriage title="Ge varje sak en plats med svepkort">${icon('right', 11)}Svepkort</button>` : ''}</div>` : '';
   const ppl = mob ? `<a class="tpdt-t ${v.raw === 'personer' ? 'on' : ''}" href="#/uppgifter/personer" style="--rc:#B14BF4"><span class="tpdt-ic">${icon('people', 15)}</span><b>${taggedPeople().length}</b><span class="tpdt-l">Personer</span></a>` : '';
-  return `<nav class="tpdt ${mob ? 'tpdt-mob' : ''}" aria-label="Smarta listor" style="--n:${n};--cols:${Math.min(7, Math.ceil(n / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}${ppl}</nav>`;
+  if (TEDIT) {
+    // Redigeringsläge direkt på rutorna: × tar bort, ← flyttar (eller dra på Mac), + lägger till. Klar sparar.
+    const ed = TEDIT.tiles;
+    return `<div class="tpdt-edh"><b>Redigera rutorna</b><span>Ta bort med ×, flytta med pilen eller dra, lägg till med +.</span><button class="btn" data-tpmore>Fler inställningar …</button><button class="btn" data-tpcancel>Avbryt</button><button class="btn solid" data-tpedit>Klar</button></div>
+      <nav class="tpdt tpdt-ed ${mob ? 'tpdt-mob' : ''}" aria-label="Redigera rutorna" style="--n:${ed.length + 1};--cols:${Math.min(7, Math.ceil((ed.length + 1) / 2))}">${ed.map((k, i) => { const [l, ic, c] = tileInfo(k); return `<div class="tpdt-t" draggable="true" data-tk="${esc(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><span class="tpdt-l">${esc(l)}</span><button class="tpdt-x" data-tpdel="${esc(k)}" aria-label="Ta bort ${esc(l)} från rutorna">×</button>${i ? `<button class="tpdt-mv" data-tpleft="${esc(k)}" aria-label="Flytta ${esc(l)} tidigare">${icon('left', 11)}</button>` : ''}</div>`; }).join('')}<button class="tpdt-t tpdt-add" data-tpaddtile><span class="tpdt-ic">+</span><span class="tpdt-l">Lägg till</span></button></nav>`;
+  }
+  return `<nav class="tpdt ${mob ? 'tpdt-mob' : ''}" aria-label="Smarta listor" style="--n:${n + 1};--cols:${Math.min(7, Math.ceil((n + 1) / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}${ppl}<button class="tpdt-t tpdt-edb" data-tpedit title="Välj vilka rutor som ska synas här" aria-label="Redigera rutorna">${icon('gear', 15)}<span>Redigera</span></button></nav>`;
+}
+/* Redigeringsläget för rutorna: en kopia av ordningen som sparas när man trycker Klar. */
+let TEDIT = null;
+/** Allt som kan bli en ruta, grupperat, utom det som redan är en ruta. */
+function tileCandidates(have) {
+  const c = cfg(), out = [];
+  out.push(['Smarta listor', [...Object.keys(TILE_DEF), ...(c.smart || []).map(x => 'smart:' + x.id)]]);
+  out.push(['Statusar', statuses().map(s => 'status:' + s.id)]);
+  out.push(['Listor', lists().filter(l => !isConsume(l) && !l.waiting && !/INBOX/i.test(l.title)).map(l => 'lista:' + l.id)]);
+  out.push(['Projekt', projList().slice(0, 16).map(p => 'tagg:' + p.tag.slice(1).toLowerCase())]);
+  return out.map(([h, ks]) => [h, ks.filter(k => !have.includes(k))]).filter(([, ks]) => ks.length);
+}
+function bindTileEdit(el) {
+  const redraw = () => emit('render');
+  el.querySelectorAll('[data-tpedit]').forEach(b => b.onclick = e => {
+    e.preventDefault();
+    if (!TEDIT) { TEDIT = { tiles: tileKeys().slice() }; return redraw(); }
+    const c = structuredClone(cfg()); c.tiles = TEDIT.tiles; c.tv2 = true; c.hide = (c.hide || hiddenKeys()).filter(k => !TEDIT.tiles.includes(k));
+    TEDIT = null; saveCfg(c); toast('Rutorna sparade');
+  });
+  el.querySelectorAll('[data-tpcancel]').forEach(b => b.onclick = e => { e.preventDefault(); TEDIT = null; redraw(); });
+  el.querySelectorAll('[data-tpmore]').forEach(b => b.onclick = e => { e.preventDefault(); TEDIT = null; redraw(); editTiles(); });
+  if (!TEDIT) return;
+  el.querySelectorAll('[data-tpdel]').forEach(b => b.onclick = e => { e.preventDefault(); TEDIT.tiles = TEDIT.tiles.filter(k => k !== b.dataset.tpdel); redraw(); });
+  el.querySelectorAll('[data-tpleft]').forEach(b => b.onclick = e => { e.preventDefault(); const t = TEDIT.tiles, i = t.indexOf(b.dataset.tpleft); if (i > 0) { [t[i - 1], t[i]] = [t[i], t[i - 1]]; redraw(); } });
+  el.querySelectorAll('.tpdt-ed [data-tk]').forEach(t => {
+    t.addEventListener('dragstart', e => { e.dataTransfer.setData('text/kc-tile', t.dataset.tk); e.dataTransfer.effectAllowed = 'move'; t.classList.add('dragging'); });
+    t.addEventListener('dragend', () => t.classList.remove('dragging'));
+    t.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/kc-tile')) { e.preventDefault(); t.classList.add('dropzone'); } });
+    t.addEventListener('dragleave', () => t.classList.remove('dropzone'));
+    t.addEventListener('drop', e => { e.preventDefault(); const k = e.dataTransfer.getData('text/kc-tile'); if (!k || k === t.dataset.tk) return; const a = TEDIT.tiles.filter(x => x !== k); a.splice(a.indexOf(t.dataset.tk), 0, k); TEDIT.tiles = a; redraw(); });
+  });
+  el.querySelectorAll('[data-tpaddtile]').forEach(b => b.onclick = e => {
+    e.preventDefault();
+    document.querySelector('.tpadd-pop')?.remove();
+    const pop = document.createElement('div'); pop.className = 'tpadd-pop'; pop.setAttribute('role', 'menu');
+    const groups = tileCandidates(TEDIT.tiles);
+    pop.innerHTML = groups.map(([h, ks]) => `<div class="tpadd-h">${h}</div><div class="tpadd-g">${ks.map(k => { const [l, ic, c] = tileInfo(k); return `<button data-tpk="${esc(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 13)}</span>${esc(l)}</button>`; }).join('')}</div>`).join('') || '<p class="tpadd-h">Allt är redan rutor.</p>';
+    document.body.appendChild(pop);
+    const r = b.getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
+    pop.style.width = w + 'px'; pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+    const top = r.bottom + 6; pop.style.top = (top + 360 > innerHeight ? Math.max(8, r.top - 366) : top) + 'px';
+    pop.onclick = ev => { const x = ev.target.closest('[data-tpk]'); if (!x) return; TEDIT.tiles.push(x.dataset.tpk); pop.remove(); redraw(); };
+    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off); } }), 0);
+  });
 }
 /** Mac: smarta listor som räknarrutor överst i stället för en andra menykolumn. Listor, kontexter och personer finns under Listor. */
 function deskTiles(v) {
@@ -648,6 +699,7 @@ function bind(el, v) {
   el.querySelectorAll('[data-segname="t2_view"] [data-seg]').forEach(b => b.onclick = () => { setPref('t2_view:' + v.raw, b.dataset.seg); emit('render'); });
   el.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { setPref('t2_ctx', b.dataset.cf); emit('render'); });
   el.querySelectorAll('[data-tptiles]').forEach(b => b.onclick = editTiles);
+  bindTileEdit(el);
   el.querySelectorAll('.pb-card').forEach(b => b.onclick = () => openTask(b.dataset.task));
   el.querySelectorAll('[data-rvok]').forEach(b => b.onclick = () => { const c = structuredClone(cfg()); c.review ||= {}; c.review[b.dataset.rvok] = { ...revOf(b.dataset.rvok), last: today() }; saveCfg(c); toast('Granskad'); });
   el.querySelectorAll('[data-rvevery]').forEach(s => s.onchange = () => { const c = structuredClone(cfg()); c.review ||= {}; c.review[s.dataset.rvevery] = { ...revOf(s.dataset.rvevery), every: +s.value }; saveCfg(c); });
