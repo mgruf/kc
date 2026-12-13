@@ -5,7 +5,7 @@ import { head } from '../ui.js';
 
 let TPL = null, ROOT = null, loading = false, err = '';
 const NP = { name: '', tag: '', client: '', type: 'Serie', phase: 'Utveckling', start: todayStr(), count: '', root: '', listId: '', calendarId: '',
-  makeFolders: true, makeTeam: true, makeTasks: true, makeMilestones: false, step: 'form', result: null };
+  makeFolders: true, makeTeam: true, makeTasks: true, makeMilestones: false, makePlan: true, step: 'form', result: null };
 let editProject = false, editDoc = null, useDoc = null;
 const USE = { tag: '', film: '', version: '', date: todayStr() };
 const TYPES = ['Serie', 'Film', 'Dokumentär', 'Utveckling'];
@@ -52,8 +52,8 @@ function drawNP(box) {
   const P = TPL.project, t = tagOf(NP.tag), T = t.slice(1) || 'TAGG';
   if (NP.step === 'done') {
     const r = NP.result;
-    box.innerHTML = `<div class="np-done"><b>${esc(r.tag)} är skapat.</b><p class="hint">${r.done.folders.length} mappar · ${r.done.team} platser i Team · ${r.done.tasks} uppgifter · ${r.done.milestones} milstolpar</p>
-      <div class="vact">${r.folderUrl ? `<a class="btn" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Projektmappen ↗</a>` : ''}<a class="btn solid" href="#/projekt/${encodeURIComponent(r.tag)}">Öppna projektet</a><button class="btn" data-npreset>Skapa ett till</button></div></div>`;
+    box.innerHTML = `<div class="np-done"><b>${esc(r.tag)} är skapat.</b><p class="hint">${r.done.folders.length} mappar · ${r.done.team} platser i Team · ${r.done.tasks} uppgifter · ${r.done.milestones} milstolpar${r.done.plan ? ' · produktionsplan' : ''}</p>
+      <div class="vact">${r.folderUrl ? `<a class="btn" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Projektmappen ↗</a>` : ''}${r.planUrl ? `<a class="btn" href="#/plan/${encodeURIComponent(r.tag)}">Produktionsplanen</a>` : ''}<a class="btn solid" href="#/projekt/${encodeURIComponent(r.tag)}">Öppna projektet</a><button class="btn" data-npreset>Skapa ett till</button></div></div>`;
     return;
   }
   if (NP.step === 'preview') {
@@ -62,6 +62,7 @@ function drawNP(box) {
       <h3>${esc(NP.name)} <span class="ptag">${esc(t)}</span></h3>
       <p class="hint">${esc([NP.type, NP.phase, NP.client, NP.count ? NP.count + ' filmer/avsnitt' : ''].filter(Boolean).join(' · '))} · start ${esc(NP.start)}</p>
       ${NP.makeFolders ? `<div class="np-grp"><h4>Drive</h4><div class="np-tree"><div>${esc(ROOT?.root?.name && NP.root === ROOT.root.url ? ROOT.root.name : 'Vald rotmapp')} /</div><div class="np-l1">${esc(t)} /</div>${P.folders.map(f => `<div class="np-l2">${esc(f.replace(/\{T\}/g, T))}</div>`).join('')}</div></div>` : ''}
+      ${NP.makePlan ? `<div class="np-grp"><h4>Produktionsplan</h4><p>Ett nytt planark med start ${esc(NP.start)}, kopplat till projektet och med i Produktionsplanens portfölj.</p></div>` : ''}
       <div class="np-grp"><h4>Projektregistret</h4><p>En rad i Projekt: ${esc(t)}, ${esc(NP.name)}, ${esc(NP.phase)}${NP.makeFolders ? ', med länk till mappen' : ''}.</p></div>
       ${NP.makeTeam ? `<div class="np-grp"><h4>Team – ${P.team.length} platser att tillsätta</h4><div class="chips">${P.team.map(x => `<span class="chip">${esc(x.roll || x.avd || x.typ)}</span>`).join('')}</div></div>` : ''}
       ${NP.makeTasks ? `<div class="np-grp"><h4>Uppgifter – ${P.tasks.length} st</h4>${P.tasks.map(x => `<div class="kv"><span>${esc(x.title)} ${esc(t)}</span><b>${x.days === '' || x.days == null ? 'utan datum' : esc(dayOf(x.days))}</b></div>`).join('')}</div>` : ''}
@@ -87,6 +88,7 @@ function drawNP(box) {
       <label class="inline"><input type="checkbox" data-npc="makeTeam" ${NP.makeTeam ? 'checked' : ''}> Platser i Team</label>
       <label class="inline"><input type="checkbox" data-npc="makeTasks" ${NP.makeTasks ? 'checked' : ''}> Uppgifter</label>
       <label class="inline"><input type="checkbox" data-npc="makeMilestones" ${NP.makeMilestones ? 'checked' : ''}> Milstolpar i kalendern</label>
+      <label class="inline"><input type="checkbox" data-npc="makePlan" ${NP.makePlan ? 'checked' : ''}> Produktionsplan</label>
       ${NP.makeMilestones && cals.length ? `<select data-np="calendarId">${cals.map(c => `<option value="${esc(c.id)}" ${c.id === NP.calendarId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
     </div>
     <p class="np-err" data-nperr>${esc(v)}</p>
@@ -100,6 +102,16 @@ async function createNP(box) {
     const r = await api('createProject', { name: NP.name.trim(), tag: tagOf(NP.tag), client: NP.client, type: NP.type, phase: NP.phase, start: NP.start, count: NP.count,
       root: NP.root, listId: NP.listId, calendarId: NP.calendarId, makeFolders: NP.makeFolders, makeTeam: NP.makeTeam, makeTasks: NP.makeTasks, makeMilestones: NP.makeMilestones,
       folders: P.folders, team: P.team, tasks: P.tasks, milestones: P.milestones }, true);
+    // Produktionsplan: ett tomt planark i samma format som Produktionsplanen. Kortnamnet = taggen, så kopplar
+    // registret ihop arket med projektet (linkPlansFromRegistry_ i Kod.gs) och allt är länkat.
+    if (NP.makePlan) {
+      try {
+        const { emptyPlanTabs } = await import('../plan-new.js');
+        const pc = await api('planCreate', { name: NP.name.trim(), tabs: emptyPlanTabs(NP.name.trim(), NP.start),
+          reg: { 'Projekt': NP.name.trim(), 'Kortnamn': r.tag.slice(1), 'Färg': '#2F6BFF', 'Status': NP.phase || 'Utveckling', 'I portföljen': 'ja', 'Anteckning': 'Skapad med projektet i KC ' + todayStr() } }, true);
+        r.planUrl = pc.url; r.done.plan = true;
+      } catch (e) { r.done.plan = false; toast('Projektet är skapat, men planarket kunde inte skapas – ' + e.message); }
+    }
     NP.result = r; NP.step = 'done'; toast(`${r.tag} är skapat`); refresh();
   } catch (e) { toast('Kunde inte skapa – ' + e.message); NP.step = 'preview'; }
   drawNP(box);

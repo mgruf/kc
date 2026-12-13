@@ -1792,9 +1792,29 @@ function pfRange(ps) {
   const s = toD(a), e = toD(b);
   return { start: toS(new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), 1))), end: addDays(toS(new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() + 1, 0))), 31) };
 }
+// Arkiverade projekt (KC:s arkiv, fasen Avslutat/Arkiverad, eller status i registret) visas bara om man väljer det.
+function kcArchived() {
+  const out = { tags: new Set(), names: new Set(), sheets: new Set() };
+  let raw = {}; try { raw = JSON.parse(localStorage.getItem('kc_raw') || '{}') || {}; } catch (e) {}
+  const nm = s => String(s || '').toLowerCase().replace(/[^a-z0-9åäö]/g, '');
+  Object.values(raw).forEach(d => {
+    const ark = (d && d.layouts && d.layouts._ARKIV) || {}, keep = ark.keep || [];
+    (ark.tags || []).forEach(t => out.tags.add(t));
+    ((d && d.projects) || []).forEach(p => {
+      const off = (ark.tags || []).includes(p.tag) || (/avslutat|arkiver/i.test(p.phase || '') && !keep.includes(p.tag));
+      if (!off) return;
+      out.tags.add(p.tag); out.names.add(nm(p.name)); out.names.add(nm(p.tag));
+      const m = /\/d\/([\w-]{20,})/.exec(p.planSheetUrl || ''); if (m) out.sheets.add(m[1]);
+    });
+  });
+  out.tags.forEach(t => out.names.add(nm(t)));
+  return p => !p.live && (/avslutat|arkiver/i.test(p.status || '') || (p.id && out.sheets.has(p.id)) || out.names.has(nm(p.name)) || out.names.has(nm(p.short)));
+}
 function renderPortfolio() {
   const box = $('#pf'); if (!box) return;
-  const ps = projects();
+  const isArch = kcArchived(), all = projects(), nArch = all.filter(isArch).length;
+  const ps = pfUi.arch ? all : all.filter(p => !isArch(p));
+  const ab = $('#pfArch'); if (ab) { ab.hidden = !nArch; ab.textContent = pfUi.arch ? 'Dölj arkiverade' : `Visa arkiverade (${nArch})`; ab.setAttribute('aria-pressed', !!pfUi.arch); }
   const st = $('#pfStatus');
   const loaded = ps.filter(p => p.plan).length;
   st.innerHTML = !mcp ? 'Portföljen behöver kopplingen till Google Sheets. Den inbyggda planen visas.'
@@ -1984,6 +2004,7 @@ function wirePortfolio() {
   $('#pfZoom').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; pfUi.zoom = v; store('pf', pfUi); renderPortfolio(); });
   $('#pfPerson').addEventListener('change', e => { pfUi.person = e.target.value; store('pf', pfUi); renderPortfolio(); });
   $('#pfCompact').addEventListener('click', () => { pfUi.compact = !pfUi.compact; store('pf', pfUi); renderPortfolio(); });
+  $('#pfArch')?.addEventListener('click', () => { pfUi.arch = !pfUi.arch; store('pf', pfUi); renderPortfolio(); });
   $('#pfRefresh').addEventListener('click', () => refreshPortfolio(true));
   $('#pfNew').addEventListener('click', () => { panelMode === 'newproj' ? closePanel() : openPanel('newproj'); });
   $('#pfAdd').addEventListener('click', () => window.open(REG_URL, '_blank', 'noopener'));

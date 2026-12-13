@@ -2,10 +2,10 @@
    Själva planeringsytan är plan.html (port av den tidigare planeringssidan) i en iframe på samma ursprung:
    den läser KC:s källor ur localStorage och pratar med Apps Script via planRead/planWrite.
    planTimelineHtml() är en liten tidslinje för projektsidan/översikten, ritad ur projektets faser i action=data. */
-import { S, esc, go, toast, refresh, cfgProjects, cfgProject, tagColor, ymd, parseYmd, addDays, monday, week, shortDate, todayStr, MONTHS } from '../core.js';
+import { S, esc, go, toast, refresh, cfgProjects, cfgProject, isArchived, tagColor, ymd, parseYmd, addDays, monday, week, shortDate, todayStr, MONTHS } from '../core.js';
 import { head } from '../ui.js';
 
-const planProjects = () => cfgProjects().filter(p => p.planSheetUrl || (p.phases || []).length);
+const planProjects = () => cfgProjects().filter(p => (p.planSheetUrl || (p.phases || []).length) && !isArchived(p.tag));
 const nameOf = tag => (cfgProject(tag) || {}).name || tag.replace(/^#/, '');
 
 // ---------- vyn ----------
