@@ -1192,15 +1192,16 @@ html { touch-action: manipulation; }
 @media (max-width: 899px) { .tg-r { grid-template-columns: 22px 12px 1fr 40px 0 56px; } .tg-r > .tg-c.dim { visibility: hidden; } }
 
 /* Idag på Mac: fasta storleksmallar (Mathias 2026-12-13). Rutnät 12 kolumner, fast radhöjd.
-   Allt i tredjedelar: S = 4 kol × 1 rad (siffror, födelsedagar, projekt) · M = 8 × 1 (Härnäst, uppföljning, citat) · L = 4 × 3 (listor: att göra, dagen, vanor, anteckningar).
-   Storleksvalet i Redigera rutor ändrar bredden: liten 4, mellan 8, stor 12 kolumner. */
+   S = 2 kol × 1 rad, nästan kvadratisk (siffror, födelsedagar) · M = 4 × 1 (Härnäst, uppföljning, projekt) · L = 4 × 3 (listor: att göra, dagen, vanor, anteckningar).
+   Storleksvalet i Redigera rutor ändrar bredden: liten 2, mellan 4, stor 12 kolumner. */
 @media (min-width: 900px) {
   .bento .bn { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; grid-auto-rows: 124px !important; gap: 16px !important; grid-auto-flow: row dense !important; }
   .bento .bn > .bt, .bento .bn > .bt-wrap > .bt { margin: 0 !important; min-height: 0 !important; height: auto !important; grid-row: span 1 !important; grid-column: span 4 !important; overflow: hidden; }
-  .bento .bn > [data-bt="next"], .bento .bn > [data-bt="follow"], .bento .bn > [data-bt="quote"] { grid-column: span 8 !important; }
+  .bento .bn > .bt-num, .bento .bn > .bt-bday { grid-column: span 2 !important; }
+  .bento .bn > [data-bt="next"], .bento .bn > [data-bt="follow"], .bento .bn > [data-bt="quote"] { grid-column: span 4 !important; }
   .bento .bn > [data-bt="todo"], .bento .bn > [data-bt="cal"], .bento .bn > [data-bt="need"], .bento .bn > [data-bt="notes"], .bento .bn > [data-bt="files"], .bento .bn > .bt-wrap > [data-bt="vanor"] { grid-column: span 4 !important; grid-row: span 3 !important; display: flex !important; flex-direction: column; }
-  .bento .bn [data-bt].sz-s { grid-column: span 4 !important; }
-  .bento .bn [data-bt].sz-m { grid-column: span 8 !important; }
+  .bento .bn [data-bt].sz-s { grid-column: span 2 !important; }
+  .bento .bn [data-bt].sz-m { grid-column: span 4 !important; }
   .bento .bn [data-bt].sz-l { grid-column: span 12 !important; }
   /* listrutor: innehållet rullar inuti rutan och tonar ut nertill */
   .bento .bn > .bt > .bt-b, .bento .bn > .bt-wrap > .bt > .bt-b { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
@@ -1216,3 +1217,4 @@ html { touch-action: manipulation; }
   .bento .g-quote cite { font-style: normal; font-size: 12.5px; color: var(--ink-3); margin-left: 6px; white-space: nowrap; }
   .bento .bn > [data-bt="quote"] { display: none !important; }
 }
+@media (min-width: 900px) { .bento .bn > [data-bt="notes"] { grid-row: span 2 !important; } }
