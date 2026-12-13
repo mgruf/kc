@@ -35,7 +35,7 @@
 .v-uppgifter .tpsec.red { color: var(--fire); }
 .v-uppgifter .tpsec.named { color: var(--ink-2); }
 .v-uppgifter .secmenu { position: absolute; right: 0; top: 4px; display: none; gap: 4px; z-index: 3; }
-.v-uppgifter .tpgroup:hover .secmenu, .v-uppgifter .tpgroup:focus-within .secmenu { display: flex; }
+@media (hover: hover) { .v-uppgifter .tpgroup:hover .secmenu, .v-uppgifter .tpgroup:focus-within .secmenu { display: flex; } }   /* iPhone: hover-regler som visar innehåll kräver annars två tryck */
 .v-uppgifter .secmenu button { font-size: 11.5px; color: var(--ink-3); padding: 3px 7px; border-radius: 6px; }
 .v-uppgifter .secmenu button:hover:not(:disabled) { background: var(--sel); color: var(--ink); }
 .v-uppgifter .secmenu button:disabled { opacity: .3; }

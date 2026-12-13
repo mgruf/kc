@@ -857,3 +857,5 @@ input.kse-n:focus { border-color: var(--accent, #FF5B45); background: var(--card
 .kcolpop { z-index: 130 !important; }   /* färgväljaren ska ligga över kalendermenyn (låg under, gick inte klicka) */
 /* Långa uppgiftslistor: hoppa över layout för rader utanför skärmen (märks mest på iPhone) */
 .tprow:not(.open):not(.editing) { content-visibility: auto; contain-intrinsic-size: auto 54px; }
+/* iPhone: inget dubbeltryck-zoom = ingen fördröjning på tryck */
+html { touch-action: manipulation; }
