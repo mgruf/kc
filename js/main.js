@@ -12,6 +12,7 @@ import * as uppgifter from './views/uppgifter.js';
 import * as anteckningar from './views/anteckningar.js';
 import * as personer from './views/personer.js';
 import * as projekt from './views/projekt.js';
+import * as taggar from './views/taggar.js';
 import * as samling from './views/samling.js';
 import * as horisont from './views/horisont.js';
 import * as mote from './views/mote.js';
@@ -45,11 +46,11 @@ const VIEWS = {
   idag, kalender, uppgifter, horisont,
   anteckningar, anteckning: anteckningar,
   personer, person: personer,
-  projekt, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi,
+  projekt, taggar, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi,
 };
 
 // ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
-const TB_LABEL = { las: 'Konsumera', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt' };
+const TB_LABEL = { las: 'Konsumera', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt', taggar: 'Taggar' };
 function drawTopbar() {
   const tb = $('#topbar'); if (!tb) return;
   const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
@@ -107,7 +108,7 @@ function renderNow() {
   $('#nav').innerHTML = navHtml();
   drawSideCal();
   drawTopbar();
-  const mobileMap = { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
+  const mobileMap = { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', taggar: 'mer', anteckning: 'mer', anteckningar: 'mer', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
   const badge = $('#fireBadge'); badge.hidden = !n; badge.textContent = n;
@@ -206,7 +207,7 @@ function openMore() {
 }
 
 // ---------- start ----------
-const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckningen', personer: 'Personer', person: 'Personen', horisont: 'Horisonten', samling: 'Samlingen', mote: 'Mötet', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplanen' };
+const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckningen', personer: 'Personer', person: 'Personen', horisont: 'Horisonten', samling: 'Samlingen', mote: 'Mötet', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplanen', taggar: 'Taggar' };
 setContextProvider(() => {
   const r = S.route, view = VIEWS[r.view] || idag;
   let text = ''; try { text = (view.context ? view.context(r.args) : idag.context()) || ''; } catch {}

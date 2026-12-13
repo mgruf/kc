@@ -22,6 +22,7 @@ const ITEMS = {
   plan: { label: 'Produktionsplan', ic: 'plan', col: '#5DB300', href: 'plan', views: ['plan'] },
   ekonomi: { label: 'Ekonomi', ic: 'chart', col: '#2E8B57', href: 'ekonomi', views: ['ekonomi'], only: () => sources().some(x => x.id === 'privat'), note: 'Syns bara när privatkontot är kopplat' },
   allaprojekt: { label: 'Alla projekt', ic: 'folder', col: '#8A8A92', href: 'projekt', views: [] },
+  taggar: { label: 'Taggar', ic: 'tag', col: '#8A8A92', href: 'taggar', views: ['taggar'] },
   register: { label: 'Projektregister', ic: 'table', col: '', href: 'samling/Projekt', views: [], cls: 'coll' },
   mallar: { label: 'Mallar', ic: 'template', col: '#8A8A90', href: 'mall', views: ['mall'], cls: 'coll' },
 };
@@ -31,7 +32,7 @@ const BLOCKS = {
   'b:samlingar': { label: 'Samlingar', note: 'Dina samlingar (databaser), fylls i automatiskt' },
 };
 const HEADS = { 'h:arbeta': 'Arbeta', 'h:overblick': 'Överblick' };
-const DEFAULT = ['idag', 'inkorg', 'h:arbeta', 'kalender', 'uppgifter', 'anteckningar', 'las', 'personer', 'h:overblick', 'horisont', 'vecka', 'hjarnan', 'plan', 'ekonomi', 'b:projekt', 'allaprojekt', 'b:samlingar', 'register', 'mallar'];
+const DEFAULT = ['idag', 'inkorg', 'h:arbeta', 'kalender', 'uppgifter', 'anteckningar', 'las', 'personer', 'h:overblick', 'horisont', 'vecka', 'hjarnan', 'plan', 'ekonomi', 'b:projekt', 'allaprojekt', 'taggar', 'b:samlingar', 'register', 'mallar'];
 export const ICONS = ['sun', 'inbox', 'calendar', 'check', 'note', 'book', 'people', 'horizon', 'week', 'brain', 'plan', 'chart', 'folder', 'table', 'template', 'mail', 'link', 'doc', 'film', 'flag', 'target', 'tag', 'gift', 'cart', 'headphones', 'rss', 'spark', 'clock', 'flame'];
 export const COLORS = ['', '#E5484D', '#E8833A', '#D9A21B', '#30A46C', '#12A594', '#3A78D6', '#5B5BD6', '#8E5CD9', '#D97757', '#A0703C', '#6E6E73'];
 
