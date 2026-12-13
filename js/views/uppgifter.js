@@ -3,7 +3,7 @@
 import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
-  metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
+  metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -232,9 +232,10 @@ function deskTiles(v) {
 const projOf = t => (t.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT') || '';
 function projList() {
   const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { if (!isDateTag(g) && g !== '#PRIVAT') n[g] = (n[g] || 0) + 1; }));
-  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: !!p.cfg?.archived }));
+  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag) }));
   Object.keys(n).forEach(g => { if (!ps.some(p => p.tag === g)) ps.push({ tag: g, name: g.slice(1), n: n[g], arch: false }); });
-  return ps.filter(p => !p.arch && (p.n || p.tag === '#' + String(CUR?.val || '').toUpperCase())).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
+  const hid = cfg().hideProj || [], cur = '#' + String(CUR?.val || '').toUpperCase();
+  return ps.filter(p => p.tag === cur || !p.arch && !hid.includes(p.tag) && p.n).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
 }
 /* Väntar på är både en status och en lista i Google Tasks. Status styr: KC flyttar uppgiften till eller från listan i bakgrunden. */
 const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
@@ -258,6 +259,20 @@ function setProject(t, g) {
   const tags = [...(t.tags || []).filter(x => x !== old), ...(g ? [g] : [])];
   patch(t, { title }); t.tags = tags;
 }
+/** Rensa projekt: välj vilka som syns i valen (rader, svepkort, utfällning). Dolda projekt finns kvar, med sina uppgifter. */
+function projClean() {
+  document.querySelector('#tpProjDlg')?.remove();
+  const d = document.createElement('dialog'); d.id = 'tpProjDlg'; d.className = 'sheet tptiles-dlg'; document.body.appendChild(d);
+  let hid = (cfg().hideProj || []).slice();
+  const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { n[g] = (n[g] || 0) + 1; }));
+  const all = projects().filter(p => p.tag && !isDateTag(p.tag)).map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
+  const draw = () => { d.innerHTML = `<form method="dialog"><h2>Rensa projekt</h2><p class="tpt-hint">Bocka ur gamla projekt så syns de inte i Projekt-raden, i svepkortet eller när du väljer projekt. Uppgifterna finns kvar.</p>
+    <div class="tpt-list">${all.map(p => `<label class="tpt-r ${hid.includes(p.tag) ? 'off' : ''}"><i class="tpdc-d sq" style="--tc:${tagColor(p.tag)};width:10px;height:10px"></i><span class="tpt-l">${esc(p.name)}</span><span class="tpt-kind">${p.n ? p.n + ' öppna' : 'inga öppna'}${p.arch ? ' · arkiverat' : ''}</span><span></span><input type="checkbox" data-pshow="${esc(p.tag)}" ${hid.includes(p.tag) ? '' : 'checked'}></label>`).join('')}</div>
+    <div class="row"><button type="button" class="btn" data-pnone>Dölj alla utan öppna</button><span class="sp"></span><button class="btn solid" data-psave>Spara</button></div></form>`; };
+  d.addEventListener('change', e => { const g = e.target.dataset.pshow; if (!g) return; hid = e.target.checked ? hid.filter(x => x !== g) : [...hid, g]; draw(); });
+  d.addEventListener('click', e => { if (e.target.closest('[data-pnone]')) { e.preventDefault(); hid = [...new Set([...hid, ...all.filter(p => !p.n).map(p => p.tag)])]; draw(); } if (e.target.closest('[data-psave]')) { const c = structuredClone(cfg()); c.hideProj = hid; saveCfg(c); toast('Projekten rensade'); } });
+  draw(); d.showModal();
+}
 const rowOpen = k => pref('t2_row:' + k, false);
 /** Rad = etikett till vänster, val till höger; långa rader fälls ihop till de viktigaste med "+N" för resten. */
 function fRow(key, sym, label, items, cap, extra = '') {
@@ -279,7 +294,7 @@ function filterRows(v, o = {}) {
   const fler = o.grp ? `<details class="tpr-fler" ${pref('t2_fler', false) ? 'open' : ''}><summary>${icon('right', 11)}Listor, kontexter och smarta listor</summary><div class="tpdchips">${o.grp('Smarta listor', o.sm)}${o.grp('Listor', o.ls)}${o.grp('Kontexter', o.cx)}<button class="tpdc more" data-tpsheet>Etiketter …</button><button class="tpdc more" data-tptiles>${icon('gear', 13)} Anpassa</button></div></details>` : '';
   return `<section class="tprows">
     ${fRow('status', '!', 'Status', st, 99)}
-    ${fRow('proj', '#', 'Projekt', pj, isMob ? 6 : 9)}
+    ${fRow('proj', '#', 'Projekt', pj, isMob ? 6 : 9, isMob ? '' : `<button class="tpr-tog" data-tprojclean title="Dölj gamla projekt från valen">Rensa …</button>`)}
     ${fRow('pers', '@', 'Personer', ps, isMob ? 6 : 10)}
     ${fler}</section>`;
 }
@@ -425,7 +440,7 @@ function expandHtml(t, l) {
       <span class="xp seg" title="Prioritet">${[[0, '–'], [1, '!'], [2, '!!'], [3, '!!!']].map(([v, lb]) => `<button data-xprio="${v}" class="${pr === v ? 'on' : ''}">${lb}</button>`).join('')}</span>
     </div>
     <div class="tpx-bar">
-      <label class="xp wide ${p ? 'set' : ''}" title="Person">${p ? avatarHtml(p, 18, false) : icon('people', 13)}<input data-xperson list="tpxPeople" placeholder="Person" value="${esc(p ? p.name || p.email : '')}" autocomplete="off"></label>
+      <label class="xp wide ${p ? 'set' : ''}" title="Person">${p ? avatarHtml(p, 18, false) : icon('people', 13)}<input data-xperson list="tpxPeople" placeholder="Person" value="${esc(p ? p.name || p.email : '')}" autocomplete="off"></label>${p ? '<button class="xq x1" data-xnoperson title="Ingen person">×</button>' : ''}
       <label class="xp" title="Lista"><i class="xdot" style="background:${listColor(l || t.list)}"></i><select data-xlist>${ls.map(x => `<option value="${esc(x.id)}" ${x.id === t.listId ? 'selected' : ''}>${esc(cleanName(x.title))}</option>`).join('')}</select></label>
       <label class="xp ${ctx.length ? 'set' : ''}" title="Kontext">${icon('target', 13)}<select data-xctx><option value="">Kontext</option>${allc.map(c => `<option ${ctx.some(x => x.toLowerCase() === c.toLowerCase()) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label class="xp ${rec ? 'set' : ''}" title="Upprepa">${icon('repeat', 13)}<select data-xrec>${[['', 'Upprepas inte'], ...RULES].map(([k, lb]) => `<option value="${esc(k)}" ${rec === k ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>
@@ -585,6 +600,7 @@ function bind(el, v) {
   el.querySelectorAll('[data-tpin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.tpin, c = structuredClone(cfg()), tk = tileKeys(); c.tiles = tk.includes(k) ? tk.filter(x => x !== k) : [...tk, k]; c.hide = (c.hide || hiddenKeys()).filter(x => x !== k); saveCfg(c); toast(tk.includes(k) ? 'Lossad från översta raden' : 'Fäst i översta raden'); });
   el.querySelector('.tpr-fler')?.addEventListener('toggle', e => setPref('t2_fler', e.target.open));
   el.querySelector('.tpmrows')?.addEventListener('toggle', e => setPref('t2_mrows', e.target.open));
+  el.querySelector('[data-tprojclean]')?.addEventListener('click', projClean);
   el.querySelectorAll('[data-tptriage]').forEach(b => b.onclick = () => { const inb = inboxList(); if (inb) openTaskDeck(allOpen().filter(t => t.listId === inb.id)); });
   el.querySelectorAll('[data-newctx]').forEach(b => b.onclick = () => { const n = prompt('Ny kontext (t.ex. Telefon, Dator, Ärenden):'); if (!n?.trim()) return; const x = n.trim().replace(/^:/, ''); const name = x[0].toUpperCase() + x.slice(1); if (!ctxCfg().some(c => c.toLowerCase() === name.toLowerCase())) saveCtxCfg([...ctxCfg(), name]); });
   const po = el.querySelector('.tpopts');
@@ -718,6 +734,7 @@ function bindExpand(el) {
   });
   on('[data-xlist]', 'change', e => moveToList(t.id, e.target.value, t._src));
   on('[data-xctx]', 'change', e => patch(t, { notes: setCtxLine(t.notes, e.target.value ? [e.target.value] : []) }));
+  on('[data-xnoperson]', 'click', () => meta('Kontakt', ''));
   on('[data-xstatus]', 'click', e => setStatus(t, e.currentTarget.dataset.xstatus));
   on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
   on('[data-xrec]', 'change', e => { const r = e.target.value; const p = { notes: withRule(t.notes, r) }; if (r && !t.due) p.due = today(); patch(t, p); });

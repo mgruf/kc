@@ -638,7 +638,7 @@ function bindEvent() {
       const tmp = { id: 'tmp' + Date.now(), calId: $('#eCal').value, cal: cal?.name || '', _src: opt?.dataset.src || 'jobb', mode: cal?.mode || S.mode, title: p.title, location: p.location || '', allDay, writable: true, pending: true, tags: (p.title.match(TAG_RE) || []).map(x => x.toUpperCase()),
         start: allDay ? date : new Date(`${date}T${p.time}`).toISOString(), end: allDay ? ymd(addDays(parseYmd(p.endDate || date), 1)) : new Date(`${p.endDate || date}T${p.endTime}`).toISOString() };
       S.data.events.push(tmp); emit('render');
-      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast(`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}${r?.meet ? ' · med Meet-länk' : p.meet ? ' · Meet kräver nya Kod.gs' : ''}`); refresh(); }
+      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast([`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}`, r?.meet ? 'med Meet-länk' : p.meet ? 'Meet saknas – uppdatera Kod.gs' : '', r?.invited ? `inbjudan skickad till ${r.invited}` : '', r?.skippedSelf ? 'du är arrangör, så Google skickar ingen inbjudan till dig själv' : ''].filter(Boolean).join(' · ')); refresh(); }
       catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
       return;
     }

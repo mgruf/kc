@@ -1058,3 +1058,18 @@ html { touch-action: manipulation; }
 @media (max-width: 899px) { .ev-gfreq { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ev-gfreq button { flex: none; height: 32px; font-size: 13.5px; } }
 .evdlg .ev-opts > summary { display: none; }
 .evdlg .ev-opts { margin: 0; }
+
+/* Svepkort på Mac: kortet får hela höjden, inget inre scrollande i onödan (dec 2026) */
+@media (min-width: 900px) {
+  .dk-task-deck .dk-in { max-width: 1040px !important; }
+  .dk-task-deck .dk-stage { flex: 1 1 auto !important; min-height: 0; }
+  .dk-card.dkt { position: relative !important; inset: auto !important; height: auto !important; max-height: 100%; padding: 22px 28px 24px !important; }
+  .dk-card.dkt.dk-next { display: none; }
+  .dkt-g { grid-template-columns: 76px 1fr; }
+  .dkt-c > button { height: 28px; padding: 0 10px; font-size: 13px; }
+  .dkt-grid { gap: 10px; }
+}
+.dkt-notes { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.dkt-mail { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--canvas); color: var(--ink-2); font-size: 12.5px; text-decoration: none; }
+.dkt-c > button.none { color: var(--ink-3); }
+.dkt-c > button.none.on { background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-3); }

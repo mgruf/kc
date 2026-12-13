@@ -1,10 +1,15 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
    höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
+import { activeProjects, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
 
-const lists = () => (S.data?.taskLists || []).filter(l => !/INBOX/i.test(l.title));
+const CONSUME = /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|poddar|serier)\b/i;
+/** Listor att flytta till: inte inkorgen, inte Väntar på (det är en status) och inte konsumera-listorna; samma namn bara en gång. */
+const lists = (cur) => { const seen = new Set(); return (S.data?.taskLists || []).filter(l => { if (l.id === cur) return true; const n = cleanName(l.title).toLowerCase(); if (/INBOX/i.test(l.title) || l.waiting || CONSUME.test(cleanName(l.title)) || seen.has(n)) return false; seen.add(n); return true; }); };
+const hiddenProj = () => S.data?.layouts?._TASKS?.hideProj || [];
+/** Aktiva projekt (ej arkiverade eller dolda), flest öppna uppgifter först. */
+const pickProjects = cur => { const open = p => p.tasks.filter(t => !S.done[t.id]).length; return activeProjects().filter(p => p.tag && (cur.includes(p.tag) || !hiddenProj().includes(p.tag))).sort((a, b) => (cur.includes(b.tag) - cur.includes(a.tag)) || open(b) - open(a)).slice(0, 12); };
 const projTags = t => (t.tags || []).filter(x => !isDateTag(x) && x !== '#PRIVAT');
 const setContact = (notes, c) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*(Kontakt|Från):/i.test(l)); while (rest.length && !rest[rest.length - 1].trim()) rest.pop(); return (c ? [...rest, contactLine(c)] : rest).join('\n'); };
 const nextWeekday = (n) => { const d = new Date(); const add = ((n - d.getDay()) + 7) % 7 || 7; return ymd(addDays(d, add)); };
@@ -29,6 +34,8 @@ async function del(t) {
   try { await api('deleteTask', { listId: t.listId, taskId: t.id }, true, t._src); } catch (e) { if (i >= 0) S.data.tasks.splice(i, 0, t); toast('Kunde inte ta bort – ' + e.message); }
 }
 
+/** Anteckningens text utan egenskapsrader (Öppna mailet:, Kontakt: …) och utan länkar. */
+const noteTxt = t => String(t.notes || '').split('\n').filter(l => !/^\s*[A-Za-zÅÄÖåäö ]{2,24}:\s/.test(l)).join(' ').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 600);
 export function openTaskDeck(list) {
   const items = list.slice(); let i = 0; const hist = [];
   if (!items.length) { toast('Inkorgen är tom'); return; }
@@ -45,14 +52,14 @@ export function openTaskDeck(list) {
       <div class="dk-stamp dk-s-left">${icon('trash', 22)} Släng</div><div class="dk-stamp dk-s-right">${icon('sun', 22)} Idag</div><div class="dk-stamp dk-s-up">${icon('calendar', 22)} Öppna</div><div class="dk-stamp dk-s-down">Nästa</div>
       <header class="dkt-top"><span>${esc(cleanName(t.list || 'Inbox'))}${t.due ? ' · ' + esc(shortDate(t.due)) : ''}${deadlineOf(t) ? `<em class="tdeadl">Deadline ${esc(shortDate(deadlineOf(t)))}</em>` : ''}</span><button data-dkflag class="dkt-flag ${flagOf(t) ? 'on' : ''}" title="Flagga">${icon('flag', 14)}</button></header>
       <h2 class="mv-sub">${esc(cleanTitle(t.title))}</h2>
-      ${t.notes ? `<p class="dkt-notes">${esc(String(t.notes).split('\n').filter(l => !/^\s*\w+:/.test(l)).join(' ').slice(0, 220))}</p>` : ''}
+      ${noteTxt(t) ? `<p class="dkt-notes">${esc(noteTxt(t))}</p>` : ''}${mailHref(t) ? `<a class="dkt-mail" href="${esc(mailHref(t))}" target="_blank" rel="noopener">${icon('mail', 13)} Öppna mejlet</a>` : ''}
       <div class="dkt-grid">
         ${chips('Datum', [...dates.map(([l, d]) => `<button data-dkdue="${d}" class="${(t.due || '') === d ? 'on' : ''}">${l}</button>`), `<label class="dkt-date">${icon('calendar', 12)}<input type="date" data-dkdate value="${esc(t.due || '')}"></label>`])}
         ${chips('Status', statuses().map(s => `<button data-dkstatus="${esc(s.id)}" class="${statusOf(t)?.id === s.id ? 'on' : ''}" style="--tc:${s.col}"><i></i>${esc(s.name)}</button>`))}
-        ${chips('Lista', lists().map(l => `<button data-dkmove="${esc(l.id)}" class="${t.listId === l.id ? 'on' : ''}">${esc(cleanName(l.title))}</button>`))}
-        ${chips('Projekt', projects().filter(p => p.tag).slice(0, 14).map(p => `<button data-dktag="${esc(p.tag)}" class="${tags.includes(p.tag) ? 'on' : ''}" style="--tc:${tagColor(p.tag)}"><i></i>${esc(p.name || p.tag.slice(1))}</button>`))}
+        ${chips('Lista', lists(t.listId).map(l => `<button data-dkmove="${esc(l.id)}" class="${t.listId === l.id ? 'on' : ''}">${esc(cleanName(l.title))}</button>`))}
+        ${chips('Projekt', [`<button data-dknoproj class="none ${tags.length ? '' : 'on'}">Inget</button>`, ...pickProjects(tags).map(p => `<button data-dktag="${esc(p.tag)}" class="${tags.includes(p.tag) ? 'on' : ''}" style="--tc:${tagColor(p.tag)}"><i></i>${esc(p.name || p.tag.slice(1))}</button>`)])}
         ${chips('Kontext', [...allContexts().map(c => `<button data-dkctx="${esc(c)}" class="${cx.some(x => x.toLowerCase() === c.toLowerCase()) ? 'on' : ''}">${esc(c)}</button>`), `<button data-dknewctx class="add">+ Ny</button>`])}
-        ${chips('Person', [...ppl.map(p => `<button data-dkwho="${esc(p.email)}" class="${who?.email?.toLowerCase() === p.email?.toLowerCase() ? 'on' : ''}">${avatarHtml(p, 16, false)}${esc(p.name || p.email)}</button>`), `<input class="dkt-who" data-dkwhoin list="dktPeople" placeholder="Annan person …"><datalist id="dktPeople">${people().slice(0, 400).map(p => `<option value="${esc(p.email)}">${esc(p.name || '')}</option>`).join('')}</datalist>`])}
+        ${chips('Person', [`<button data-dknowho class="none ${who ? '' : 'on'}">Ingen</button>`, ...ppl.map(p => `<button data-dkwho="${esc(p.email)}" class="${who?.email?.toLowerCase() === p.email?.toLowerCase() ? 'on' : ''}">${avatarHtml(p, 16, false)}${esc(p.name || p.email)}</button>`), `<input class="dkt-who" data-dkwhoin list="dktPeople" placeholder="Annan person …"><datalist id="dktPeople">${people().slice(0, 400).map(p => `<option value="${esc(p.email)}">${esc(p.name || '')}</option>`).join('')}</datalist>`])}
       </div></article>`;
   };
   const draw = () => {
@@ -74,6 +81,8 @@ export function openTaskDeck(list) {
     d.querySelectorAll('[data-dkmove]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { newListId: b.dataset.dkmove }); redraw(); });
     d.querySelectorAll('[data-dkdue]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { due: b.dataset.dkdue }); redraw(); });
     d.querySelector('[data-dkdate]')?.addEventListener('change', async e => { await patch(t0, { due: e.target.value }); redraw(); });
+    d.querySelector('[data-dknoproj]')?.addEventListener('click', async e => { e.stopPropagation(); const tg = projTags(t0); if (!tg.length) return; await patch(t0, { title: t0.title.split(/\s+/).filter(w => !tg.includes(w.toUpperCase())).join(' ') }); redraw(); });
+    d.querySelector('[data-dknowho]')?.addEventListener('click', async e => { e.stopPropagation(); if (!contactOf(t0)) return; await patch(t0, { notes: setContact(t0.notes, null) }); redraw(); });
     d.querySelectorAll('[data-dktag]').forEach(b => b.onclick = async e => { e.stopPropagation(); const g = b.dataset.dktag; const has = projTags(t0).includes(g); const title = has ? t0.title.split(/\s+/).filter(w => w.toUpperCase() !== g.toUpperCase()).join(' ') : `${t0.title.trim()} ${g}`; await patch(t0, { title }); redraw(); });
     d.querySelectorAll('[data-dkstatus]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = statuses().find(x => x.id === b.dataset.dkstatus); await patch(t0, { notes: setMetaLine(t0.notes, 'Status', statusOf(t0)?.id === s.id ? '' : s.name) }); redraw(); });
     d.querySelectorAll('[data-dkctx]').forEach(b => b.onclick = async e => { e.stopPropagation(); const c = b.dataset.dkctx, cur = ctxOf(t0); const next = cur.some(x => x.toLowerCase() === c.toLowerCase()) ? cur.filter(x => x.toLowerCase() !== c.toLowerCase()) : [...cur, c]; await patch(t0, { notes: setCtxLine(t0.notes, next) }); redraw(); });
