@@ -32,6 +32,12 @@ export function createEditor(host, o) {
     root.querySelectorAll('figure.kc-draw').forEach(f => { if (!f.classList.contains('editing')) draw.show(f); });
     root.querySelectorAll('img[data-kcimg]:not([src])').forEach(img => o.image?.(img.dataset.kcimg).then(u => { if (u) img.src = u; }));
     root.querySelectorAll('a.kc-wl').forEach(a => a.setAttribute('contenteditable', 'false'));
+    root.querySelectorAll('figure.kc-pdf').forEach(f => {
+      let d = {}; try { d = JSON.parse(f.dataset.json || '{}'); } catch {}
+      const n = (d.ann || []).length, sc = new Set((d.ann || []).map(a => a.sc).filter(Boolean)).size;
+      f.innerHTML = `<button type="button" class="kc-pdfc" data-openpdf><span class="kc-pdfi">PDF</span><span class="kc-pdft"><b>${escH(d.name || 'PDF')}</b><small>${n ? `${n} ${n === 1 ? 'not' : 'noter'}${sc ? ` i ${sc} ${sc === 1 ? 'scen' : 'scener'}` : ''}` : 'Inga noter än'} · Öppna och anteckna</small></span><span class="kc-pdfg">›</span></button>`;
+      f.querySelector('[data-openpdf]').onclick = e => { e.preventDefault(); o.openPdf?.(f); };
+    });
     root.querySelectorAll('span.kc-aud audio:not([src])').forEach(au => { const id = au.parentNode.dataset.aud; o.image?.(id).then(u => { if (u) au.src = u; }); });
   }
   hydrate();

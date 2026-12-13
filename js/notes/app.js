@@ -1,7 +1,7 @@
 /* ANTECKNINGAR – KC:s egen anteckningsapp, byggd som Apple Notes: mappar, lista och skrivyta bredvid varandra.
    KC-anteckningar ligger som Markdown på respektive kontos Drive (jobb på Bigster, privat på det privata kontot).
    Apple Notes finns kvar som ett arkiv man läser i och kan flytta in anteckningar från. */
-import { S, api, on, parseRoute, emit, esc, relTime, notes as appleNotes, cleanName, modeCls, toast, MONTHS, loadNoteText, notesUrl, richText, noteByTitle, claudeUrl } from '../core.js';
+import { S, api, on, parseRoute, emit, esc, relTime, notes as appleNotes, cleanName, modeCls, toast, MONTHS, loadNoteText, notesUrl, richText, noteByTitle, claudeUrl, projects } from '../core.js';
 import { pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
 import * as st from './store.js';
@@ -9,6 +9,7 @@ import { createEditor, printableHtml } from './editor.js';
 import { titleOf } from './md.js';
 import * as lk from './lock.js';
 import * as tc from './tc.js';
+import * as pdfn from './pdfnotes.js';
 
 // ---------- smarta mappar och taggar (som i Apple Notes) ----------
 const smarts = () => S.data?.layouts?._KNSMART || [];
@@ -155,7 +156,7 @@ function list(box, src, id) {
       <button class="kn-ib kn-mback" data-mfolders aria-label="Mappar">${icon('left', 16)}</button>
       <div class="kn-lt"><b>${esc(folderLabel(f))}</b><small>${ns.length} ${ns.length === 1 ? 'anteckning' : 'anteckningar'}</small></div>
       ${f.startsWith('smart:') ? `<button class="kn-ib" data-editsmart title="Redigera den smarta mappen" aria-label="Redigera">${icon('edit', 15)}</button>` : ''}
-      ${apple ? '' : `<button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>`}
+      ${apple ? '' : `<button class="kn-ib kn-pdfnew" data-newpdf title="Anteckna i en PDF (manus, schema …)" aria-label="Anteckna i en PDF"><span>PDF</span></button><button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>`}
     </div>
     <label class="kn-q">${icon('search', 14)}<input data-knq value="${esc(q)}" placeholder="Sök" aria-label="Sök i anteckningar">${q ? `<button data-qx aria-label="Rensa">${icon('x', 12)}</button>` : ''}</label>
     <div class="kn-items">${body}</div>`;
@@ -165,6 +166,7 @@ function list(box, src, id) {
   qi.onkeydown = e => { if (e.key === 'Escape') { setPref('kn_q', ''); emit('render'); } if (e.key === 'Enter') box.querySelector('.kn-it')?.click(); };
   box.querySelector('[data-qx]')?.addEventListener('click', () => { setPref('kn_q', ''); emit('render'); });
   box.querySelectorAll('[data-new]').forEach(b => b.onclick = () => newNote());
+  box.querySelector('[data-newpdf]')?.addEventListener('click', () => pdfPicker());
   box.querySelector('[data-editsmart]')?.addEventListener('click', () => smartDlg(smarts().find(x => x.id === f.slice(6))));
   box.querySelector('[data-unfold]').onclick = () => { setPref('kn_fold', false); emit('render'); };
   box.querySelector('[data-mfolders]').onclick = () => { setPref('kn_mview', 'folders'); emit('render'); };
@@ -225,6 +227,7 @@ function mount(box, src, id, md, locked) {
   if (box._tc && md) { const nm = tc.normalizeMd(md); if (nm !== md) { md = nm; tidy = true; } }
   E = createEditor(host, {
     md,
+    openPdf: fig => openPdf(box, src, id, fig),
     tc: () => (box._tc = tc.isTcNote(E?.el?.firstElementChild?.textContent || titleOf(md), tcPref())),
     onChange: m => {
       if (box._locked) {
@@ -245,6 +248,51 @@ function mount(box, src, id, md, locked) {
   toolbar(box, src, id);
   meta(box, src, id);
   if (tidy) setTimeout(() => E?.flush?.(true), 50);
+  if (OPEN_PDF && OPEN_PDF === (st.renamed[id] || id)) { OPEN_PDF = null; setTimeout(() => { const f = E?.el?.querySelector('figure.kc-pdf'); if (f) openPdf(box, src, id, f); }, 60); }
+}
+
+/* ---------- PDF-noter (som Scriptation) ---------- */
+let OPEN_PDF = null;
+async function openPdf(box, src, id, fig) {
+  let data = {}; try { data = JSON.parse(fig.dataset.json || '{}'); } catch {}
+  if (!data.file) return toast('PDF:en saknas');
+  toast('Öppnar ' + (data.name || 'PDF') + ' …');
+  const url = await st.imageUrl(src, data.file);
+  if (!url) return toast('Kunde inte hämta PDF:en från Drive');
+  const apply = d => { if (!E) return; const md = pdfn.writeMd(E.getMd(), d); remount(box, src, id, md); };
+  pdfn.open({ url, data, title: data.name, toast, onSave: apply, onClose: apply });
+}
+const guessTag = name => { const pre = String(name).toUpperCase().split(/[_\s.-]/)[0]; const p = projects().find(x => x.tag.replace('#', '') === pre || String(x.cfg?.short || '').toUpperCase() === pre); return p ? p.tag : ''; };
+function pdfPicker() {
+  const f0 = folderPref(), srcs = st.noteSources();
+  if (!srcs.length) return toast('Koppla ett konto först (Inställningar)');
+  const virt = /^(tag|smart):/.test(f0);
+  let src = f0 !== 'alla' && !virt && !f0.startsWith('apple') ? f0.split(':')[0] : (S.mode === 'privat' && srcs.some(s => s.id === 'privat') ? 'privat' : srcs[0].id);
+  if (!srcs.some(s => s.id === src)) src = srcs[0].id;
+  const fo = f0.includes(':') && !virt && !f0.startsWith('apple') ? f0.split(':').slice(1).join(':') : '';
+  const d = document.createElement('dialog'); d.className = 'kn-pdfdlg';
+  d.innerHTML = `<form method="dialog"><h3>Anteckna i en PDF</h3><p class="kn-mh">Välj ett manus, ett schema eller en annan PDF. Noterna sparas som en anteckning och kopplas till projektet.</p>
+    <label class="kn-q">${icon('search', 14)}<input data-pq placeholder="Sök PDF på Drive" aria-label="Sök PDF på Drive"></label>
+    <div class="kn-pl" data-pl><p class="kn-pw">Hämtar senaste PDF:er …</p></div>
+    <div class="kn-ma"><label class="btn">${icon('doc', 14)} Från datorn …<input type="file" accept="application/pdf,.pdf" hidden data-pf></label><span class="sp"></span><button value="x" class="btn">Avbryt</button></div></form>`;
+  document.body.appendChild(d); d.showModal();
+  d.addEventListener('close', () => d.remove());
+  const list = d.querySelector('[data-pl]');
+  const paint = fs => { const pdfs = fs.filter(f => /pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name)); list.innerHTML = pdfs.length ? pdfs.map((f, i) => `<button type="button" data-i="${i}"><span class="kc-pdfi">PDF</span><span><b>${esc(f.name)}</b><small>${esc(relTime(f.updated || f.modified || ''))}</small></span></button>`).join('') : '<p class="kn-pw">Inga PDF:er hittades.</p>'; list.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { d.close(); create(pdfs[+b.dataset.i]); }); };
+  api('driveRecent', { max: 40 }, false, src).then(r => paint(r.files || [])).catch(() => { list.innerHTML = '<p class="kn-pw">Kunde inte hämta från Drive. Sök eller välj från datorn.</p>'; });
+  const q = d.querySelector('[data-pq]');
+  q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(() => { const v = q.value.trim(); if (v.length < 2) return; list.innerHTML = '<p class="kn-pw">Söker …</p>'; api('driveSearch', { q: v + ' pdf', max: 25 }, false, src).then(r => r.files?.length ? r.files : api('driveSearch', { q: v, max: 25 }, false, src).then(x => x.files || [])).then(paint).catch(() => paint([])); }, 300); };
+  d.querySelector('[data-pf]').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; d.close(); toast('Laddar upp ' + f.name + ' …');
+    try { const fid = await st.uploadFile(src, f); create({ id: fid, name: f.name }); } catch (err) { toast('Kunde inte ladda upp – ' + (err.message || err)); }
+  };
+  function create(file) {
+    const nid = st.newNote(src, fo);
+    const md = pdfn.newNoteMd(file, guessTag(file.name));
+    st.edit(src, nid, { title: titleOf(md), content: md, excerpt: st.excerptOf(md) });
+    OPEN_PDF = nid;
+    location.hash = `#/anteckningar/${src}/${encodeURIComponent(nid)}`;
+  }
 }
 function remount(box, src, id, md) {
   const locked = box._locked;

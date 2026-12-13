@@ -48,6 +48,7 @@ export function mdToHtml(md) {
       while (i < lines.length && !/^```\s*$/.test(lines[i])) buf.push(lines[i++]);
       i++;
       if (fence[1] === 'ritning') out.push(`<figure class="kc-draw" contenteditable="false" data-json="${esc(buf.join('\n'))}"></figure>`);
+      else if (fence[1] === 'kcpdf') out.push(`<figure class="kc-pdf" contenteditable="false" data-json="${esc(buf.join('\n'))}"></figure>`);
       else out.push(`<pre>${esc(buf.join('\n'))}</pre>`);
       continue;
     }
@@ -157,6 +158,7 @@ export function htmlToMd(root) {
     else if (t === 'BLOCKQUOTE') out.push(inl(n).split('\n').map(x => '> ' + x).join('\n'));
     else if (t === 'PRE') out.push('```\n' + n.textContent.replace(/\n$/, '') + '\n```');
     else if (t === 'HR') out.push('---');
+    else if (t === 'FIGURE' && n.classList.contains('kc-pdf')) { if (n.dataset.json) out.push('```kcpdf\n' + n.dataset.json + '\n```'); }
     else if (t === 'FIGURE' && n.classList.contains('kc-draw')) { const j = n.dataset.json; if (j && j.length > 20) out.push('```ritning\n' + j + '\n```'); }
     else if (t === 'TABLE') {
       const rows = [...n.querySelectorAll('tr')].map(r => [...r.children].map(c => inl(c).replace(/\|/g, '\\|').replace(/\n+/g, ' ').trim()));
