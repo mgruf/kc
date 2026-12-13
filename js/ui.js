@@ -3,7 +3,7 @@ import {
   SET_SYNC_KEYS, pushSets, calPrefs, calPrefKey, setCalOrder, calColorOf, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
-  avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf,
+  avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { parseQuick } from './quickparse.js';
@@ -882,8 +882,8 @@ export async function toggleDone(id) {
   const t = (S.data?.tasks || []).find(x => x.id === id); if (!t) return;
   const done = !S.done[id];
   S.done[id] = done; emit('render');
-  try { await api('complete', { listId: t.listId, taskId: id, done }, true, t._src); if (done) afterComplete(t); }
-  catch { delete S.done[id]; emit('render'); toast('Kunde inte spara – försök igen'); }
+  try { await completeTask(t, done); if (done) afterComplete(t); }
+  catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
 }
 
 // ---------- vyhuvud ----------

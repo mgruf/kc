@@ -55,9 +55,22 @@ export async function api(action, params = {}, post = false, src = 'jobb') {
     const q = new URLSearchParams({ action, key: s.key, ...params });
     res = await fetch(`${s.url}?${q}`);
   }
-  const j = await res.json();
+  if (!res.ok) throw new Error('servern svarade ' + res.status);
+  const txt = await res.text();
+  let j; try { j = JSON.parse(txt); } catch { throw new Error(/too many|simultaneous|samtidiga/i.test(txt) ? 'Google är upptaget, försök igen om en stund' : 'oväntat svar från Google'); }
   if (!j.ok) throw new Error(j.error || 'fel');
   return j;
+}
+
+/** Bockar av eller återöppnar en uppgift. Försöker igen vid tillfälliga fel (nät, Google upptaget). */
+export async function completeTask(t, done) {
+  const call = () => api('complete', { listId: t.listId, taskId: t.id, done }, true, t._src || 'jobb');
+  try { const r = await call(); if (r.listId) t.listId = r.listId; return r; }
+  catch (e) {
+    if (/nyckel|ej kopplad|finns inte/i.test(e.message)) throw e;
+    await new Promise(r => setTimeout(r, 1500));
+    const r = await call(); if (r.listId) t.listId = r.listId; return r;
+  }
 }
 
 // Slår ihop källorna. Varje sak får _src så att ändringar går till rätt konto.

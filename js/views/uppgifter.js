@@ -4,6 +4,7 @@ import {
   S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
+  completeTask,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -830,24 +831,24 @@ async function completeAny(id) {
   const t = findOpen(id); if (!t) return;
   if (recurOf(t)) return completeRecurring(id);
   S.done[id] = true; emit('render');
-  try { await api('complete', { listId: t.listId, taskId: id, done: true }, true, t._src); }
-  catch { delete S.done[id]; emit('render'); toast('Kunde inte spara'); }
+  try { await completeTask(t, true); }
+  catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
 }
 async function completeRecurring(id) {
   const t = findOpen(id); if (!t) return;
   if (S.done[id]) {   // ångra innan nästa skapats är inte möjligt – återöppna bara
     delete S.done[id]; emit('render');
-    try { await api('complete', { listId: t.listId, taskId: id, done: false }, true, t._src); } catch {}
+    try { await completeTask(t, false); } catch {}
     return;
   }
   S.done[id] = true; emit('render');
-  try { await api('complete', { listId: t.listId, taskId: id, done: true }, true, t._src); await afterComplete(t); }
-  catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte spara – ' + e.message); }
+  try { await completeTask(t, true); } catch (e) { delete S.done[id]; emit('render'); return toast('Kunde inte bocka av – ' + e.message); }
+  await afterComplete(t);
 }
 async function reopen(id) {
   const t = doneList().find(x => x.id === id); if (!t) return;
   UNDONE[id] = true; emit('render');
-  try { await api('complete', { listId: t.listId, taskId: id, done: false }, true, t._src || 'jobb'); toast('Återöppnad'); await refresh(); delete UNDONE[id]; }
+  try { await completeTask(t, false); toast('Återöppnad'); await refresh(); delete UNDONE[id]; }
   catch (e) { delete UNDONE[id]; emit('render'); toast('Kunde inte återöppna – ' + e.message); }
 }
 
