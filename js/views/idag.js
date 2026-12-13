@@ -190,11 +190,11 @@ export function render(el) {
       ${(() => { const n = inboxCount(); return numTile('inbox', 'Inkorg', n, n ? 'att gå igenom' : 'inkorg noll', '#/inkorg'); })()}
       ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
       ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
+      ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${mf ? `<div class="bt bt-mf" data-bt="follow">${mf}</div>` : ''}
       ${f.length ? `<section class="bt bt-need" data-bt="need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3><span class="mp-n">${f.length}</span><span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför?">Vad tar jag först?</button></header><div class="bt-b">${fireRows}</div></section>` : ''}
       ${tile('todo', 'bt-todo r2', 'Att göra idag', 'check', tt.list.length, (todoRows.slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (todoRows.length > 3 ? `<a class="oc-more bt-more" data-n3="${todoRows.length - 3}" data-n9="${Math.max(0, todoRows.length - 9)}" href="#/uppgifter/idag"></a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
       ${tile('cal', 'bt-cal r2', 'Dagen', 'calendar', 0, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
-      ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${privOn ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
       ${projTiles()}
       ${noteTile()}
@@ -333,6 +333,8 @@ function noteTile() {
 function pack(el) {
   const g = el.querySelector('.bn'); if (!g) return;
   const run = () => {
+    // Mac: rutorna följer fasta storleksmallar i CSS (Mathias 2026-12-13), ingen höjd efter innehåll.
+    if (matchMedia('(min-width: 900px)').matches) { g.querySelectorAll(':scope > .bt, :scope > .bt-wrap > .bt').forEach(b => { b.style.gridRowEnd = ''; b.style.alignSelf = ''; }); return; }
     const gap = parseFloat(getComputedStyle(g).columnGap) || 14;
     const tiles = [...g.querySelectorAll(':scope > .bt, :scope > .bt-wrap > .bt')];
     tiles.forEach(b => { b.style.gridRowEnd = ''; b.style.alignSelf = 'start'; });
