@@ -1495,3 +1495,47 @@ html { touch-action: manipulation; }
   .kne-doc p > .kc-tc.lead:first-child, .kne-doc p > mark:first-child > .kc-tc.lead:first-child { position: static; width: auto; display: flex; margin: 0 0 2px; width: max-content; }
 }
 @media (max-width: 899px) { .kne-doc .kc-tc.lead i { flex-basis: auto; font-size: inherit; padding: 0; } }
+
+/* ---------- Sidopanelen till höger (Claude, Dagen, Väntar): grå som resten, upphöjda rutor, följsam bredd (Mathias 2026-12-13) ---------- */
+:root { --clw: clamp(320px, 25vw, 420px); }
+.cl { --up-bg: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.22)); --up-bd: 1px solid rgba(255,255,255,.75); --up-sh: 0 1px 2px rgba(18,18,20,.06), 0 6px 18px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9);
+  background: var(--canvas, #F2F2F5) !important; box-shadow: -1px 0 0 rgba(18,18,20,.07) !important; border-left: 0 !important; }
+:root.dark .cl, [data-theme=dark] .cl { --up-bg: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); --up-bd: 1px solid rgba(255,255,255,.08); --up-sh: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); box-shadow: -1px 0 0 rgba(255,255,255,.07) !important; }
+.cl > header { box-shadow: none !important; height: 54px !important; padding: 0 10px 0 12px !important; }
+.cl header .dk-tabs { flex: 1; min-width: 0; background: rgba(18,18,20,.055); border-radius: 10px; padding: 2px; box-shadow: inset 0 1px 2px rgba(18,18,20,.06); }
+.cl header .dk-tabs button { flex: 1; justify-content: center; min-width: 0; height: 28px !important; border-radius: 8px !important; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.cl header .dk-tabs button.on { background: var(--up-bg), #fff !important; box-shadow: 0 1px 2px rgba(18,18,20,.1), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+:root.dark .cl header .dk-tabs button.on, [data-theme=dark] .cl header .dk-tabs button.on { background: #2C2C2E !important; }
+.cl header .sp { display: none; }
+.cl-ctx { padding: 0 16px 8px !important; font-size: 12px !important; }
+.cl-body { padding: 4px 12px 14px !important; gap: 12px !important; }
+.cl-empty { margin: 4px 0 0 !important; padding: 16px 16px 14px; border-radius: 18px; background: var(--up-bg); border: var(--up-bd); box-shadow: var(--up-sh); }
+.cl-hi { font: 650 17px/1.3 var(--font, system-ui) !important; letter-spacing: -.01em; margin: 0 0 4px !important; }
+.cl-sub { font-size: 13px !important; color: var(--ink-3) !important; }
+.cl-a { font: 14.5px/1.55 var(--font, system-ui) !important; padding: 12px 14px; border-radius: 16px; background: var(--up-bg); border: var(--up-bd); box-shadow: var(--up-sh); }
+.cl-a.cl-wait { padding: 12px 14px; align-self: flex-start; }
+.cl-u { background: rgba(18,18,20,.06) !important; box-shadow: inset 0 1px 2px rgba(18,18,20,.06); }
+.cl-act { background: rgba(18,18,20,.03) !important; box-shadow: inset 0 1px 3px rgba(18,18,20,.07) !important; }
+.cl-sug { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px !important; }
+.cl-sug button { background: var(--up-bg) !important; border: var(--up-bd) !important; box-shadow: var(--up-sh) !important; border-radius: 12px !important; padding: 10px 12px !important; text-align: left; font-weight: 500; }
+.cl-note { padding: 10px 12px; border-radius: 12px; background: rgba(18,18,20,.03); box-shadow: inset 0 1px 3px rgba(18,18,20,.06); }
+.cl-form { margin: 0 12px !important; border-radius: 16px !important; background: var(--up-bg), #fff !important; box-shadow: var(--up-sh) !important; border: var(--up-bd); }
+:root.dark .cl-form, [data-theme=dark] .cl-form { background: #1C1C1E !important; }
+.cl-form:focus-within { box-shadow: var(--up-sh), 0 0 0 3px color-mix(in srgb, var(--claude, #D97757) 22%, transparent) !important; }
+/* Dagen och Väntar: varje grupp som en upphöjd ruta med hårfina linjer mellan raderna. */
+.cl .dk-body { padding: 4px 12px 30px !important; }
+.cl .dk-h { margin: 14px 4px 6px !important; text-transform: none; }
+.cl .dk-body > .dk-ev, .cl .dk-body > .item, .cl .dk-body > .dk-empty { background: var(--up-bg); border-left: var(--up-bd); border-right: var(--up-bd); margin: 0; border-radius: 0; }
+.cl .dk-body > .dk-h + .dk-ev, .cl .dk-body > .dk-h + .item, .cl .dk-body > .dk-h + .dk-empty { border-top: var(--up-bd); border-radius: 16px 16px 0 0; }
+.cl .dk-body > .dk-ev:has(+ .dk-h), .cl .dk-body > .item:has(+ .dk-h), .cl .dk-body > .dk-empty:has(+ .dk-h), .cl .dk-body > .dk-ev:last-child, .cl .dk-body > .item:last-child, .cl .dk-body > .dk-empty:last-child { border-bottom: var(--up-bd); border-radius: 0 0 16px 16px; box-shadow: 0 6px 14px -6px rgba(18,18,20,.10); }
+.cl .dk-body > .dk-h + .dk-ev:has(+ .dk-h), .cl .dk-body > .dk-h + .item:has(+ .dk-h), .cl .dk-body > .dk-h + .dk-empty:has(+ .dk-h), .cl .dk-body > .dk-h + :is(.dk-ev, .item, .dk-empty):last-child { border-radius: 16px; }
+.cl .dk-body > .item { padding: 10px 12px !important; border-top: 0; box-shadow: inset 0 -.5px 0 rgba(18,18,20,.08); }
+.cl .dk-body > .dk-ev { padding: 9px 12px; }
+.cl .dk-body > .dk-empty { padding: 12px 14px; }
+/* Mellan 900 och 1279 px lägger sig panelen som ett flytande kort ovanpå i stället för att trycka ihop vyn. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  body.cl-open main { margin-right: 0 !important; }
+  .cl { top: 8px !important; right: 8px !important; bottom: 8px !important; height: auto !important; width: min(380px, calc(100vw - 96px)) !important; border-radius: 20px !important; box-shadow: 0 20px 50px rgba(18,18,20,.18), 0 0 0 1px rgba(18,18,20,.06) !important; }
+}
+@media (min-width: 1280px) { body.cl-open main { margin-right: var(--clw) !important; } .cl { width: var(--clw) !important; } }
+@media (max-width: 899px) { .cl { border-radius: 22px 22px 0 0 !important; box-shadow: 0 -10px 40px rgba(18,18,20,.18) !important; } }
