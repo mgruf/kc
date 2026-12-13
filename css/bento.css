@@ -1275,3 +1275,19 @@ html { touch-action: manipulation; }
 .ksetbar button.on[style*="--sc"] .ksb-dot { background: rgba(255,255,255,.85); }
 .kse-col i { width: 14px; height: 14px; border-radius: 50%; display: block; }
 .kset-dlg { position: relative; }
+
+/* Uppgifter på Mac: två rader rutor, Inkorg först med svepkort, samma upphöjda rutor på grått som Idag (Mathias 2026-12-13). */
+@media (min-width: 900px) {
+  .v-uppgifter nav.tpdt { grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 10px; margin: 6px 0 20px; }
+  .v-uppgifter .tpdt-t { position: relative; min-height: 78px; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 18px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9); }
+  .v-uppgifter .tpdt-t:hover { background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,.35)); }
+  .v-uppgifter .tpdt-t.on { background: var(--rc); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--rc) 30%, transparent); }
+  :root.dark .v-uppgifter .tpdt-t:not(.on), [data-theme=dark] .v-uppgifter .tpdt-t:not(.on) { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border-color: rgba(255,255,255,.08); box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); }
+  .tpdt-in .tpdt-a { position: absolute; inset: 0; border-radius: inherit; z-index: 0; }
+  .tpdt-in > :not(.tpdt-a) { position: relative; z-index: 1; pointer-events: none; }
+  .tpdt-in .tpdt-l { grid-column: 1; }
+  .tpdt-in .tpdt-go { pointer-events: auto; grid-column: 2; justify-self: end; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 0; border-radius: 8px; background: var(--ink); color: var(--canvas, #fff); font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; cursor: pointer; }
+  .tpdt-in.on .tpdt-go { background: #fff; color: var(--rc); }
+  .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); }
+  .tpdt-in.on b { color: #fff; }
+}

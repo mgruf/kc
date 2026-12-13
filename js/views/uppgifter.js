@@ -192,12 +192,17 @@ const TILE_DEF = {
   utandatum: ['Utan datum', 'minus', '#8A8A92'], projekt: ['Projekt', 'folder', '#00A3C4'], klart: ['Avklarade', 'done', '#00B386'],
   senare: ['Visas senare', 'clock', '#8A8A92'], granska: ['Granska', 'done', '#5856D6'],
 };
-const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'vantar', 'forsenade', 'klart'];
-const tileKeys = () => (cfg().tiles || DEF_TILES).filter(validKey);
+/* Två rader rutor på Mac (Mathias dec 2026): Inkorg först (med svepkort), smarta listor och statusarna Fokus, Svara, Delegerad, Väntar på och Framtiden. */
+const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'forsenade', 'status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid', 'klart'];
+const ST_IC = { fokus: 'target', nasta: 'right', planerad: 'calendar', svara: 'chat', delegerad: 'people', vantar: 'clock', framtid: 'horizon' };
+const ST_TILES = ['status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid'];
+const tileKeys = () => { const c = cfg(); let t = c.tiles || DEF_TILES;
+  if (c.tiles && !c.tv2) { t = t.map(k => k === 'vantar' ? 'status:vantar' : k); const kl = t.includes('klart'); t = [...t.filter(k => k !== 'klart'), ...ST_TILES.filter(k => !t.includes(k) && !(c.hide || []).includes(k)), ...(kl ? ['klart'] : [])]; }
+  return [...new Set(t)].filter(validKey); };
 const validKey = k => TILE_DEF[k] || (cfg().smart || []).some(s => 'smart:' + s.id === k) || k.startsWith('status:') && statuses().some(s => 'status:' + s.id === k) || k.startsWith('lista:') && (S.data?.taskLists || []).some(l => 'lista:' + l.id === k) || k.startsWith('tagg:');
 const hiddenKeys = () => cfg().hide || ['vecka', 'utandatum', 'flaggade'];
 const tileInfo = k => { if (TILE_DEF[k]) return TILE_DEF[k];
-  if (k.startsWith('status:')) { const s = statuses().find(x => 'status:' + x.id === k); return [s?.name || 'Status', 'target', s?.col || '#8A8A92']; }
+  if (k.startsWith('status:')) { const s = statuses().find(x => 'status:' + x.id === k); return [s?.name || 'Status', ST_IC[s?.id] || 'target', s?.col || '#8A8A92']; }
   if (k.startsWith('lista:')) { const l = (S.data?.taskLists || []).find(x => 'lista:' + x.id === k); return [l ? cleanName(l.title) : 'Lista', 'all', l ? listColor(l) : '#8A8A92']; }
   if (k.startsWith('tagg:')) { const g = '#' + k.slice(5).toUpperCase(); return [projects().find(x => x.tag === g)?.cfg?.name || g.slice(1), 'folder', tagColor(g)]; } const s = (cfg().smart || []).find(x => 'smart:' + x.id === k); return [s?.name || 'Smart lista', 'target', s?.color || '#5E5E63']; };
 const viewLayout = v => pref('t2_view:' + v.raw, v.raw === 'alla' || v.raw === 'projekt' ? 'tavla' : 'lista');
@@ -224,8 +229,9 @@ function deskTiles(v) {
   const cntK = k => k.includes(':') ? viewTasks(parseView(k)).length : cnt(k);
   const sm = [...Object.keys(TILE_DEF).filter(k => !tk.includes(k) && !hid.includes(k)), ...(cfg().smart || []).map(x => 'smart:' + x.id).filter(k => !tk.includes(k) && !hid.includes(k))]
     .map(k => { const [l, , c] = tileInfo(k); return chip(k, l, `<i class="tpdc-d" style="--tc:${c}"></i>`, cntK(k)); }).join('');
-  const inBar = inboxBar(v);
-  return `${inBar}<nav class="tpdt" aria-label="Smarta listor" style="--n:${tk.length}">${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}</nav>
+  const inb = inboxList(), inN = inb ? all.filter(t => t.listId === inb.id).length : 0, n = tk.length + (inb ? 1 : 0);
+  const inTile = inb ? `<div class="tpdt-t tpdt-in ${v.raw === 'lista:' + inb.id ? 'on' : ''} ${inN ? '' : 'empty'}" style="--rc:#00A3C4"><a class="tpdt-a" href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" aria-label="Inkorg"></a><span class="tpdt-ic">${icon('inbox', 15)}</span><b>${inN}</b><span class="tpdt-l">Inkorg</span>${inN ? `<button class="tpdt-go" data-tptriage title="Ge varje sak en plats med svepkort">${icon('right', 11)}Svepkort</button>` : ''}</div>` : '';
+  return `<nav class="tpdt" aria-label="Smarta listor" style="--n:${n};--cols:${Math.min(7, Math.ceil(n / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}</nav>
     ${filterRows(v, { sm, ls, cx, grp })}`;
 }
 /* ---------- ! Status, # Projekt, @ Personer: tre rader under rutorna (dec 2026) ---------- */
@@ -636,7 +642,7 @@ function bind(el, v) {
   el.querySelectorAll('[data-rvevery]').forEach(s => s.onchange = () => { const c = structuredClone(cfg()); c.review ||= {}; c.review[s.dataset.rvevery] = { ...revOf(s.dataset.rvevery), every: +s.value }; saveCfg(c); });
   el.querySelectorAll('[data-tpseq]').forEach(b => b.onclick = () => { const g = b.dataset.tpseq, c = structuredClone(cfg()); c.seq = (c.seq || []).includes(g) ? c.seq.filter(x => x !== g) : [...(c.seq || []), g]; saveCfg(c); toast(c.seq.includes(g) ? 'I ordning – bara nästa steg syns i Idag och listorna' : 'Fritt – alla uppgifter syns'); });
   el.querySelectorAll('[data-trow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.trow, o = !rowOpen(k); setPref('t2_row:' + k, o); b.setAttribute('aria-expanded', o); b.textContent = o ? 'Färre' : '+' + b.previousElementSibling.querySelectorAll('.tpdc').length; b.previousElementSibling.classList.toggle('open', o); });
-  el.querySelectorAll('[data-tpin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.tpin, c = structuredClone(cfg()), tk = tileKeys(); c.tiles = tk.includes(k) ? tk.filter(x => x !== k) : [...tk, k]; c.hide = (c.hide || hiddenKeys()).filter(x => x !== k); saveCfg(c); toast(tk.includes(k) ? 'Lossad från översta raden' : 'Fäst i översta raden'); });
+  el.querySelectorAll('[data-tpin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const k = b.dataset.tpin, c = structuredClone(cfg()), tk = tileKeys(); c.tiles = tk.includes(k) ? tk.filter(x => x !== k) : [...tk, k]; c.tv2 = true; c.hide = (c.hide || hiddenKeys()).filter(x => x !== k); saveCfg(c); toast(tk.includes(k) ? 'Lossad från översta raden' : 'Fäst i översta raden'); });
   el.querySelector('.tpr-fler')?.addEventListener('toggle', e => setPref('t2_fler', e.target.open));
   el.querySelector('.tpmrows')?.addEventListener('toggle', e => setPref('t2_mrows', e.target.open));
   el.querySelectorAll('[data-tptriage]').forEach(b => b.onclick = () => { const inb = inboxList(); if (inb) openTaskDeck(allOpen().filter(t => t.listId === inb.id)); });
@@ -1172,7 +1178,7 @@ function editTiles() {
     else if (b.dataset.tedit) { d.close(); editSmart(b.dataset.tedit); }
     else if (b.hasAttribute('data-tnew')) { d.close(); editSmart(null); }
     else if (b.hasAttribute('data-treset')) { tiles = DEF_TILES.slice(); hide = ['vecka', 'utandatum', 'flaggade']; draw(); }
-    else if (b.hasAttribute('data-tsave')) { const c = structuredClone(cfg()); c.tiles = tiles; c.hide = hide; c.statuses = sts.filter(s => s.name.trim()).map(s => ({ ...s, name: s.name.trim() })); saveCfg(c); }
+    else if (b.hasAttribute('data-tsave')) { const c = structuredClone(cfg()); c.tiles = tiles; c.hide = hide; c.tv2 = true; c.statuses = sts.filter(s => s.name.trim()).map(s => ({ ...s, name: s.name.trim() })); saveCfg(c); }
   });
   draw(); d.showModal();
 }
