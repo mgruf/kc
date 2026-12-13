@@ -8,6 +8,7 @@ import * as st from './store.js';
 import { createEditor, printableHtml } from './editor.js';
 import { titleOf } from './md.js';
 import * as lk from './lock.js';
+import * as tc from './tc.js';
 
 // ---------- smarta mappar och taggar (som i Apple Notes) ----------
 const smarts = () => S.data?.layouts?._KNSMART || [];
@@ -217,8 +218,14 @@ function mount(box, src, id, md, locked) {
   const host = box.querySelector('.kn-host'); host.innerHTML = '';
   box._locked = locked;
   let chain = Promise.resolve();
+  // Klippnotes: tidskoderna snyggas till direkt när anteckningen öppnas.
+  const tcPref = () => { const m = pref('kn_tc', {}); return m[st.renamed[id] || id] ?? m[id]; };
+  box._tc = tc.isTcNote(titleOf(md), tcPref());
+  let tidy = false;
+  if (box._tc && md) { const nm = tc.normalizeMd(md); if (nm !== md) { md = nm; tidy = true; } }
   E = createEditor(host, {
     md,
+    tc: () => (box._tc = tc.isTcNote(E?.el?.firstElementChild?.textContent || titleOf(md), tcPref())),
     onChange: m => {
       if (box._locked) {
         chain = chain.then(() => lk.lock(m)).then(c => st.edit(src, id, { title: titleOf(m), content: c, excerpt: 'Låst anteckning' })).catch(() => toast('Kunde inte kryptera. Lås upp anteckningen igen.'));
@@ -237,6 +244,17 @@ function mount(box, src, id, md, locked) {
   });
   toolbar(box, src, id);
   meta(box, src, id);
+  if (tidy) setTimeout(() => E?.flush?.(true), 50);
+}
+function remount(box, src, id, md) {
+  const locked = box._locked;
+  if (E) { E.destroy(); E = null; }
+  mount(box, src, id, md, locked);
+  E?.flush?.(true);
+}
+function download(name, text, type = 'text/plain') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+  a.download = name.replace(/[\\/:*?"<>|#]+/g, ' ').replace(/\s+/g, ' ').trim(); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 /* Ljudinspelning som i Apple Notes: tryck för att starta, tryck igen för att stoppa. Sparas som ljudfil i _bilagor. */
@@ -436,6 +454,11 @@ function toolbar(box, src, id, waiting) {
         <button type="button" data-chk="sort">${icon('down', 14)} Flytta avbockade nederst</button>
         <button type="button" data-chk="none">${icon('repeat', 14)} Avbocka alla</button>
         <button type="button" data-chk="all">${icon('done', 14)} Bocka alla</button>
+        <hr><button type="button" data-tcon>${svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/>').replace(/"19"/g, '"14"')} <span>${box._tc ? 'Tidskoder: på' : 'Tidskoder: av'}</span></button>
+        ${box._tc ? `<button type="button" data-tcsort>${icon('down', 14)} Sortera efter tidskod</button>
+        <button type="button" data-tcavid>${icon('doc', 14)} Markörer till Avid …</button>
+        <button type="button" data-tccsv>${icon('doc', 14)} Tidskoder som CSV</button>
+        <label class="kn-tcstart">Tidslinjen börjar på <input data-tcstart value="${esc(pref('tc_start', '00:00:00:00'))}" inputmode="numeric" spellcheck="false"></label>` : ''}
         <hr><button type="button" data-lock>${LOCK_IC.replace(/12/g, '14')} <span>${box._locked ? 'Ta bort lås' : 'Lås anteckning'}</span></button>
         ${lk.unlocked() ? `<button type="button" data-lockall>${LOCK_IC.replace(/12/g, '14')} Lås alla nu</button>` : ''}
         <button type="button" data-move>${icon('folder', 14)} Flytta till mapp …</button>
@@ -461,6 +484,16 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-att]').onchange = e => { E?.attach([...e.target.files]); e.target.value = ''; };
   tb.querySelector('[data-rec]').onclick = e => toggleRec(e.currentTarget);
   tb.querySelector('[data-lock]').onclick = () => { close(); toggleLock(box, src, id); };
+  tb.querySelector('[data-tcon]').onclick = () => {
+    close(); const m = { ...pref('kn_tc', {}) }; m[st.renamed[id] || id] = !box._tc; setPref('kn_tc', m);
+    const md = E?.getMd() || ''; remount(box, src, id, md);
+    toast(box._tc ? 'Tidskoder på – skriv t.ex. 01.02.30 eller 06.00 ca' : 'Tidskoder av');
+  };
+  tb.querySelector('[data-tcsort]')?.addEventListener('click', () => { close(); if (!E) return; remount(box, src, id, tc.sortMd(E.getMd())); toast('Sorterad efter tidskod'); });
+  tb.querySelector('[data-tcstart]')?.addEventListener('change', e => { const v = e.target.value.trim(); if (tc.parse(v)) setPref('tc_start', v.split(/[.:]/).map(x => x.padStart(2, '0')).concat(['00', '00', '00', '00']).slice(0, 4).join(':')); else toast('Skriv starttiden som 01:00:00:00'); });
+  tb.querySelector('[data-tcstart]')?.addEventListener('click', e => e.stopPropagation());
+  tb.querySelector('[data-tcavid]')?.addEventListener('click', () => { close(); if (!E) return; const md = E.getMd(); if (!tc.list(md).length) return toast('Inga tidskoder i anteckningen'); download(`${n().title} – Avid-markörer.txt`, tc.avidMarkers(md, { start: pref('tc_start', '00:00:00:00'), user: 'KC' })); toast('Importera i Avid: Markers-fönstret → högerklick → Import Markers'); });
+  tb.querySelector('[data-tccsv]')?.addEventListener('click', () => { close(); if (!E) return; download(`${n().title} – tidskoder.csv`, '\ufeff' + tc.csv(E.getMd()), 'text/csv'); });
   tb.querySelector('[data-lockall]')?.addEventListener('click', () => { close(); lk.lockAll(); toast('Alla låsta anteckningar är låsta'); });
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();

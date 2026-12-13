@@ -23,11 +23,17 @@ function inline(s) {
   // Annoteringar med pennan: överstrykning, färgad understrykning och inringat.
   t = t.replace(/==([^=]+)==/g, '<mark data-k="y">$1</mark>').replace(/&lt;mark k=(\w+)&gt;([\s\S]*?)&lt;\/mark&gt;/g, '<mark data-k="$1">$2</mark>')
     .replace(/&lt;ring k=(\w+)&gt;([\s\S]*?)&lt;\/ring&gt;/g, '<span class="kc-ring" data-k="$1">$2</span>').replace(/&lt;u k=(\w+)&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u data-k="$1">$2</u>');
+  // Tidskoder (00:01:30, ~00:06:00, 01:11:11–01:11:45) som brickor. Formen skapas av js/notes/tc.js i klippnotes.
+  t = t.replace(/(^|[\s(>])(~?)(\d{2}:\d{2}:\d{2}(?::\d{2})?)(?:–(\d{2}:\d{2}:\d{2}(?::\d{2})?))?(?=[\s,.;!?)<]|$)/g, (m, a, ap, st, en) => `${a}${tcChip(ap, st, en)}`);
   // #taggar som i Apple Notes (måste börja med en bokstav, så att #1 och färgkoder inte blir taggar).
   t = t.replace(/(^|[\s(>])#(?![0-9A-Fa-f]{6}\b|[0-9A-Fa-f]{3}\b)([A-Za-zÅÄÖåäöÉéÜü][\wÅÄÖåäöÉéÜü-]*)/g, '$1<span class="kc-tag">#$2</span>');
   t = t.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${codes[i]}</code>`);
   return t;
 }
+export function tcChip(ap, st, en, lead) {
+  return `<span class="kc-tc${ap ? ' ca' : ''}${lead ? ' lead' : ''}" contenteditable="false" data-tc="${st}" title="Klicka för att kopiera tidskoden">${ap ? '<em>~</em>' : ''}<b>${st}</b>${en ? `<i>–${en}</i>` : ''}</span>`;
+}
+const leadTc = h => /^((?:<mark[^>]*>|<b>)?)<span class="kc-tc/.test(h) ? h.replace(/^((?:<mark[^>]*>|<b>)?)<span class="kc-tc/, '$1<span class="kc-tc lead').replace(/<\/span> /, '</span>') : h;
 const listRe = /^(\s*)([-*+]|\d+[.)])\s+(\[( |x|X)\]\s+)?(.*)$/;
 export function mdToHtml(md) {
   const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
@@ -70,7 +76,7 @@ export function mdToHtml(md) {
     // Stycke: rader fram till tom rad eller annat block.
     const buf = [l]; i++;
     while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|>|\|)/.test(lines[i]) && !listRe.test(lines[i]) && !/^(-{3,}|\*{3,})\s*$/.test(lines[i])) buf.push(lines[i++]);
-    out.push(`<p>${buf.map(inline).join('<br>')}</p>`);
+    out.push(`<p>${buf.map(x => leadTc(inline(x))).join('<br>')}</p>`);
   }
   return out.join('') || '<p><br></p>';
 }
@@ -108,6 +114,7 @@ function inl(node) {
     else if (t === 'IMG') s += n.dataset.kcimg ? `![${n.alt || ''}](kc-bild:${n.dataset.kcimg})` : (/^https?:/.test(n.getAttribute('src') || '') ? `![${n.alt || ''}](${n.getAttribute('src')})` : '');
     else if (t === 'A' && n.dataset.att) s += `[${n.textContent.replace(/[\[\]]/g, '')}](kc-fil:${n.dataset.att})`;
     else if (t === 'SPAN' && n.dataset.aud) s += `[${(n.querySelector('small')?.textContent || 'Inspelning').replace(/[\[\]]/g, '')}](kc-ljud:${n.dataset.aud})`;
+    else if (t === 'SPAN' && n.classList.contains('kc-tc')) { const nx = n.nextSibling, ns = nx?.nodeType === 3 ? nx.nodeValue.replace(/\u200b/g, '') : null; s += n.textContent + (!nx || (ns !== null && (!ns || /^[\s\u00a0,.;!?)]/.test(ns))) ? '' : ' '); }
     else if (t === 'SPAN' && n.classList.contains('kc-tag')) s += n.textContent;
     else if (t === 'A') { if (n.dataset.wl) s += `[[${n.dataset.wl}]]`; else { const h = n.getAttribute('href') || '', x = c(); s += h && h !== x ? `[${x}](${h})` : x; } }
     else if (t === 'SPAN' && n.classList.contains('kc-chip')) s += n.textContent;

@@ -1473,3 +1473,25 @@ html { touch-action: manipulation; }
 .kn-sf-b .sp { flex: 1; }
 .kn-sf-c label { display: flex !important; flex-direction: row !important; justify-content: flex-start !important; align-items: center; gap: 8px; text-align: left; font-weight: 500; }
 .kn-sf-c input[type=checkbox] { width: 16px !important; height: 16px; margin: 0; flex: none; }
+
+/* ---------- Tidskoder i klippnotes (js/notes/tc.js) ---------- */
+.kne-doc .kc-tc { display: inline-flex; align-items: baseline; gap: 1px; padding: 1px 7px; margin: 0 1px; border-radius: 7px; background: #EDEDF0; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.08); font: 600 .86em/1.45 ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; color: #2F6BFF; cursor: copy; user-select: none; white-space: nowrap; vertical-align: .05em; transition: background .15s; }
+.kne-doc .kc-tc b { font-weight: 600; }
+.kne-doc .kc-tc em, .kne-doc .kc-tc i { font-style: normal; color: #6E6E78; font-weight: 500; }
+.kne-doc .kc-tc.ca { color: #8A6A00; background: #FFF4D6; }
+.kne-doc .kc-tc.copied { background: #2F6BFF; color: #fff; }
+.kne-doc .kc-tc.copied em, .kne-doc .kc-tc.copied i { color: #fff; }
+@media (hover: hover) { .kne-doc .kc-tc:hover { background: #E1E6F5; } .kne-doc .kc-tc.ca:hover { background: #FBEBC0; } }
+/* Rader som börjar med en tidskod: tidskoden i en egen kolumn, texten i linje bredvid. */
+.kne-doc p:has(> .kc-tc.lead:first-child), .kne-doc p:has(> mark:first-child > .kc-tc.lead:first-child), .kne-doc p:has(> b:first-child > .kc-tc.lead:first-child) { position: relative; padding-left: 8.4em; margin: .55em 0; }
+.kne-doc p > .kc-tc.lead:first-child, .kne-doc p > mark:first-child > .kc-tc.lead:first-child, .kne-doc p > b:first-child > .kc-tc.lead:first-child { position: absolute; left: 0; top: .12em; width: 7.6em; justify-content: flex-start; flex-wrap: wrap; row-gap: 0; }
+.kne-doc .kc-tc.lead i { flex-basis: 100%; font-size: .9em; line-height: 1.2; padding-bottom: 2px; }
+.kne-doc p:has(> .kc-tc.lead:first-child) + p:not(:has(.kc-tc.lead)) { padding-left: 8.4em; color: var(--ink-2, #3A3A40); }
+.kne-doc p:has(> .kc-tc.lead:first-child) { border-top: .5px solid rgba(0,0,0,.06); padding-top: .5em; }
+.kn-menu .kn-tcstart { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 12px; color: var(--ink-3, #6E6E78); }
+.kn-menu .kn-tcstart input { width: 96px; font: 500 12px ui-monospace, Menlo, monospace; padding: 4px 6px; border-radius: 6px; border: .5px solid rgba(0,0,0,.15); background: #fff; }
+@media (max-width: 899px) {
+  .kne-doc p:has(> .kc-tc.lead:first-child), .kne-doc p:has(> mark:first-child > .kc-tc.lead:first-child), .kne-doc p:has(> .kc-tc.lead:first-child) + p:not(:has(.kc-tc.lead)) { padding-left: 0; }
+  .kne-doc p > .kc-tc.lead:first-child, .kne-doc p > mark:first-child > .kc-tc.lead:first-child { position: static; width: auto; display: flex; margin: 0 0 2px; width: max-content; }
+}
+@media (max-width: 899px) { .kne-doc .kc-tc.lead i { flex-basis: auto; font-size: inherit; padding: 0; } }

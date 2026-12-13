@@ -1,7 +1,8 @@
 /* KC-anteckningar: skrivytan. Fungerar som i Apple Notes: första raden är titeln, format via Aa-menyn eller
    kortkommandon, checklistor man bockar av med ett tryck, tabeller, bilder, ritningar med Apple Pencil,
    [[länkar]] till andra anteckningar och rubriker som kan fällas ihop. Texten sparas som Markdown. */
-import { mdToHtml, htmlToMd } from './md.js';
+import { mdToHtml, htmlToMd, tcChip } from './md.js';
+import * as tcx from './tc.js';
 import * as draw from './draw.js';
 import * as annot from './annotate.js';
 
@@ -229,7 +230,45 @@ export function createEditor(host, o) {
     [/^#$/, 'h1'], [/^##$/, 'h2'], [/^###$/, 'h3'], [/^[-*•]$/, 'ul'], [/^1[.)]$/, 'ol'],
     [/^(-\s?)?\[\s?\]$/, 'chk'], [/^>$/, 'quote'], [/^```$/, 'pre'],
   ];
+  // Tidskoder i klippnotes: "06.00 ca " blir en bricka ~00:06:00 direkt när man skriver mellanslag.
+  function tcType() {
+    const s = sel(), n = s.anchorNode, b = curBlock();
+    if (!b || !s.isCollapsed || n?.nodeType !== 3 || b.closest('pre,h1,h2,h3,td,th')) return false;
+    const before = n.nodeValue.slice(0, s.anchorOffset).replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
+    const r0 = document.createRange(); r0.setStart(b, 0); r0.setEnd(n, 0);
+    const atStart = !r0.toString().replace(/[\u200b\s]/g, '') && !r0.cloneContents().querySelector?.('.kc-tc');
+    const prev = n.previousSibling;
+    const put = (from, html, lead) => {
+      const r = document.createRange(); r.setStart(n, from); r.setEnd(n, s.anchorOffset); r.deleteContents();
+      const tmp = document.createElement('span'); tmp.innerHTML = html; const chip = tmp.firstChild;
+      r.insertNode(chip); const sp = document.createTextNode(lead ? '\u200b' : '\u00a0'); chip.after(sp);
+      const rr = document.createRange(); rr.setStart(sp, 1); rr.collapse(true); s.removeAllRanges(); s.addRange(rr); save(); return true;
+    };
+    // "ca" eller ett bindestreck direkt efter brickan i början av raden.
+    if (prev?.classList?.contains('kc-tc') && prev.classList.contains('lead') && prev.nextSibling === n) {
+      if (/^\s*ca\.?\s$/i.test(before)) { if (!prev.classList.contains('ca')) { prev.classList.add('ca'); prev.insertAdjacentHTML('afterbegin', '<em>~</em>'); } }
+      else if (!/^\s*[-–:]\s$/.test(before)) return false;
+      const r = document.createRange(); r.setStart(n, 0); r.setEnd(n, s.anchorOffset); r.deleteContents(); n.nodeValue = '\u200b' + n.nodeValue.replace(/^[\s\u200b]+/, '');
+      const rr = document.createRange(); rr.setStart(n, 1); rr.collapse(true); s.removeAllRanges(); s.addRange(rr); return true;
+    }
+    if (atStart) {
+      const h = tcx.head(before.replace(/\s$/, '') + ' x');
+      if (h && !h.pre.trim() && before.length - before.trimStart().length < 2) {
+        const [st0, en] = h.tc.replace(/^~/, '').split('–');
+        return put(0, tcChip(h.tc.startsWith('~'), st0, en, true), true);
+      }
+    }
+    const raw = n.nodeValue.slice(0, s.anchorOffset).replace(/\u00a0/g, ' ');
+    const m = /(^|[\s(\u200b])(?:(ca\.?)\s+)?(\d{1,2}(?:[.:]\d{2}){1,3}) $/i.exec(raw);
+    if (m) { const t = tcx.parse(m[3]); if (t) return put(m.index + m[1].length, tcChip(!!m[2], tcx.fmt(t))); }
+    return false;
+  }
+  ed.addEventListener('click', e => {
+    const c = e.target.closest?.('.kc-tc'); if (!c || !ed.contains(c)) return;
+    navigator.clipboard?.writeText(c.dataset.tc).then(() => { c.classList.add('copied'); setTimeout(() => c.classList.remove('copied'), 900); o.toast?.('Kopierade ' + c.dataset.tc); }).catch(() => {});
+  });
   ed.addEventListener('input', e => {
+    if (e.inputType === 'insertText' && e.data === ' ' && o.tc?.() && tcType()) { changed(); return; }
     if (e.inputType === 'insertText' && e.data === ' ') {
       const b = curBlock(), s = sel();
       if (b && s.isCollapsed && !b.closest('li,pre,td,th')) {
@@ -270,7 +309,7 @@ export function createEditor(host, o) {
   ed.addEventListener('drop', e => { const files = [...(e.dataTransfer?.files || [])]; if (files.length) { e.preventDefault(); attach(files); } });
   function sanitizePaste() {
     ed.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(n => n.remove());
-    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up,a.kc-att,span.kc-aud,span.kc-tag,span.kc-ring') && a.name === 'class')) n.removeAttribute(a.name); }); });
+    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up,a.kc-att,span.kc-aud,span.kc-tag,span.kc-ring,span.kc-tc') && a.name === 'class')) n.removeAttribute(a.name); }); });
     ed.querySelectorAll('h4,h5,h6').forEach(h => { const n = document.createElement('h3'); n.innerHTML = h.innerHTML; h.replaceWith(n); });
   }
 
@@ -404,7 +443,7 @@ export function createEditor(host, o) {
     el: ed, state, setBlock, inline, indent, table, tableOp, link, linkNote, mark, checks, image, attach, audio, save,
     drawing: () => newDrawing(null),
     getMd: () => { normalize(); return htmlToMd(ed); },
-    flush: () => changed(true),
+    flush: (force) => { if (force) lastMd = null; changed(true); },
     focusEnd() { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel().removeAllRanges(); sel().addRange(r); },
     focusStart() { ed.focus(); const r = document.createRange(); r.setStart(ed.firstElementChild || ed, 0); r.collapse(true); sel().removeAllRanges(); sel().addRange(r); },
     destroy() { clearTimeout(t); sketch?.close(); wikiClose(); },
