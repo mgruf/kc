@@ -120,6 +120,8 @@ export function openTaskDeck(list) {
     };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   }
-  d.addEventListener('keydown', e => { if (e.target.closest('input')) return; const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (k && items[i]) { e.preventDefault(); fling(k); } });
+  // Piltangenter = svep. Lyssnar på hela dokumentet så att de fungerar även när fokus hamnat utanför kortet (t.ex. efter ett klick på en knapp).
+  const onKey = e => { if (!d.isConnected || !d.open) return document.removeEventListener('keydown', onKey, true); if (e.target.closest?.('input, textarea, select')) return; if (!/^Arrow/.test(e.key) || [...document.querySelectorAll('dialog[open]')].some(x => x !== d)) return; e.stopPropagation(); const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (k && items[i]) { e.preventDefault(); fling(k); } };
+  document.addEventListener('keydown', onKey, true);
   draw();
 }
