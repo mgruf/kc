@@ -1,7 +1,7 @@
 /* PROJEKT – alla projekt och projektsidan: översikt med widgets, produktion, uppgifter, anteckningar, personer, filer, samlingar. */
 import {
   S, api, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, shortDate, dayLabel, MONTHS, DAYS, relTime,
-  projects, activeProjects, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
+  projects, activeProjects, setTagColor, PICK_COLORS, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent } from '../ui.js';
 import { renderProduction, productionSummary } from './produktion.js';
@@ -76,13 +76,14 @@ function page(el, p, tab, rest) {
   el.style.setProperty('--pc', tagColor(p.tag));
   el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
     head(`<span class="ptag" style="--tc:${tagColor(p.tag)}">${esc(p.tag.slice(1))}</span>${esc(p.name)}`, [c.phase, c.client].filter(Boolean).map(esc).join(' · '),
-      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
+      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button><button class="btn icon pcolbtn" data-pcol title="Projektets färg" aria-label="Projektets färg"><i style="background:${tagColor(p.tag)}"></i></button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
     (tab === 'oversikt' ? statusStrip(p) : '') +
     `<nav class="ptabs">${tabs.map(([k, l]) => `<a href="#/projekt/${encodeURIComponent(p.tag)}/${k}" class="${k === tab ? 'on' : ''}">${l}${counts[k] ? `<span>${counts[k]}</span>` : ''}</a>`).join('')}</nav>
     <div class="ptab" id="ptab"></div>`;
   const box = $('#ptab', el);
   el.querySelector('[data-ptask]').onclick = () => openTask(null, { tag: p.tag });
   el.querySelector('[data-pteam]').onclick = () => openTeamAdd({ tag: p.tag });
+  el.querySelector('[data-pcol]').onclick = e => colorPop(e.currentTarget, p.tag);
   el.querySelector('[data-parch]').onclick = async () => {
     if (!arch && !confirm(`Arkivera ${p.name}? Det försvinner från sidomenyn och Idag men finns kvar under Projekt → Arkiv.`)) return;
     await setArchived(p.tag, !arch); if (!arch) location.hash = '#/projekt';
@@ -365,3 +366,17 @@ export function context(args) {
 }
 
 function safeCount(fn) { try { return fn(); } catch { return 0; } }
+
+/** Färgväljare för ett projekt: palett plus egen färg. Används på projektsidan och i Redigera projekt. */
+export function colorPop(anchor, tag) {
+  document.querySelector('.pcolpop')?.remove();
+  const pop = document.createElement('div'); pop.className = 'pcolpop';
+  const cur = tagColor(tag), own = S.data?.layouts?._PCOL?.[tag];
+  pop.innerHTML = `<div class="pcp-h">Färg för ${esc(tag.slice(1))}</div><div class="pcp-g">${PICK_COLORS.map(c => `<button data-c="${c}" class="${c.toLowerCase() === String(cur).toLowerCase() ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
+    <div class="pcp-f"><label>Egen <input type="color" value="${esc(cur)}"></label>${own ? '<button data-c="" class="pcp-auto">Automatisk</button>' : ''}</div>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(); pop.style.top = (r.bottom + 6 + scrollY) + 'px'; pop.style.left = Math.max(8, Math.min(innerWidth - 240, r.right - 230)) + 'px';
+  pop.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; setTagColor(tag, b.dataset.c); pop.remove(); };
+  pop.querySelector('input').onchange = e => { setTagColor(tag, e.target.value); pop.remove(); };
+  setTimeout(() => document.addEventListener('mousedown', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', off); } }), 0);
+}

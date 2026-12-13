@@ -39,7 +39,7 @@ export function manage(host, kind, onDone) {
     [...st.sel].forEach(t => { if (!all.some(r => r.tag === t)) st.sel.delete(t); });
     const selAct = act.filter(r => st.sel.has(r.tag)), selGone = gone.filter(r => st.sel.has(r.tag));
     const row = (r, off) => `<label class="tg-r ${off ? 'off' : ''} ${st.sel.has(r.tag) ? 'sel' : ''}"><input type="checkbox" data-tsel="${esc(r.tag)}" ${st.sel.has(r.tag) ? 'checked' : ''}>
-      <i class="tg-d" style="--tc:${tagColor(r.tag)}"></i><span class="tg-n"><b>${esc(r.name)}</b>${r.name.toUpperCase() !== r.tag.slice(1) ? `<em>${esc(r.tag)}</em>` : ''}${r.phase ? `<em>${esc(r.phase)}</em>` : ''}</span>
+      <i class="tg-d" style="--tc:${tagColor(r.tag)}" data-tcol="${esc(r.tag)}" title="Byt färg"></i><span class="tg-n"><b>${esc(r.name)}</b>${r.name.toUpperCase() !== r.tag.slice(1) ? `<em>${esc(r.tag)}</em>` : ''}${r.phase ? `<em>${esc(r.phase)}</em>` : ''}</span>
       <span class="tg-c" title="Öppna uppgifter">${r.n || ''}</span><span class="tg-c dim" title="Händelser och anteckningar">${r.ev + r.no || ''}</span>
       ${off ? `<span class="tg-why">${r.arch ? 'Arkiverad' : 'Dold'}</span>` : `<a class="tg-go" href="#/projekt/${encodeURIComponent(r.tag)}" title="Öppna">›</a>`}</label>`;
     const n = selAct.length + selGone.length;
@@ -64,6 +64,7 @@ export function manage(host, kind, onDone) {
   };
   el.addEventListener('toggle', e => { if (e.target.matches?.('.tg-gone')) st.open = e.target.open; }, true);
   el.onclick = async e => {
+    const col = e.target.closest('[data-tcol]'); if (col) { e.preventDefault(); return import('./projekt.js').then(m => m.colorPop(col, col.dataset.tcol)); }
     const b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-tdone')) { e.preventDefault(); st.sel.clear(); return onDone?.(); }
     if (b.dataset.tsort) { e.preventDefault(); st.sort = b.dataset.tsort; return draw(); }

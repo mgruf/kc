@@ -1223,5 +1223,29 @@ html { touch-action: manipulation; }
 /* ⌘K: ikoner framför Fånga (⌘, som appikonen) och Claude (gnistan) */
 .pres .k { display: inline-flex; align-items: center; gap: 7px; width: 96px !important; }
 .pk-ic { flex: none; width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 6px; font-style: normal; }
-.pk-cmd { background: linear-gradient(160deg, #2A2A2E, #121214); color: #FF5B45; font-size: 13px; font-weight: 600; line-height: 1; }
-.pk-cl { background: color-mix(in srgb, var(--claude, #D97757) 14%, transparent); color: var(--claude, #D97757); }
+.pk-cmd { color: #FF5B45; font-size: 15px; font-weight: 600; line-height: 1; }
+.pk-cl { color: var(--claude, #D97757); }
+
+/* Idag på Mac: rutorna ligger på grått och är upphöjda (Mathias 2026-12-13). Stansad väljs per ruta i Redigera rutor (.bt-in). */
+@media (min-width: 900px) {
+  .bento .bn > .bt:not(.bt-hero), .bento .bn > .bt-wrap > .bt, .bento .up .up-d, .bento .up > * { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)) !important; border: 1px solid rgba(255,255,255,.7) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 18px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9) !important; }
+  .bento .bn > .bt.bt-in:not(.bt-hero), .bento .bn > .bt-wrap > .bt.bt-in { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), inset 0 0 0 1px rgba(18,18,20,.03), 0 1px 0 rgba(255,255,255,.85) !important; }
+  :root.dark .bento .bn > .bt:not(.bt-hero), [data-theme=dark] .bento .bn > .bt:not(.bt-hero), :root.dark .bento .bn > .bt-wrap > .bt, [data-theme=dark] .bento .bn > .bt-wrap > .bt { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06) !important; }
+  :root.dark .bento .bn .bt.bt-in, [data-theme=dark] .bento .bn .bt.bt-in { background: rgba(0,0,0,.18) !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.4) !important; }
+  .bento .bn .bt[data-tint] { background-image: none; }
+}
+.bt-tools button[data-a="depth"].on { background: var(--ink); color: var(--canvas, #fff); }
+@media (min-width: 900px) { .bento .bn.editing > .bt, .bento .bn.editing > .bt-wrap > .bt { overflow: visible !important; } .bento .bn.editing .bt-tools { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% + 24px); right: -12px; } }
+/* Projektfärg (projektsidan och Redigera projekt) */
+.pcolbtn i { width: 14px; height: 14px; border-radius: 4px; display: block; }
+.tg-d[data-tcol] { cursor: pointer; width: 14px; height: 14px; border-radius: 4px; }
+.tg-d[data-tcol]:hover { box-shadow: 0 0 0 2px var(--canvas, #fff), 0 0 0 3.5px var(--tc); }
+.pcolpop { position: absolute; z-index: 1000; width: 230px; padding: 12px; border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 14px 40px rgba(0,0,0,.2), 0 0 0 1px rgba(0,0,0,.05); }
+.pcp-h { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 10px; }
+.pcp-g { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.pcp-g button { aspect-ratio: 1; border: 0; border-radius: 8px; background: var(--c); cursor: pointer; }
+.pcp-g button.on { box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--c); }
+.pcp-f { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.pcp-f label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.pcp-f input[type=color] { width: 28px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pcp-auto { border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 12.5px; cursor: pointer; }

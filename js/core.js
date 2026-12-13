@@ -244,7 +244,10 @@ export const relTime = iso => { const m = Math.round((Date.now() - new Date(iso)
 // ---------- taggar (enda färgen utöver rött) ----------
 export const TAG_RE = /#[0-9A-Za-zÅÄÖåäö_-]+/g;
 const TAG_COLORS = ['#2F6BFF', '#B14BF4', '#00B386', '#FF9F0A', '#FF2D78', '#00A3C4', '#5DB300', '#5856D6'];
-export const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
+/** Egen projektfärg (layout _PCOL, väljs på projektsidan) går före den automatiska. */
+export const setTagColor = async (tag, col) => { const l = { ...((S.data?.layouts || {})._PCOL || {}) }; if (col) l[tag] = col; else delete l[tag]; (S.data.layouts ||= {})._PCOL = l; emit('render'); try { await api('setLayout', { tag: '_PCOL', layout: l }, true); } catch { toast('Kunde inte spara färgen'); } };
+export const PICK_COLORS = ['#2F6BFF', '#5856D6', '#B14BF4', '#FF2D78', '#FF5B45', '#FF9F0A', '#E5B800', '#5DB300', '#00B386', '#00A3C4', '#8E6A4F', '#6E6E76'];
+export const tagColor = t => { const own = S.data?.layouts?._PCOL?.[String(t).toUpperCase()]; if (own) return own; let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
 // ---------- kalendrarnas färg och ordning (egna val i KC – Google och Apple ändras inte) ----------
 // Jobbkalendrar sparas på jobbkontot (_KCAL), privata på det privata kontot (_KCALP) och annars bara på enheten.
 // Apple-kalendrar känns igen på namn (deras id skiljer sig mellan Mac och iPhone).

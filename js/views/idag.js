@@ -252,6 +252,7 @@ function applyLayout(el) {
     b.style.order = x.o != null ? x.o : 100 + i;
     b.classList.remove('sz-s', 'sz-m', 'sz-l'); if (x.s) b.classList.add('sz-' + x.s);
     if (x.c) b.dataset.tint = x.c; else delete b.dataset.tint;
+    b.classList.toggle('bt-in', x.d === 'in');
     b.hidden = !!x.h && !EDIT; b.classList.toggle('bt-off', !!x.h);
   });
 }
@@ -274,6 +275,7 @@ function bindEdit(el) {
     tb.className = 'bt-tools';
     tb.innerHTML = `<button data-a="up" aria-label="Flytta tidigare">${icon('left', 13)}</button><button data-a="down" aria-label="Flytta senare">${icon('right', 13)}</button>
       <button data-a="size" aria-label="Ändra storlek">${{ s: 'Liten', m: 'Mellan', l: 'Bred' }[x.s] || 'Auto'}</button>
+      <button data-a="depth" class="${x.d ? 'on' : ''}" aria-label="Upphöjd eller stansad" title="${x.d ? 'Stansad – klicka för upphöjd' : 'Upphöjd – klicka för stansad'}">${x.d ? 'Stansad' : 'Upphöjd'}</button>
       <button data-a="tint" aria-label="Byt färg"><i class="bt-sw" data-tint="${x.c || ''}"></i></button>
       <button data-a="hide" aria-label="${x.h ? 'Visa' : 'Dölj'}">${icon(x.h ? 'eye' : 'x', 13)}</button>`;
     b.appendChild(tb);
@@ -296,6 +298,7 @@ function bindEdit(el) {
       if (a === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; write(l => list.forEach((k, j) => { l[k] = { ...(l[k] || {}), o: j }; })); }
       if (a === 'size') write(l => { const c = l[id]?.s; l[id] = { ...(l[id] || {}), s: { undefined: 's', s: 'm', m: 'l', l: undefined }[c] }; });
       if (a === 'tint') write(l => { const c = l[id]?.c || ''; l[id] = { ...(l[id] || {}), c: TINTS[(TINTS.indexOf(c) + 1) % TINTS.length] || undefined }; });
+      if (a === 'depth') write(l => { l[id] = { ...(l[id] || {}), d: l[id]?.d ? undefined : 'in' }; });
       if (a === 'hide') write(l => { l[id] = { ...(l[id] || {}), h: !l[id]?.h }; });
       emit('render');
     };
