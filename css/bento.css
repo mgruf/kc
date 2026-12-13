@@ -1411,3 +1411,21 @@ html { touch-action: manipulation; }
   .kn .kn-list input { background: rgba(18,18,20,.06) !important; }
 }
 .kn .kn-g h4 { background: var(--canvas, #F2F2F7) !important; }
+
+/* Enhetligt på iPhone (Mathias 2026-12-13): samma upphöjda rutor och grå botten som på Mac i Inkorg, Konsumera, Projekt, Horisont, Veckan och Personer. */
+@media (max-width: 899px) {
+  .ik2-tile:not(.on), .pcard, .tpdt-t:not(.on) { background: linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,.28)) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 4px 12px rgba(18,18,20,.05) !important; }
+  .ik2-sec, .ik2-sec .bt-b, .bt-b:has(> .ik2-row), .vk-card, .vk-sec { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+  .ik2-sec .bt-b { border-top: 1px solid var(--line, rgba(18,18,20,.09)) !important; border-bottom: 1px solid var(--line, rgba(18,18,20,.09)) !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .vk-card { border-top: 1px solid var(--line, rgba(18,18,20,.09)) !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .vk-miss { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.25)) !important; box-shadow: inset 3px 0 0 #E5484D, 0 1px 2px rgba(18,18,20,.06), 0 4px 12px rgba(18,18,20,.05) !important; }
+  main .hw { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), 0 1px 0 rgba(255,255,255,.85) !important; }
+  main .hw.now { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35)) !important; border: 1px solid rgba(255,255,255,.8) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 16px rgba(18,18,20,.08) !important; }
+  main .hw.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .tsearch.nsearch, .v-personer input.tsearch { background: rgba(18,18,20,.06) !important; border: 0 !important; box-shadow: none !important; }
+  @media (prefers-color-scheme: dark) {
+    .ik2-tile:not(.on), .pcard, .vk-miss { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: none !important; }
+    main .hw { background: rgba(0,0,0,.18) !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.4) !important; }
+    main .hw.now { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
+  }
+}
