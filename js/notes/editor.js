@@ -132,6 +132,31 @@ export function createEditor(host, o) {
     if (op === 'deltable') tbl.remove();
     changed(true); o.onSelection?.(state());
   }
+  /** Färgmarkering som i Apple Notes. k = '' tar bort markeringen i det markerade. */
+  function mark(k) {
+    restore(); const s = sel(); if (!s.rangeCount || s.isCollapsed) return;
+    const r = s.getRangeAt(0);
+    const frag = r.extractContents();
+    frag.querySelectorAll?.('mark').forEach(m => m.replaceWith(...m.childNodes));
+    let node = frag;
+    if (k) { const m = document.createElement('mark'); m.dataset.k = k; m.appendChild(frag); node = m; }
+    const last = node.nodeType === 11 ? node.lastChild : node;
+    r.insertNode(node);
+    if (last) { const c = document.createRange(); c.setStartAfter(last); c.collapse(true); s.removeAllRanges(); s.addRange(c); }
+    ed.querySelectorAll('mark:empty').forEach(m => m.remove());
+    changed(true);
+  }
+  /** Checklistor som i Apple Notes: bocka alla, avbocka alla, flytta avbockade nederst. */
+  function checks(op) {
+    ed.querySelectorAll('ul.chk').forEach(ul => {
+      const lis = [...ul.children].filter(x => x.tagName === 'LI');
+      if (op === 'all' || op === 'none') lis.forEach(li => li.dataset.done = op === 'all' ? '1' : '0');
+      if (op === 'sort') lis.filter(li => li.dataset.done === '1').forEach(li => ul.appendChild(li));
+    });
+    changed(true);
+  }
+  /** Länka en annan anteckning: skriver [[ och öppnar förslagen (Apple Notes: >>). */
+  function linkNote() { restore(); X('insertText', '[['); wikiPopup(); }
   function link() {
     restore();
     const s = sel(), txt = s.toString();
@@ -310,7 +335,7 @@ export function createEditor(host, o) {
   function wikiPopup() {
     const s = sel(); if (!s.rangeCount || !s.isCollapsed) return wikiClose();
     const n = s.anchorNode; if (n?.nodeType !== 3) return wikiClose();
-    const m = /\[\[([^\]\n]{0,40})$/.exec(n.nodeValue.slice(0, s.anchorOffset));
+    const m = /(?:\[\[|>>)([^\]\n]{0,40})$/.exec(n.nodeValue.slice(0, s.anchorOffset));
     if (!m) return wikiClose();
     wiki.q = m[1];
     const all = o.titles?.() || [];
@@ -334,7 +359,7 @@ export function createEditor(host, o) {
   }
   function wikiPick(i) {
     const title = wiki.items[i]; const s = sel(); const n = s.anchorNode, off = s.anchorOffset;
-    const start = n.nodeValue.slice(0, off).lastIndexOf('[[');
+    const pre = n.nodeValue.slice(0, off), start = Math.max(pre.lastIndexOf('[['), pre.lastIndexOf('>>'));
     let end = off; if (n.nodeValue.slice(off, off + 2) === ']]') end += 2;
     const r = document.createRange(); r.setStart(n, start); r.setEnd(n, end); s.removeAllRanges(); s.addRange(r);
     r.deleteContents();
@@ -347,7 +372,7 @@ export function createEditor(host, o) {
   ed.addEventListener('blur', () => setTimeout(wikiClose, 150));
 
   return {
-    el: ed, state, setBlock, inline, indent, table, tableOp, link, image, save,
+    el: ed, state, setBlock, inline, indent, table, tableOp, link, linkNote, mark, checks, image, save,
     drawing: () => newDrawing(null),
     getMd: () => { normalize(); return htmlToMd(ed); },
     flush: () => changed(true),

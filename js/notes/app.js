@@ -236,6 +236,8 @@ const IC = {
   scribble: '<path d="M4 15c2-5 4-5 5 0s3 5 5 0 3-5 6-1"/><path d="M4 20h16"/>',
 };
 const ANN_MARKS = [['y', '#FFD60A'], ['g', '#7EE081'], ['p', '#FF8FC7'], ['b', '#7CC4FF']];
+/* Färgmarkering som i Apple Notes. */
+const HL = [['v', '#C08BFF', 'Lila'], ['p', '#FF8FC7', 'Rosa'], ['o', '#FFB35C', 'Orange'], ['g', '#7EE081', 'Mint'], ['b', '#7CC4FF', 'Blå'], ['y', '#FFD60A', 'Gul']];
 const ANN_INKS = [['red', '#E5484D'], ['blue', '#2F6BFF'], ['ink', '#1C1C1E']];
 function toolbar(box, src, id, waiting) {
   const tb = box.querySelector('.kn-tb');
@@ -250,6 +252,7 @@ function toolbar(box, src, id, waiting) {
           <div class="kn-row">
             <button type="button" data-inl="bold" title="Fet (⌘B)"><b>B</b></button><button type="button" data-inl="italic" title="Kursiv (⌘I)"><i>I</i></button><button type="button" data-inl="underline" title="Understruken (⌘U)"><u>U</u></button><button type="button" data-inl="strike" title="Genomstruken (⌘⇧X)"><s>S</s></button>
           </div>
+          <div class="kn-row kn-hl" title="Färgmarkera markerad text">${HL.map(([k, c, l]) => `<button type="button" data-hl="${k}" style="--c:${c}" title="${l}" aria-label="${l}"><i></i></button>`).join('')}<button type="button" data-hl="" title="Ta bort färg" aria-label="Ta bort färg"><i class="none"></i></button></div>
           <div class="kn-row">
             <button type="button" data-blk="ul" title="Punktlista (⌘⇧8)">${svg('<circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/><path d="M9 7h11M9 12h11M9 17h11"/>')}</button>
             <button type="button" data-blk="ol" title="Numrerad lista (⌘⇧7)">${svg('<path d="M4 5.5h1.5V10M4 10h3M4 14.5c0-1 2.8-1 2.8.3 0 1-2.8 2-2.8 3.7h3M10 7h10M10 12h10M10 17h10"/>')}</button>
@@ -277,11 +280,15 @@ function toolbar(box, src, id, waiting) {
           ${pencil === 'annotate' ? '<button type="button" data-annoff class="kn-annoff">Klar – tillbaka till tangentbordet (Esc)</button>' : ''}
         </div></details>
       <button class="kn-ib" data-link title="Länk (⌘K)" aria-label="Länk">${svg(IC.link)}</button>
+      <button class="kn-ib kn-wlb" data-wlink title="Länka anteckning (skriv [[ eller >>)" aria-label="Länka anteckning">${svg('<path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/><path d="M10 14h5M12.5 11.5 15 14l-2.5 2.5"/>')}</button>
     </div>
     <details class="kn-pop kn-more"><summary class="kn-ib" title="Mer" aria-label="Mer">${svg(IC.more)}</summary>
       <div class="kn-aam kn-menu">
         <button type="button" data-pin>${icon('flag', 14)} <span></span></button>
-        <button type="button" data-move>${icon('folder', 14)} Flytta till mapp …</button>
+        <button type="button" data-chk="sort">${icon('down', 14)} Flytta avbockade nederst</button>
+        <button type="button" data-chk="none">${icon('repeat', 14)} Avbocka alla</button>
+        <button type="button" data-chk="all">${icon('done', 14)} Bocka alla</button>
+        <hr><button type="button" data-move>${icon('folder', 14)} Flytta till mapp …</button>
         <button type="button" data-pdf>${icon('doc', 14)} Spara som PDF</button>
         <button type="button" data-copy>${icon('template', 14)} Kopiera som Markdown</button>
         <button type="button" data-task>${icon('check', 14)} Skapa uppgift härifrån</button>
@@ -303,6 +310,9 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; };
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();
+  tb.querySelector('[data-wlink]').onclick = () => E?.linkNote();
+  tb.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => { E?.mark(b.dataset.hl); close(); });
+  tb.querySelectorAll('[data-chk]').forEach(b => b.onclick = () => { close(); E?.checks(b.dataset.chk); toast({ sort: 'Avbockade flyttade nederst', none: 'Alla avbockade', all: 'Alla bockade' }[b.dataset.chk]); });
   // Annotera: klick på valt verktyg igen, på ikonen när läget är på, Escape eller att börja skriva = tillbaka till tangentbordet.
   const annOff = () => { if (pref('kn_pencil', 'draw') !== 'annotate') return; setPref('kn_pencil', pref('kn_pencil_prev', 'draw')); close(); toolbar(box, src, id); toast('Tangentbordet igen'); E?.el?.focus?.(); };
   box._annOff = annOff;

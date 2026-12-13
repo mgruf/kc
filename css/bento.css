@@ -1394,3 +1394,20 @@ html { touch-action: manipulation; }
   .tpdt-mob .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); }
   @media (prefers-color-scheme: dark) { .tpdt-mob .tpdt-t:not(.on) { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); box-shadow: none; } }
 }
+
+/* Anteckningar: färgmarkering som i Apple Notes. */
+.kne-doc mark[data-k="v"] { background: color-mix(in srgb, #C08BFF 45%, transparent); }
+.kne-doc mark[data-k="o"] { background: color-mix(in srgb, #FFB35C 50%, transparent); }
+.kn-hl { display: flex; gap: 6px; padding: 4px 2px; }
+.kn-hl button { width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: transparent; cursor: pointer; }
+.kn-hl button i { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.kn-hl button i.none { background: linear-gradient(135deg, transparent 45%, #E5484D 45%, #E5484D 55%, transparent 55%), var(--tile, #fff); box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.18); }
+.kn-hl button:hover i { transform: scale(1.12); }
+
+/* iPhone Anteckningar: ingen ruta, listan och editorn fyller skärmen på grått (Mathias 2026-12-13). */
+@media (max-width: 899px) {
+  .kn { margin: 0 -16px !important; filter: none !important; }
+  .kn .kn-side, .kn .kn-list, .kn .kn-ed { background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+  .kn .kn-list input { background: rgba(18,18,20,.06) !important; }
+}
+.kn .kn-g h4 { background: var(--canvas, #F2F2F7) !important; }

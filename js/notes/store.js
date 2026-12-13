@@ -109,8 +109,8 @@ setTimeout(flushAll, 3000);
 export function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
 export function excerptOf(md) {
   return String(md || '').replace(/```ritning[\s\S]*?```/g, '[ritning]').replace(/!\[[^\]]*\]\([^)]*\)/g, '[bild]').split('\n').slice(1)
-    .map(l => l.replace(/^\s*([-*+]|\d+\.)\s+(\[[ xX]\]\s+)?/, '').replace(/^\|?\s*-{3,}.*$/, '').replace(/^#{1,3}\s+|^>\s?/, '')).join(' ')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/[*_`~|\u200b]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    .map(l => l.replace(/^\s*([-*+]|\d+\.)\s+(\[[ xX]\]\s+)?/, '').replace(/^\|?\s*-{3,}.*$/, '').replace(/^#{1,3}\s+|^>\s?/, '').replace(/^\s*\[[ xX]\]\s*/, '')).join(' ')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/<\/?(mark|u)[^>]*>|==/g, '').replace(/[*_`~|\u200b]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 export function newNote(src, folder = '') {
   const id = 'ny-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
