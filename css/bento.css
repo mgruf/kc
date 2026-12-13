@@ -1218,3 +1218,5 @@ html { touch-action: manipulation; }
   .bento .bn > [data-bt="quote"] { display: none !important; }
 }
 @media (min-width: 900px) { .bento .bn > [data-bt="notes"] { grid-row: span 2 !important; } }
+/* Projekt i menyn: färgad bricka med förkortning i stället för etikettikon (Mathias 2026-12-13) */
+.side .nav a .sw.pab { width: 30px !important; height: 18px !important; border-radius: 5px !important; background: var(--tc) !important; color: #fff !important; display: inline-grid !important; place-items: center; font: 700 9.5px/1 var(--font, system-ui) !important; letter-spacing: .02em; font-style: normal; flex: none; margin: 0 -2px 0 -6px; }

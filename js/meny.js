@@ -96,11 +96,13 @@ function itemOn(id, r) {
   if (id === 'register') return v === 'samling' && r.args[0] === 'Projekt';
   return it.views.includes(v);
 }
+/** Projektets förkortning i menyn: 3–4 tecken, t.ex. JF5, VITT (Vittring), JORD (Jorduppgång). Kolumnen "Kort" i Projektregistret går före. */
+const projAbbr = p => { const c = p.cfg || {}; const own = c.short || c.kort || c.Kort || c.abbr; if (own) return String(own).toUpperCase().slice(0, 4); const t = p.tag.slice(1); return t.length <= 4 ? t : t.replace(/[^A-ZÅÄÖ0-9]/gi, '').slice(0, 4); };
 function blockHtml(e, r) {
   const v = r.view;
   if (e.id === 'b:projekt') {
     const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg) : [];
-    const pl = p => link('p:' + p.tag, 'projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw" style="--tc:${tagColor(p.tag)}">${icon('tag', 18)}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
+    const pl = p => link('p:' + p.tag, 'projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw pab" style="--tc:${tagColor(p.tag)}" aria-hidden="true">${esc(projAbbr(p))}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
     const areas = ps.filter(p => p.mode === 'privat'), work = ps.filter(p => p.mode !== 'privat');
     const gA = `<div class="grp" data-nid="b:projekt"><span>Livsområden</span><button data-newarea title="Nytt livsområde" aria-label="Nytt livsområde">+</button></div>`;
     const gP = `<div class="grp" data-nid="b:projekt"><span>${esc(e.label || 'Projekt')}</span><button data-newproject title="Nytt projekt" aria-label="Nytt projekt">+</button></div>`;
