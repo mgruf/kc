@@ -9,7 +9,7 @@ import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture } from '../capture.js';
-import { RULES, recurOf, withRule, afterComplete, normRule } from '../recur.js';
+import { RULES, recurOf, withRule, afterComplete, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 
 // ---------- data ----------
 // Antal öppna deluppgifter per förälder – räknas en gång per omritning (förut: alla uppgifter genomsöktes för varje rad).
@@ -136,6 +136,8 @@ function viewTitle(v) {
 
 // ---------- tillstånd i vyn ----------
 let SEL = null, CUR = null, ORDER = [];
+// Markera flera (⌘-klick, ⇧-klick eller Välj): åtgärdsrad längst ned, och dra alla på en gång.
+const MS = new Set(); let SELMODE = false; window.KC_MSEL = MS;
 const showDone = () => pref('t2_done', false);
 
 // ---------- rendering ----------
@@ -173,10 +175,10 @@ export function render(el, args) {
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
-      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
+      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Klar' : 'Välj'}</button><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
       ${isDeskU() ? deskTiles(v) : tileNav(v, true) + mobRows(v)}
-      ${ctxBar}<div class="tpbody">${body}${addRow}</div>
-    </div></div>
+      ${ctxBar}<div class="tpbody ${SELMODE ? 'selmode' : ''}">${body}${addRow}</div>
+    </div></div>${msBar(v)}
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
   bind(el, v);
   const sh = el.querySelector('#tpSheet');
@@ -455,7 +457,7 @@ function row(t, opt = {}) {
     url ? `<a class="mc lk" href="${esc(url)}" target="_blank" rel="noopener">${icon('link', 12)}${esc(url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>` : '',
     ...links.map(x => `<a class="mc lk" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.description || 'Länk')}">${icon(/docs|drive/.test(x.link) ? 'doc' : 'link', 12)}${/docs|drive/.test(x.link) ? 'Dokument' : 'Länk'}</a>`),
   ].filter(Boolean).join('');
-  return `<div class="tprow item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${opt.child ? 'child' : ''} ${SEL === t.id ? 'sel' : ''} ${open ? 'open' : ''} ${p ? 'hasav' : ''} ${isWaitingLong(t) && !done ? 'fire' : ''}" data-task="${esc(t.id)}" ${opt.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${opt.done || open ? 'false' : 'true'}" style="--lc:${listColor(l || t.list)}">
+  return `<div class="tprow item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${opt.child ? 'child' : ''} ${SEL === t.id ? 'sel' : ''} ${MS.has(t.id) ? 'msel' : ''} ${open ? 'open' : ''} ${p ? 'hasav' : ''} ${isWaitingLong(t) && !done ? 'fire' : ''}" data-task="${esc(t.id)}" ${opt.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${opt.done || open ? 'false' : 'true'}" style="--lc:${listColor(l || t.list)}">
     <i class="rib"></i>
     <button class="check ${pr ? 'p' + pr : ''}" aria-label="${done ? 'Återöppna' : 'Bocka av'}"></button>
     ${p ? avatarHtml(p, opt.board ? 22 : 28) : ''}
@@ -496,7 +498,7 @@ function expandHtml(t, l) {
       <label class="xp wide ${p ? 'set' : ''}" title="Person">${p ? avatarHtml(p, 18, false) : icon('people', 13)}<input data-xperson list="tpxPeople" placeholder="Person" value="${esc(p ? p.name || p.email : '')}" autocomplete="off"></label>${p ? '<button class="xq x1" data-xnoperson title="Ingen person">×</button>' : ''}
       <label class="xp" title="Lista"><i class="xdot" style="background:${listColor(l || t.list)}"></i><select data-xlist>${ls.map(x => `<option value="${esc(x.id)}" ${x.id === t.listId ? 'selected' : ''}>${esc(cleanName(x.title))}</option>`).join('')}</select></label>
       <label class="xp ${ctx.length ? 'set' : ''}" title="Kontext">${icon('target', 13)}<select data-xctx><option value="">Kontext</option>${allc.map(c => `<option ${ctx.some(x => x.toLowerCase() === c.toLowerCase()) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <label class="xp ${rec ? 'set' : ''}" title="Upprepa">${icon('repeat', 13)}<select data-xrec>${[['', 'Upprepas inte'], ...RULES].map(([k, lb]) => `<option value="${esc(k)}" ${rec === k ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>
+      <button class="xp ${rec ? 'set' : ''}" data-xrecbtn title="Upprepa">${icon('repeat', 13)}<span>${rec ? esc(labelRule(rec)) : 'Upprepa'}</span></button>
       <label class="xp wide ${urlOf(t) ? 'set' : ''}" title="Länk">${icon('link', 13)}<input data-xurl type="url" placeholder="Länk" value="${esc(urlOf(t))}" autocomplete="off"></label>
       <span class="sp"></span><button class="xq" data-xfull>Alla detaljer</button><button class="xq" data-xclose>Klar</button>
     </div>
@@ -711,6 +713,8 @@ function bind(el, v) {
   el.querySelectorAll('[data-quickinlist]').forEach(b => b.onclick = () => openQuick({ listId: b.dataset.quickinlist }));
   el.querySelectorAll('[data-tmenu]').forEach(b => b.onclick = e => { e.stopPropagation(); rowMenu(b, b.dataset.tmenu, v); });
 
+  el.querySelector('[data-tpselmode]')?.addEventListener('click', () => { SELMODE = !SELMODE; if (!SELMODE) MS.clear(); OPEN = null; emit('render'); });
+  bindMs(el);
   el.querySelector('[data-allpeople]')?.addEventListener('click', () => { setPref('t2_allpeople', !pref('t2_allpeople', false)); emit('render'); });
   bindExpand(el);
   // Bock på återkommande eller avklarade rader sköts här (capture, före den globala hanteraren i main.js).
@@ -719,6 +723,13 @@ function bind(el, v) {
     el.addEventListener('click', e => {
       // Klick på en rad fäller ut den på plats (inte i kanban, inte på avklarade). Knappar, länkar och fält fungerar som vanligt.
       const rw = e.target.closest('.tprow');
+      if (rw && !rw.dataset.isdone && !e.target.closest('input, select, textarea, .tpx, .editing') && (e.metaKey || e.ctrlKey || e.shiftKey || SELMODE)) {
+        e.stopPropagation(); e.preventDefault();
+        const id = rw.dataset.task;
+        if (e.shiftKey && (SEL || MS.size)) { const a = ORDER.indexOf(SEL || [...MS].pop()), b = ORDER.indexOf(id); if (a >= 0 && b >= 0) ORDER.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => MS.add(x)); }
+        else { if (!MS.size && SEL && SEL !== id && !SELMODE) MS.add(SEL); MS.has(id) ? MS.delete(id) : MS.add(id); }
+        SEL = id; OPEN = null; return emit('render');
+      }
       if (rw && !rw.dataset.isdone && !rw.closest('.tpboard') && !e.target.closest('button, a, input, select, textarea, label, .tpx, [data-due], .editing')) {
         e.stopPropagation(); e.preventDefault();
         OPEN = OPEN === rw.dataset.task ? null : rw.dataset.task; SEL = rw.dataset.task; return emit('render');
@@ -737,9 +748,10 @@ function bind(el, v) {
     zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropzone'); });
     zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dropzone'); fn(e); });
   };
-  el.querySelectorAll('[data-droplist]').forEach(z => drop(z, e => { const id = e.dataTransfer.getData('text/kc-task'); if (id) moveToList(id, z.dataset.droplist, z.dataset.src); }));
-  el.querySelectorAll('[data-dropstatus]').forEach(z => drop(z, e => { const id = e.dataTransfer.getData('text/kc-task'), t = findOpen(id); if (!t) return; const s = statuses().find(x => x.id === z.dataset.dropstatus); applyStatus(t, s); toast(s ? `Status: ${s.name}` : 'Status borttagen'); }));
-  el.querySelectorAll('[data-dropproj]').forEach(z => drop(z, e => { const t = findOpen(e.dataTransfer.getData('text/kc-task')); if (t) { setProject(t, z.dataset.dropproj); toast('Flyttad till ' + z.dataset.dropproj.slice(1)); } }));
+  const dragIds = e => (e.dataTransfer.getData('text/kc-tasks') || e.dataTransfer.getData('text/kc-task') || '').split(',').filter(Boolean);
+  el.querySelectorAll('[data-droplist]').forEach(z => drop(z, e => { const ids = dragIds(e); bulk(ids, t => moveToList(t.id, z.dataset.droplist, z.dataset.src), ids.length > 1 ? `${ids.length} uppgifter flyttade` : ''); }));
+  el.querySelectorAll('[data-dropstatus]').forEach(z => drop(z, e => { const s = statuses().find(x => x.id === z.dataset.dropstatus); bulk(dragIds(e), t => applyStatus(t, s), s ? `Status: ${s.name}` : 'Status borttagen'); }));
+  el.querySelectorAll('[data-dropproj]').forEach(z => drop(z, e => { bulk(dragIds(e), t => setProject(t, z.dataset.dropproj), 'Flyttad till ' + z.dataset.dropproj.slice(1)); }));
   el.querySelectorAll('[data-dropsec]').forEach(z => drop(z, e => {
     const sid = e.dataTransfer.getData('text/kc-sec');
     if (sid) return reorderSection(v.val, sid, z.dataset.dropsec);
@@ -789,7 +801,7 @@ function bindExpand(el) {
   on('[data-xnoperson]', 'click', () => meta('Kontakt', ''));
   on('[data-xstatus]', 'click', e => setStatus(t, e.currentTarget.dataset.xstatus));
   on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
-  on('[data-xrec]', 'change', e => { const r = e.target.value; const p = { notes: withRule(t.notes, r) }; if (r && !t.due) p.due = today(); patch(t, p); });
+  on('[data-xrecbtn]', 'click', () => recDlg(recurOf(t), r => setRecur(t, r || '')));
   on('[data-xurl]', 'change', e => { const v = e.target.value.trim(); meta('Länk', v && !/^https?:\/\//.test(v) ? 'https://' + v : v); });
   on('[data-xfull]', 'click', () => openTask(t.id));
   on('[data-xclose]', 'click', () => { OPEN = null; emit('render'); });
@@ -884,7 +896,7 @@ function rowMenu(btn, id, v) {
   const m = document.createElement('div');
   m.className = 'tpmenu';
   m.innerHTML = `<button data-m="open">Öppna</button>
-    <div class="mh">Upprepa</div>${[['', 'Aldrig'], ...RULES].map(([k, l]) => `<button data-m="recur" data-v="${esc(k)}" class="${(rec || '') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}
+    <div class="mh">Upprepa</div>${[['', 'Aldrig'], ...RULES].map(([k, l]) => `<button data-m="recur" data-v="${esc(k)}" class="${(rec || '') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}<button data-m="recurc" class="${rec && !RULES.some(([k]) => k === rec) ? 'on' : ''}">${rec && !RULES.some(([k]) => k === rec) ? esc(labelRule(rec)) : 'Anpassad …'}</button>
     ${sc.sections.length ? `<div class="mh">Sektion</div><button data-m="sec" data-v="" class="${!sc.assign[id] ? 'on' : ''}">Utan sektion</button>${sc.sections.map(s => `<button data-m="sec" data-v="${esc(s.id)}" class="${sc.assign[id] === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}` : ''}
     <div class="mh">Flytta till lista</div>${lists().filter(l => l._src === t._src && l.id !== t.listId).map(l => `<button data-m="list" data-v="${esc(l.id)}"><i class="sw" style="--tc:${listColor(l)}"></i>${esc(cleanName(l.title))}</button>`).join('')}
     <div class="mh"></div><button data-m="del" class="danger">Ta bort</button>`;
@@ -900,6 +912,7 @@ function rowMenu(btn, id, v) {
     if (a === 'sec') return assignSection(t.listId, id, val);
     if (a === 'list') return moveToList(id, val, t._src);
     if (a === 'recur') return setRecur(t, val);
+    if (a === 'recurc') return recDlg(rec, r => setRecur(t, r || ''));
     if (a === 'del') {
       if (!confirm(`Ta bort "${cleanTitle(t.title)}"?`)) return;
       const i = S.data.tasks.indexOf(t); S.data.tasks.splice(i, 1); emit('render');
@@ -919,7 +932,7 @@ async function setRecur(t, rule) {
   try {
     await api('updateTask', { listId: t.listId, taskId: t.id, notes, due: rule && !t.due ? today() : undefined }, true, t._src);
     if (rule && !t.due) t.due = today();
-    t.pending = false; toast(rule ? 'Upprepas ' + rule : 'Upprepas inte'); emit('render');
+    t.pending = false; toast(rule ? labelRule(rule) : 'Upprepas inte'); emit('render');
   } catch (e) { t.notes = before; t.pending = false; emit('render'); toast('Kunde inte spara – ' + e.message); }
 }
 
@@ -1109,6 +1122,113 @@ async function submitQuick(e) {
   } catch (err) { toast('Kunde inte spara – ' + err.message); }
 }
 
+// ---------- markera flera ----------
+async function bulk(ids, fn, msg) {
+  const ts = ids.map(findOpen).filter(Boolean); if (!ts.length) return;
+  for (const t of ts) { try { await fn(t); } catch {} }
+  if (msg) toast(msg);
+}
+function msBar(v) {
+  if (!MS.size) return '';
+  const ts = [...MS].map(findOpen).filter(Boolean); if (!ts.length) { MS.clear(); return ''; }
+  const src = ts[0]._src, same = ts.every(t => t._src === src);
+  const ls = lists().filter(l => l._src === src && !l.waiting);
+  return `<div class="tpms" role="toolbar" aria-label="${ts.length} markerade">
+    <b>${ts.length} ${ts.length === 1 ? 'vald' : 'valda'}</b>
+    ${same ? `<label class="msb">${icon('all', 14)}<span>Lista</span><select data-ms="list"><option value="">Flytta till …</option>${ls.map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('')}</select></label>` : ''}
+    <label class="msb">${icon('target', 14)}<span>Status</span><select data-ms="status"><option value="">Status …</option>${statuses().map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}<option value="-">Ingen status</option></select></label>
+    <label class="msb">${icon('folder', 14)}<span>Projekt</span><select data-ms="proj"><option value="">Projekt …</option>${projList().map(g => `<option value="${esc(g.tag)}">${esc(g.name)}</option>`).join('')}<option value="-">Inget projekt</option></select></label>
+    <label class="msb">${icon('target', 14)}<span>Kontext</span><select data-ms="ctx"><option value="">Kontext …</option>${allContexts().map(c => `<option>${esc(c)}</option>`).join('')}<option value="-">Ingen kontext</option></select></label>
+    <label class="msb pk">${icon('calendar', 14)}<span>Datum</span><input type="date" data-ms="due"></label>
+    <button class="msb" data-msa="today">Idag</button>
+    <button class="msb" data-msa="recur">${icon('repeat', 14)}<span>Upprepa</span></button>
+    <button class="msb" data-msa="done">${icon('done', 14)}<span>Klar</span></button>
+    <button class="msb danger" data-msa="del">${icon('trash', 14)}</button>
+    <button class="msb x" data-msa="clear" aria-label="Avmarkera">${icon('x', 14)}</button>
+  </div>`;
+}
+function bindMs(el) {
+  const bar = el.querySelector('.tpms'); if (!bar) return;
+  bar.querySelectorAll('select[data-ms]').forEach(s => s.onchange = () => { const v = s.value; if (v) msAction(s.dataset.ms, v); });
+  bar.querySelector('input[data-ms=due]').onchange = e => e.target.value && msAction('due', e.target.value);
+  bar.querySelector('.msb.pk').onclick = e => { try { e.currentTarget.querySelector('input').showPicker?.(); } catch {} };
+  bar.querySelectorAll('[data-msa]').forEach(b => b.onclick = () => msAction(b.dataset.msa));
+}
+async function msAction(a, val) {
+  const ids = [...MS], n = ids.length, ts = ids.map(findOpen).filter(Boolean);
+  const done = msg => { if (msg) toast(msg); };
+  if (a === 'clear') { MS.clear(); SELMODE = false; return emit('render'); }
+  if (a === 'list') { await bulk(ids, t => moveToList(t.id, val, t._src)); return done(`${n} flyttade`); }
+  if (a === 'status') { const s = val === '-' ? null : statuses().find(x => x.id === val); await bulk(ids, t => applyStatus(t, s)); return done(s ? `Status: ${s.name}` : 'Status borttagen'); }
+  if (a === 'proj') { await bulk(ids, t => setProject(t, val === '-' ? '' : val)); return done(val === '-' ? 'Projekt borttaget' : 'Projekt: ' + val.slice(1)); }
+  if (a === 'ctx') { await bulk(ids, t => patch(t, { notes: setCtxLine(t.notes, val === '-' ? [] : [val]) })); return done(val === '-' ? 'Kontext borttagen' : 'Kontext: ' + val); }
+  if (a === 'due') { await bulk(ids, t => patch(t, { due: val })); return done('Datum: ' + dayLabel(val)); }
+  if (a === 'today') { await bulk(ids, t => patch(t, { due: today() })); return done('Flyttade till idag'); }
+  if (a === 'recur') return recDlg(ts.length === 1 ? recurOf(ts[0]) : null, r => bulk(ids, t => setRecur(t, r || '')));
+  if (a === 'done') { MS.clear(); SELMODE = false; await bulk(ids, t => completeAny(t.id)); return done(`${n} avbockade`); }
+  if (a === 'del') {
+    if (!confirm(`Ta bort ${n} ${n === 1 ? 'uppgift' : 'uppgifter'}?`)) return;
+    MS.clear(); SELMODE = false;
+    for (const t of ts) { const i = S.data.tasks.indexOf(t); if (i >= 0) S.data.tasks.splice(i, 1); }
+    emit('render');
+    let bad = 0; for (const t of ts) { try { await api('deleteTask', { listId: t.listId, taskId: t.id }, true, t._src); } catch { bad++; S.data.tasks.push(t); } }
+    emit('render'); return done(bad ? `${bad} gick inte att ta bort` : `${n} borttagna`);
+  }
+}
+
+/* ---------- upprepa: anpassad regel som i Apple Påminnelser ---------- */
+export function recDlg(cur, onPick) {
+  document.querySelector('#recDlg')?.remove();
+  const r = parseRule(cur) || { f: 'w', n: 1, days: [], mday: null, nth: null, wday: null, until: null, count: null };
+  r.days ||= [];
+  const d = document.createElement('dialog'); d.id = 'recDlg'; d.className = 'sheet recdlg'; document.body.appendChild(d);
+  let end = r.until ? 'date' : r.count ? 'count' : 'never', mmode = r.nth ? 'nth' : 'day';
+  const unit = { d: ['dag', 'dagar'], w: ['vecka', 'veckor'], m: ['månad', 'månader'], y: ['år', 'år'] };
+  const draw = () => {
+    const rule = fmtRule({ ...r, until: end === 'date' ? (r.until || ymd(addDays(new Date(), 90))) : null, count: end === 'count' ? (r.count || 5) : null, nth: r.f === 'm' && mmode === 'nth' ? (r.nth || 1) : null, wday: r.f === 'm' && mmode === 'nth' ? (r.wday || 1) : null, mday: r.f === 'm' && mmode === 'day' ? r.mday : null, days: r.f === 'w' ? r.days : [] });
+    const nx = nextDate(today(), rule);
+    d.innerHTML = `<form method="dialog" class="rec-in">
+      <header><b>Upprepa</b><span class="sp"></span><button value="x" class="qb icon" aria-label="Stäng">${icon('x', 15)}</button></header>
+      <div class="rec-pre">${RULES.map(([k, l]) => `<button type="button" data-pre="${esc(k)}" class="${k === fmtRule({ ...parseRule(rule), until: null, count: null }) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+      <div class="rec-h">Anpassad</div>
+      <div class="rec-card">
+        <div class="rec-row"><span>Frekvens</span><div class="rec-seg">${[['d', 'Dag'], ['w', 'Vecka'], ['m', 'Månad'], ['y', 'År']].map(([k, l]) => `<button type="button" data-f="${k}" class="${r.f === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="rec-row"><span>Var</span><div class="rec-step"><button type="button" data-n="-1" aria-label="Färre">−</button><b>${r.n}</b><button type="button" data-n="1" aria-label="Fler">+</button><em>${unit[r.f][r.n === 1 ? 0 : 1]}</em></div></div>
+        ${r.f === 'w' ? `<div class="rec-days">${WD.map((w, i) => `<button type="button" data-wd="${i + 1}" class="${r.days.includes(i + 1) ? 'on' : ''}">${w.slice(0, 2)}</button>`).join('')}</div>` : ''}
+        ${r.f === 'm' ? `<div class="rec-row"><span></span><div class="rec-seg"><button type="button" data-mm="day" class="${mmode === 'day' ? 'on' : ''}">Datum</button><button type="button" data-mm="nth" class="${mmode === 'nth' ? 'on' : ''}">Veckodag</button></div></div>
+          ${mmode === 'day' ? `<div class="rec-mdays">${Array.from({ length: 31 }, (_, i) => `<button type="button" data-md="${i + 1}" class="${(r.mday || parseYmd(today()).getDate()) === i + 1 ? 'on' : ''}">${i + 1}</button>`).join('')}</div>`
+            : `<div class="rec-row"><span>Den</span><div class="rec-sel"><select data-nth>${[[1, 'första'], [2, 'andra'], [3, 'tredje'], [4, 'fjärde'], [-1, 'sista']].map(([v, l]) => `<option value="${v}" ${(r.nth || 1) === v ? 'selected' : ''}>${l}</option>`).join('')}</select><select data-wday>${['måndagen', 'tisdagen', 'onsdagen', 'torsdagen', 'fredagen', 'lördagen', 'söndagen'].map((l, i) => `<option value="${i + 1}" ${(r.wday || 1) === i + 1 ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>`}` : ''}
+      </div>
+      <div class="rec-h">Sluta upprepa</div>
+      <div class="rec-card">
+        <div class="rec-row"><div class="rec-seg wide">${[['never', 'Aldrig'], ['date', 'Datum'], ['count', 'Antal gånger']].map(([k, l]) => `<button type="button" data-end="${k}" class="${end === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        ${end === 'date' ? `<div class="rec-row"><span>Sista dag</span><input type="date" data-until value="${esc(r.until || ymd(addDays(new Date(), 90)))}"></div>` : ''}
+        ${end === 'count' ? `<div class="rec-row"><span>Gånger till</span><div class="rec-step"><button type="button" data-c="-1">−</button><b>${r.count || 5}</b><button type="button" data-c="1">+</button></div></div>` : ''}
+      </div>
+      <p class="rec-sum">${icon('repeat', 13)} ${esc(labelRule(rule))}${nx ? ` · nästa ${esc(dayLabel(nx))}` : ''}</p>
+      <footer>${cur ? '<button type="button" class="btn" data-off>Upprepa inte</button>' : ''}<span class="sp"></span><button value="x" class="btn">Avbryt</button><button type="button" class="btn solid" data-save>Spara</button></footer>
+    </form>`;
+    const q = (s, fn) => d.querySelectorAll(s).forEach(b => b.onclick = () => { fn(b); draw(); });
+    q('[data-pre]', b => { Object.assign(r, parseRule(b.dataset.pre)); r.days ||= []; mmode = 'day'; });
+    q('[data-f]', b => { r.f = b.dataset.f; if (r.f !== 'w') r.days = []; });
+    q('[data-n]', b => { r.n = Math.max(1, Math.min(99, r.n + +b.dataset.n)); });
+    q('[data-wd]', b => { const w = +b.dataset.wd; r.days = r.days.includes(w) ? r.days.filter(x => x !== w) : [...r.days, w].sort((a, b2) => a - b2); });
+    q('[data-mm]', b => { mmode = b.dataset.mm; });
+    q('[data-md]', b => { r.mday = +b.dataset.md; });
+    q('[data-end]', b => { end = b.dataset.end; });
+    q('[data-c]', b => { r.count = Math.max(1, (r.count || 5) + +b.dataset.c); });
+    d.querySelector('[data-nth]')?.addEventListener('change', e => { r.nth = +e.target.value; draw(); });
+    d.querySelector('[data-wday]')?.addEventListener('change', e => { r.wday = +e.target.value; draw(); });
+    d.querySelector('[data-until]')?.addEventListener('change', e => { r.until = e.target.value; draw(); });
+    d.querySelector('[data-off]')?.addEventListener('click', () => { d.close(); onPick(''); });
+    d.querySelector('[data-save]').onclick = () => { d.close(); onPick(rule); };
+  };
+  draw();
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.showModal();
+}
+
 // ---------- tangentbord ----------
 export function key(e) {
   const k = e.key;
@@ -1121,7 +1241,9 @@ export function key(e) {
     document.querySelector(`.tprow[data-task="${CSS.escape(SEL)}"]`)?.scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (k === 'Escape') { if (OPEN) OPEN = null; else SEL = null; emit('render'); return; }
+  if (k === 'Escape') { if (MS.size || SELMODE) { MS.clear(); SELMODE = false; } else if (OPEN) OPEN = null; else SEL = null; emit('render'); return; }
+  if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'a') { e.preventDefault(); ORDER.forEach(x => MS.add(x)); return emit('render'); }
+  if (MS.size && (k === 'Backspace' || k === 'Delete')) { e.preventDefault(); return msAction('del'); }
   if (k === 'Enter' && SEL && !e.target.closest('button')) { e.preventDefault(); OPEN = OPEN === SEL ? null : SEL; return emit('render'); }
   if (k === 'f' && SEL) { const t = findOpen(SEL); if (t) { e.preventDefault(); return patch(t, { notes: setMetaLine(t.notes, 'Flagga', flagOf(t) ? '' : 'ja') }); } }
   if (k === 'a' || k === 'i') { e.preventDefault(); return openQuick(); }

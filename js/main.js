@@ -174,9 +174,14 @@ document.addEventListener('pointerup', () => clearTimeout(pressT));
 // ---------- drag: uppgifter kan dras till kalendern ----------
 document.addEventListener('dragstart', e => {
   const r = e.target.closest?.('[data-task]');
-  if (r) { e.dataTransfer.setData('text/kc-task', r.dataset.task); e.dataTransfer.effectAllowed = 'copyMove'; r.classList.add('dragging'); }
+  if (r) {
+    const ms = window.KC_MSEL, many = ms?.has(r.dataset.task) && ms.size > 1;
+    e.dataTransfer.setData('text/kc-task', r.dataset.task); if (many) e.dataTransfer.setData('text/kc-tasks', [...ms].join(','));
+    e.dataTransfer.effectAllowed = 'copyMove'; r.classList.add('dragging');
+    if (many) { const g = document.createElement('div'); g.className = 'kc-dragn'; g.textContent = `${ms.size} uppgifter`; document.body.appendChild(g); e.dataTransfer.setDragImage(g, 20, 16); setTimeout(() => g.remove(), 0); document.querySelectorAll('.tprow.msel').forEach(x => x.classList.add('dragging')); }
+  }
 });
-document.addEventListener('dragend', e => e.target.closest?.('[data-task]')?.classList.remove('dragging'));
+document.addEventListener('dragend', () => document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')));
 
 // ---------- kortkommandon ----------
 document.addEventListener('keydown', e => {
