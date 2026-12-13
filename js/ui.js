@@ -100,7 +100,7 @@ const DIALOGS = `
         <div class="ev-chips ev-dur" id="eDur"></div>
         <p class="ev-clash" id="eClash" hidden></p>
       </div></div>
-      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><div class="ev-gw"><div class="ev-gbox"><span class="ev-gchips" id="eGChips"></span><input id="eGuestQ" placeholder="Namn eller e-post" autocomplete="off" role="combobox" aria-controls="eGList"></div><div class="ev-places" id="eGList" role="listbox" hidden></div></div><div class="ev-gfreq" id="eGFreq"></div><input type="hidden" id="eGuests"></div></div>
+      <div class="prop enew"><span class="pk">Deltagare</span><div class="pval"><div class="ev-gw"><div class="ev-gbox"><span class="ev-gchips" id="eGChips"></span><input id="eGuestQ" placeholder="Namn eller e-post" autocomplete="off" role="combobox" aria-controls="eGList"></div><div class="ev-places" id="eGList" role="listbox" hidden></div></div><div class="ev-gfreq" id="eGFreq"></div><div class="ev-ft" id="eFind" hidden></div><input type="hidden" id="eGuests"></div></div>
       <div class="prop enew"><span class="pk">Video</span><div class="pval"><div class="evid" role="group" aria-label="Videomöte">${[['', 'Inget'], ['meet', 'Meet'], ['zoom', 'Zoom'], ['teams', 'Teams'], ['facetime', 'FaceTime']].map(([k, l]) => `<button type="button" data-evid="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div></div></div>
       <div class="prop"><span class="pk">Plats</span><div class="pval"><div class="ev-locw"><input id="eLoc" placeholder="Sök adress eller ställe" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ePlaces"><div class="ev-places" id="ePlaces" role="listbox" hidden></div></div></div></div>
       <div class="prop"><span class="pk">Kalender</span><div class="pval"><div class="ev-cals" id="eCals"></div><span class="ev-calsel enew"><i id="eCalDot"></i><select id="eCal" aria-label="Kalender"></select><button type="button" class="ev-calord" data-ecalorder title="Välj ordningen i listan">Ordna …</button></span></div></div>
@@ -344,7 +344,7 @@ export function openEvent(id, start, preset = {}) {
   $$('#evForm [data-touched]').forEach(x => delete x.dataset.touched);
   $('#ePlaces').hidden = true;
   $('#eTitle').placeholder = isNew ? 'T.ex. lunch med Kim tis 12 på Riche' : 'Händelse';
-  $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; GUESTS = []; $('#eGuestQ').value = ''; gDraw(); loadFreq(); $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
+  $('#eTravel').value = '0'; $('#eRemind').value = ''; $('#eGuests').value = ''; FT_OPEN = false; $('#eFind').hidden = true; GUESTS = []; $('#eGuestQ').value = ''; gDraw(); loadFreq(); $$('#evForm [data-evid]').forEach(b => b.classList.toggle('on', !b.dataset.evid));
   if (isNew) renderTpls();
   setAllDay(); evSync(); if (isNew && String(EVENT.title).trim()) evParse();
   $('#evForm').querySelectorAll('input, textarea').forEach(x => x.disabled = !editable);
@@ -507,10 +507,57 @@ function gDraw() {
   $('#eGChips').innerHTML = GUESTS.map((g, i) => `<span class="ev-gc" title="${esc(g.email)}">${avatarHtml({ name: g.name || g.email, email: g.email }, 18, false)}${esc(g.name ? firstName(g.name) : g.email)}<button type="button" data-gdel="${i}" aria-label="Ta bort">×</button></span>`).join('');
   const q = $('#eGuestQ').value.trim();
   const top = q ? [] : gCandidates('').filter(x => freq().some(f => f.email === x.email)).slice(0, 6);
-  $('#eGFreq').innerHTML = top.length ? `<span class="ev-gf-h">Ofta</span>${top.map(x => `<button type="button" data-gadd="${esc(x.email)}" data-gname="${esc(x.name)}">${avatarHtml({ name: x.name || x.email, email: x.email }, 16, false)}${esc(x.name ? firstName(x.name) : x.email.split('@')[0])}</button>`).join('')}` : '';
+  const ftb = GUESTS.length ? `<button type="button" class="ev-ftbtn ${FT_OPEN ? 'on' : ''}" data-ftopen>${icon('calendar', 13)} Hitta en tid</button>` : '';
+  $('#eGFreq').innerHTML = ftb + (top.length ? `<span class="ev-gf-h">Ofta</span>${top.map(x => `<button type="button" data-gadd="${esc(x.email)}" data-gname="${esc(x.name)}">${avatarHtml({ name: x.name || x.email, email: x.email }, 16, false)}${esc(x.name ? firstName(x.name) : x.email.split('@')[0])}</button>`).join('')}` : '');
+  if (FT_OPEN) ftDraw();
   const box = $('#eGList');
   box.hidden = !G_LIST.length;
   box.innerHTML = G_LIST.map((x, i) => `<button type="button" role="option" class="ev-pl ${i === G_SEL ? 'sel' : ''}" data-gpick="${i}">${avatarHtml({ name: x.name || x.email, email: x.email }, 26, false)}<span class="ev-pl-t"><b>${esc(x.name || x.email)}</b><small>${esc(x.email)}${x.v ? ` · ${x.v} videomöten` : x.n ? ` · ${x.n} möten` : ''}</small></span></button>`).join('');
+}
+/* Hitta en tid (som i Google Kalender): allas upptagna tider på dagen, lediga förslag med ett klick. */
+let FT_OPEN = false, FT_CACHE = {};
+const FT_H0 = 7, FT_H1 = 19;
+async function ftLoad(date) {
+  const emails = GUESTS.map(g => g.email), key = date + '|' + emails.join(',');
+  if (FT_CACHE[key]) return FT_CACHE[key];
+  const from = new Date(`${date}T00:00`).toISOString(), to = new Date(`${date}T23:59`).toISOString();
+  const src = (S.data?.writableCalendars || []).find(c => c.id === $('#eCal').value)?._src || 'jobb';
+  try { const r = await api('freeBusy', { emails: emails.join(','), from, to }, false, src); FT_CACHE[key] = r; } catch (e) { FT_CACHE[key] = { busy: {}, errors: Object.fromEntries(emails.map(x => [x, /okänd action/.test(e.message) ? 'kod' : 'fel'])) }; }
+  return FT_CACHE[key];
+}
+function selfBusy(date) {
+  return allEvents().filter(x => !x.allDay && x !== EVENT && !(EVENT?.id && x.id === EVENT.id) && evOnDate(x, date)).map(x => ({ start: x.start, end: x.end }));
+}
+const evOnDate = (x, date) => { const a = new Date(`${date}T00:00`).getTime(), b = a + 864e5; return new Date(x.start).getTime() < b && new Date(x.end).getTime() > a; };
+const minOf = (iso, date) => Math.max(0, Math.min(24 * 60, (new Date(iso) - new Date(`${date}T00:00`)) / 60000));
+function freeSlotsFor(rows, date, len) {
+  const busy = rows.flatMap(r => r.busy.map(b => [minOf(b.start, date), minOf(b.end, date)]));
+  const now = new Date(), isToday = date === todayStr(), out = [];
+  let m = Math.max(FT_H0 * 60 + 60, isToday ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30 : 0);
+  for (; m + len <= (FT_H1 - 1) * 60 && out.length < 5; m += 30) if (!busy.some(([a, b]) => a < m + len && b > m)) out.push(m);
+  return out;
+}
+async function ftDraw() {
+  const box = $('#eFind'); if (!box) return;
+  box.hidden = !FT_OPEN || !GUESTS.length; if (box.hidden) return;
+  const date = $('#eDate').value, len = evLen() || 60;
+  const d = parseYmd(date), head = `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${d.toLocaleDateString('sv-SE', { month: 'short' })}`;
+  if (!box.dataset.date || box.dataset.date !== date + GUESTS.length) box.innerHTML = `<div class="ev-ft-h"><button type="button" data-ftday="-1" aria-label="Föregående dag">‹</button><b>${esc(head)}</b><button type="button" data-ftday="1" aria-label="Nästa dag">›</button><span class="hint">Hämtar …</span></div>`;
+  const r = await ftLoad(date);
+  if ($('#eDate').value !== date || !FT_OPEN) return;
+  box.dataset.date = date + GUESTS.length;
+  const rows = [{ name: 'Du', busy: selfBusy(date) }, ...GUESTS.map(g => ({ name: g.name ? firstName(g.name) : g.email.split('@')[0], email: g.email, busy: r.busy?.[g.email] || [], err: r.errors?.[g.email] }))];
+  const span = (FT_H1 - FT_H0) * 60, pct = m => Math.max(0, Math.min(100, (m - FT_H0 * 60) / span * 100));
+  const sel = $('#eAllDay').checked ? null : [toMin($('#eStart').value), toMin($('#eStart').value) + len];
+  const slots = freeSlotsFor(rows.filter(x => !x.err), date, len);
+  const anyErr = rows.some(x => x.err);
+  box.innerHTML = `<div class="ev-ft-h"><button type="button" data-ftday="-1" aria-label="Föregående dag">‹</button><b>${esc(head)}</b><button type="button" data-ftday="1" aria-label="Nästa dag">›</button>
+      <span class="ev-ft-sl">${slots.length ? slots.map(m => `<button type="button" data-ftslot="${m}">${fmtM(m)}</button>`).join('') : '<span class="hint">Ingen gemensam lucka – prova en annan dag</span>'}</span></div>
+    <div class="ev-ft-g" data-ftgrid>
+      <div class="ev-ft-hours">${[...Array(FT_H1 - FT_H0 + 1)].map((_, i) => `<span style="left:${i / (FT_H1 - FT_H0) * 100}%">${String(FT_H0 + i).padStart(2, '0')}</span>`).join('')}</div>
+      ${rows.map(x => `<div class="ev-ft-r"><span class="ev-ft-n" title="${esc(x.email || '')}">${esc(x.name)}</span><span class="ev-ft-t">${x.err ? `<em>${x.err === 'kod' ? 'Uppdatera Kod.gs för att se andras kalendrar' : 'Kalendern är inte delad'}</em>` : x.busy.map(b => { const a = minOf(b.start, date), e = minOf(b.end, date); return e > FT_H0 * 60 && a < FT_H1 * 60 ? `<i style="left:${pct(a)}%;width:${pct(e) - pct(a)}%"></i>` : ''; }).join('')}</span></div>`).join('')}
+      ${sel ? `<b class="ev-ft-sel" style="left:calc(64px + (100% - 64px) * ${pct(sel[0]) / 100});width:calc((100% - 64px) * ${(pct(sel[1]) - pct(sel[0])) / 100})"></b>` : ''}
+    </div>${anyErr ? '' : ''}`;
 }
 function gAdd(email, name) {
   email = String(email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email) || GUESTS.some(g => g.email === email)) return;
@@ -542,6 +589,7 @@ function evSync() {
     clash = allEvents().filter(x => !x.allDay && x !== EVENT && !(EVENT?.id && x.id === EVENT.id) && !/^Restid/i.test(x.title || '') && new Date(x.start).getTime() < e0 && new Date(x.end).getTime() > s0).slice(0, 2);
   }
   const c = $('#eClash'); c.hidden = !clash.length;
+  if (FT_OPEN) ftDraw();
   c.innerHTML = clash.length ? `Krockar med ${clash.map(x => `<b>${esc(cleanTitle(x.title))}</b> ${esc(hhmm(x.start))}–${esc(hhmm(x.end))}`).join(' och ')}` : '';
 }
 /** Titeln tolkas medan man skriver: dag, tid, längd, plats och /kalender fyller fälten under (om man inte redan ändrat dem själv). */
@@ -596,6 +644,14 @@ function bindEvent() {
     if ((ev.key === 'Enter' || ev.key === 'Tab') && !ev.metaKey && !ev.ctrlKey && (q.trim() || (G_LIST.length && G_SEL >= 0 && ev.key === 'Enter'))) { const x = G_LIST[G_SEL]; if (x) { ev.preventDefault(); ev.stopPropagation(); return gAdd(x.email, x.name); } if (/@/.test(q)) { ev.preventDefault(); ev.stopPropagation(); return gAdd(q); } }
     if (ev.key === 'Escape' && G_LIST.length) { ev.preventDefault(); ev.stopPropagation(); G_LIST = []; gDraw(); }
   });
+  $('#evForm').addEventListener('click', ev => {
+    const o = ev.target.closest('[data-ftopen]'), dd = ev.target.closest('[data-ftday]'), sl = ev.target.closest('[data-ftslot]'), g = ev.target.closest('[data-ftgrid]');
+    if (o) { ev.preventDefault(); FT_OPEN = !FT_OPEN; gDraw(); return; }
+    if (dd) { ev.preventDefault(); $('#eDate').value = ymd(addDays(parseYmd($('#eDate').value), +dd.dataset.ftday)); $('#eDate').dataset.touched = 1; evSync(); ftDraw(); return; }
+    if (sl) { ev.preventDefault(); const len = evLen() || 60, m = +sl.dataset.ftslot; if ($('#eAllDay').checked) { $('#eAllDay').checked = false; setAllDay(); } $('#eStart').value = fmtM(m); $('#eEnd').value = fmtM(m + len); $('#eStart').dataset.touched = 1; evSync(); ftDraw(); return; }
+    if (g && !ev.target.closest('button')) { const r = g.querySelector('.ev-ft-t')?.getBoundingClientRect(); if (!r) return; const x = (ev.clientX - r.left) / r.width; if (x < 0 || x > 1) return; const len = evLen() || 60; const m = Math.round((FT_H0 * 60 + x * (FT_H1 - FT_H0) * 60 - len / 2) / 15) * 15; $('#eStart').value = fmtM(Math.max(0, m)); $('#eEnd').value = fmtM(Math.max(0, m) + len); $('#eStart').dataset.touched = 1; evSync(); ftDraw(); }
+  });
+  ['#eDate', '#eStart', '#eEnd'].forEach(id => $(id).addEventListener('change', () => { if (FT_OPEN) ftDraw(); }));
   ['#eGList', '#eGFreq', '#eGChips'].forEach(sel => $(sel).addEventListener('mousedown', ev => ev.preventDefault()));
   $('#evForm').addEventListener('click', ev => {
     const a = ev.target.closest('[data-gadd]'), p = ev.target.closest('[data-gpick]'), d = ev.target.closest('[data-gdel]');

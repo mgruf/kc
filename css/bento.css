@@ -1101,3 +1101,23 @@ html { touch-action: manipulation; }
 .tpp-list .tpt-r small { color: var(--ink-3); font-size: 11.5px; }
 .tpp-h { font-size: 12px; color: var(--ink-3); position: sticky; top: 0; background: var(--tile); z-index: 1; }
 .ev-calord { white-space: nowrap; }
+
+/* Hitta en tid */
+.ev-ftbtn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: color-mix(in srgb, #2F6BFF 12%, transparent) !important; box-shadow: none !important; color: #2F6BFF !important; font-weight: 600; margin-right: 6px; }
+.ev-ftbtn.on { background: #2F6BFF !important; color: #fff !important; }
+.ev-ft { width: 100%; margin-top: 6px; padding: 10px 12px 12px; border-radius: 12px; background: var(--sunk, rgba(0,0,0,.035)); animation: tprIn .2s ease both; }
+.ev-ft-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.ev-ft-h > button { width: 26px; height: 26px; border: 0; border-radius: 8px; background: var(--tile); color: var(--ink); cursor: pointer; font-size: 15px; }
+.ev-ft-h b { min-width: 86px; text-align: center; font-size: 13.5px; }
+.ev-ft-sl { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.ev-ft-sl button { height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: color-mix(in srgb, #00B386 16%, transparent); color: #008A67; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.ev-ft-sl button:hover { background: #00B386; color: #fff; }
+.ev-ft-g { position: relative; cursor: crosshair; }
+.ev-ft-hours { position: relative; height: 14px; margin-left: 64px; font-size: 10px; color: var(--ink-3); }
+.ev-ft-hours span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.ev-ft-r { display: grid; grid-template-columns: 64px 1fr; align-items: center; height: 24px; }
+.ev-ft-n { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
+.ev-ft-t { position: relative; height: 16px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--tile) 0 calc(100% / 12 - 1px), var(--line) calc(100% / 12 - 1px) calc(100% / 12)); }
+.ev-ft-t i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: #8A8A92; opacity: .75; }
+.ev-ft-t em { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 6px; font-size: 11px; font-style: normal; color: var(--ink-3); }
+.ev-ft-sel { position: absolute; top: 14px; bottom: 0; border-radius: 4px; background: color-mix(in srgb, #2F6BFF 22%, transparent); box-shadow: inset 0 0 0 1.5px #2F6BFF; pointer-events: none; transition: left .15s, width .15s; }
