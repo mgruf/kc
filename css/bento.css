@@ -1073,3 +1073,31 @@ html { touch-action: manipulation; }
 .dkt-mail { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--canvas); color: var(--ink-2); font-size: 12.5px; text-decoration: none; }
 .dkt-c > button.none { color: var(--ink-3); }
 .dkt-c > button.none.on { background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+
+.ev-calsel { display: inline-flex; align-items: center; gap: 8px; }
+.ev-calsel #eCalDot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ev-calsel select { min-width: 180px; height: 32px; padding: 0 28px 0 10px !important; border-radius: 9px !important; background-color: var(--sunk, rgba(0,0,0,.045)) !important; font-size: 14.5px; }
+.ev-calord { height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.ev-calord:hover { color: var(--ink); background: var(--sel, rgba(0,0,0,.05)); }
+.ev-cals:empty { display: none; }
+.tpt-mv button { width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); cursor: pointer; }
+.tpt-mv button:disabled { opacity: .3; }
+
+.tpproj-dlg { width: min(720px, calc(100vw - 24px)); }
+.tpp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
+.tpp-bar input { flex: 1; min-width: 180px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field, var(--canvas)); color: var(--ink); font: inherit; font-size: 14px; }
+.tpp-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--seg-bg, rgba(0,0,0,.06)); }
+.tpp-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.tpp-seg button.on { background: var(--tile); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.tpp-acts { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--sunk, rgba(0,0,0,.04)); font-size: 13px; }
+.tpp-acts b { font-weight: 500; color: var(--ink-3); }
+.tpp-acts.on { background: color-mix(in srgb, #2F6BFF 10%, transparent); }
+.tpp-acts.on b { color: var(--ink); font-weight: 600; }
+.tpp-acts button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--tile); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.tpp-acts button.danger { color: #E5484D; }
+.tpp-acts button:disabled { opacity: .4; cursor: default; }
+.tpp-list { max-height: 52vh; overflow-y: auto; }
+.tpp-list .tpt-r { display: grid; grid-template-columns: 24px 1fr 70px 90px; align-items: center; gap: 8px; cursor: pointer; }
+.tpp-list .tpt-r small { color: var(--ink-3); font-size: 11.5px; }
+.tpp-h { font-size: 12px; color: var(--ink-3); position: sticky; top: 0; background: var(--tile); z-index: 1; }
+.ev-calord { white-space: nowrap; }

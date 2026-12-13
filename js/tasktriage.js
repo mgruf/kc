@@ -1,6 +1,6 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
    höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { activeProjects, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
+import { isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
 
@@ -9,7 +9,7 @@ const CONSUME = /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|pod
 const lists = (cur) => { const seen = new Set(); return (S.data?.taskLists || []).filter(l => { if (l.id === cur) return true; const n = cleanName(l.title).toLowerCase(); if (/INBOX/i.test(l.title) || l.waiting || CONSUME.test(cleanName(l.title)) || seen.has(n)) return false; seen.add(n); return true; }); };
 const hiddenProj = () => S.data?.layouts?._TASKS?.hideProj || [];
 /** Aktiva projekt (ej arkiverade eller dolda), flest öppna uppgifter först. */
-const pickProjects = cur => { const open = p => p.tasks.filter(t => !S.done[t.id]).length; return activeProjects().filter(p => p.tag && (cur.includes(p.tag) || !hiddenProj().includes(p.tag))).sort((a, b) => (cur.includes(b.tag) - cur.includes(a.tag)) || open(b) - open(a)).slice(0, 12); };
+const pickProjects = cur => { const open = p => p.tasks.filter(t => !S.done[t.id]).length; return projects().filter(p => p.tag && (cur.includes(p.tag) || !hiddenProj().includes(p.tag) && !isArchived(p.tag) && open(p) > 0)).sort((a, b) => (cur.includes(b.tag) - cur.includes(a.tag)) || open(b) - open(a)).slice(0, 12); };
 const projTags = t => (t.tags || []).filter(x => !isDateTag(x) && x !== '#PRIVAT');
 const setContact = (notes, c) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*(Kontakt|Från):/i.test(l)); while (rest.length && !rest[rest.length - 1].trim()) rest.pop(); return (c ? [...rest, contactLine(c)] : rest).join('\n'); };
 const nextWeekday = (n) => { const d = new Date(); const add = ((n - d.getDay()) + 7) % 7 || 7; return ymd(addDays(d, add)); };
