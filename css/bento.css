@@ -1800,3 +1800,28 @@ body.cl-open .tpms { left: calc(50% - var(--clw) / 2); }
   .tpdt-edh span { display: none; }
   .tpdt-edh b { flex: 1; }
 }
+
+/* ===== Mörkt läge som MailPro (Mathias 2026-12-14): duk #121214, upphöjt = vit .07→.03 med ram .08 och skugga .3,
+   stansat = svart .18 med inre skugga. Ersätter de ljusa gradienterna som saknade en mörk motsvarighet. ===== */
+:root.dark { --canvas: #121214; --bg: #121214; --tile: #1B1B1E; --surface: #1B1B1E; --card: #1B1B1E; --field: rgba(0,0,0,.18); --sunk: rgba(0,0,0,.18); --ink: #ECECEE; --ink-2: #C9C9CE; --ink-3: #8E8E93; --hair: rgba(255,255,255,.10); --line: rgba(255,255,255,.09); --seg-bg: rgba(0,0,0,.25);
+  --up-bg: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); --up-bd: 1px solid rgba(255,255,255,.08); --up-sh: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); --emb: var(--up-sh); --emb-h: 0 8px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08); }
+:root.dark body, :root.dark main, :root.dark #view { background-color: #121214; }
+:root.dark :is(.bento .bn > .bt:not(.bt-hero), .bento .bn > .bt-wrap > .bt, .bento .up .up-d, .bento .up > *, .v-uppgifter .tpdt-t:not(.on), .v-projekt .pcard, main .hw.now, main .vk-miss, .v-idag .bt:not(.bt-hero):not(.bt-quote), .v-kalender .ksetbar > button:not(.on), .tpdt-mob .tpdt-t:not(.on), .ik2-tile:not(.on), .pcard, .tpdt-t:not(.on), .vk-miss, .kc-pdfc, .kn-pl > button, .pv-b, .pv-si, .tpselb, .rec-pre button, .rec-card, .pv-pgrid button) {
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06) !important; color: var(--ink); }
+:root.dark :is(.vk-miss, main .vk-miss) { box-shadow: inset 3px 0 0 #E5484D, 0 6px 18px rgba(0,0,0,.3) !important; }
+:root.dark :is(.v-uppgifter .tpdt-t:hover, .v-projekt .pcard:hover) { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05)) !important; }
+:root.dark :is(.tpdt-t.tpdt-edb, .tpdt-t.tpdt-add) { background: transparent !important; box-shadow: none !important; }
+:root.dark .tpdt-t.tpdt-edb { border-color: rgba(255,255,255,.18) !important; }
+/* Stansat i mörkt: nedtryckt i duken. */
+:root.dark :is(.bt-in, .tpdc, .pv-q, .pv-tools, .pv-seg, .pv-tabs, .tg-acts button.ghost, .kn-q, input[type=search]) { background: rgba(0,0,0,.22) !important; box-shadow: inset 0 2px 5px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.04) !important; border-color: transparent !important; }
+:root.dark :is(.pv-tools button.on, .pv-seg button.on, .pv-tabs button.on) { background: rgba(255,255,255,.12) !important; color: var(--ink) !important; box-shadow: none !important; }
+:root.dark .tpdt-t.on { color: #fff; }
+:root.dark :is(.kpv, .pv-top, .pv-side) { background: #121214; color: var(--ink); }
+:root.dark .kpv { background: #0B0B0C; }
+:root.dark :is(.pv-pop, .pv-menu, .tpadd-pop) { background: rgba(36,36,40,.97) !important; color: var(--ink); box-shadow: 0 18px 48px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08) !important; }
+:root.dark .pv-pop textarea { background: rgba(0,0,0,.25); color: var(--ink); }
+:root.dark .tpdt-x { background: #636366; }
+:root.dark .tpadd-g button, :root.dark .pv-chips button { background: rgba(255,255,255,.07); color: var(--ink); }
+/* Valt och primärknappar i mörkt: MailPros valda yta #414146 med vit text i stället för vitt. */
+:root.dark :is(.ik2-tile.on, .v-kalender .ksetbar > button.on, .btn.solid) { background: #414146 !important; color: #F7F7FA !important; border-color: transparent !important; box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.08) !important; }
+:root.dark .ik2-tile.on * { color: #F7F7FA !important; }
