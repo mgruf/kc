@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Koppla Looket</title>
+<style>
+  :root { --coral: #D9583F; --ink: #1C1B1F; --muted: #6B6870; --bg: #F6F2EE; --card: #fff; --line: #E8E2DC; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #F4F1EE; --muted: #A8A3AC; --bg: #141315; --card: #1F1E21; --line: #2E2C31; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+         font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  main { width: 100%; max-width: 400px; background: var(--card); border-radius: 22px; padding: 28px 24px;
+         box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 12px 40px rgba(0,0,0,.06); }
+  .logo { width: 52px; height: 52px; border-radius: 13px; background: linear-gradient(160deg, #E9705E, #C9473A);
+          display: grid; place-items: center; margin-bottom: 16px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.01em; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  ol { margin: 0 0 20px; padding-left: 20px; color: var(--muted); }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  input { width: 100%; font: 600 24px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em;
+          text-align: center; text-transform: uppercase; padding: 14px; border-radius: 12px;
+          border: 1.5px solid var(--line); background: transparent; color: var(--ink); }
+  input:focus { outline: none; border-color: var(--coral); }
+  button { width: 100%; font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; padding: 15px; border-radius: 12px;
+           border: 0; cursor: pointer; margin-top: 12px; }
+  .primary { background: var(--coral); color: #fff; }
+  .secondary { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  button:disabled { opacity: .55; cursor: default; }
+  .err { color: #C9473A; font-size: 14px; margin: 10px 0 0; min-height: 1em; }
+  ul.perm { list-style: none; padding: 0; margin: 0 0 18px; border-top: 1px solid var(--line); }
+  ul.perm li { padding: 11px 0 11px 30px; border-bottom: 1px solid var(--line); position: relative; }
+  ul.perm li::before { content: "✓"; position: absolute; left: 4px; color: var(--coral); font-weight: 700; }
+  ul.perm li.no::before { content: "✕"; color: var(--muted); }
+  .small { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true">
+    <svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M32 20a5 5 0 1 1 5-5c0 3-5 4-5 8v2"/><path d="M32 25 8 44c-2 1.6-1 4 1.5 4h45c2.5 0 3.5-2.4 1.5-4L32 25z"/>
+    </svg>
+  </div>
+
+  <section id="step-code">
+    <h1 id="code-title">Koppla Looket till din AI</h1>
+    <p>Så hittar du koden:</p>
+    <ol>
+      <li>Öppna Looket på telefonen eller datorn.</li>
+      <li>Gå till Inställningar → Koppla till ChatGPT och Claude.</li>
+      <li>Tryck på Visa kod och skriv in den här.</li>
+    </ol>
+    <form id="code-form" autocomplete="off">
+      <label for="code">Kod från Looket</label>
+      <input id="code" name="code" inputmode="text" maxlength="9" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false" required>
+      <button class="primary" id="code-btn" type="submit">Fortsätt</button>
+      <p class="err" id="code-err" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="step-consent" hidden>
+    <h1><span id="client-name">AI:n</span> vill komma åt din garderob</h1>
+    <p id="who"></p>
+    <ul class="perm">
+      <li>Se dina plagg, bilder, stilprofil och önskelista</li>
+      <li>Spara outfits, anteckningar och önskningar</li>
+      <li>Spara det den vet om dig under "Om mig", när du säger ja</li>
+      <li class="no">Den kan inte radera något</li>
+    </ul>
+    <button class="primary" id="approve" type="button">Godkänn</button>
+    <button class="secondary" id="deny" type="button">Neka</button>
+    <p class="err" id="consent-err" role="alert"></p>
+    <p class="small">Du kan koppla från när som helst i Looket under Inställningar.</p>
+  </section>
+
+  <section id="step-done" hidden>
+    <h1 id="done-title">Klart</h1>
+    <p id="done-text">Du skickas tillbaka nu.</p>
+  </section>
+</main>
+
+<script>
+  const SUPABASE_URL = "https://zwinyqcgpbzzkedophzn.supabase.co";
+  const KEY = "sb_publishable_vAhHRfJ_oI3wEqo_CBCd5g_mD3fmuLF";
+  const authId = new URLSearchParams(location.search).get("authorization_id");
+  let token = null;
+
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => ["step-code", "step-consent", "step-done"].forEach((s) => ($(s).hidden = s !== id));
+
+  async function call(path, opts = {}) {
+    const res = await fetch(SUPABASE_URL + path, {
+      ...opts,
+      headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...(opts.headers || {}) },
+    });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error((data && (data.error_description || data.msg || data.message || data.error)) || "Fel " + res.status);
+    return data;
+  }
+
+  async function finish(url, title, text) {
+    // Sessionen på den här sidan behövs inte längre.
+    try { await call("/auth/v1/logout?scope=local", { method: "POST" }); } catch {}
+    token = null;
+    $("done-title").textContent = title;
+    $("done-text").textContent = text;
+    show("step-done");
+    if (url) location.assign(url);
+  }
+
+  if (!authId) {
+    $("code-title").textContent = "Den här sidan öppnas från ChatGPT eller Claude";
+    $("code-form").hidden = true;
+    document.querySelector("#step-code ol").hidden = true;
+    document.querySelector("#step-code p").textContent = "Lägg till Looket som connector eller app i din AI, så kommer du hit automatiskt när du ska logga in.";
+  }
+
+  $("code").addEventListener("input", (e) => {
+    const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    e.target.value = raw.length > 4 ? raw.slice(0, 4) + "-" + raw.slice(4) : raw;
+  });
+
+  $("code-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("code-err").textContent = "";
+    $("code-btn").disabled = true;
+    try {
+      const res = await fetch(SUPABASE_URL + "/functions/v1/looket-link", {
+        method: "POST",
+        headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: $("code").value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) throw new Error(data.error || "Koden fungerade inte.");
+      token = data.access_token;
+      const details = await call("/auth/v1/oauth/authorizations/" + encodeURIComponent(authId));
+      if (details && details.redirect_url && !details.authorization_id) {
+        return finish(details.redirect_url, "Redan kopplad", "Du skickas tillbaka nu.");
+      }
+      $("client-name").textContent = (details.client && (details.client.name || details.client.client_name)) || "AI:n";
+      const who = data.name || data.email;
+      $("who").textContent = who ? "Inloggad som " + who + "." : "Du är inloggad med ditt Looket-konto.";
+      show("step-consent");
+    } catch (err) {
+      $("code-err").textContent = err.message;
+    } finally {
+      $("code-btn").disabled = false;
+    }
+  });
+
+  async function decide(action) {
+    $("consent-err").textContent = "";
+    $("approve").disabled = $("deny").disabled = true;
+    try {
+      const data = await call("/auth/v1/oauth/authorizations/" + encodeURIComponent(authId) + "/consent", {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      if (action === "approve") await finish(data.redirect_url, "Klart", "Looket är kopplat. Du skickas tillbaka till din AI.");
+      else await finish(data.redirect_url, "Nekat", "Ingen koppling gjordes.");
+    } catch (err) {
+      $("consent-err").textContent = err.message;
+      $("approve").disabled = $("deny").disabled = false;
+    }
+  }
+  $("approve").addEventListener("click", () => decide("approve"));
+  $("deny").addEventListener("click", () => decide("deny"));
+</script>
+</body>
+</html>
