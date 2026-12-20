@@ -5,6 +5,7 @@
 import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
+import { setNotifySource, notifType } from '../notify.js';
 import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
 import { openMail, openDeck, mailAct, isHandled } from '../triage.js';
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
@@ -26,6 +27,11 @@ export function loadInvites(force) {
     .finally(() => { INV.busy = false; INV.at = Date.now(); emit('render'); });
 }
 export const invites = () => INV.list || [];
+// Notiser om nytt (notify.js): inbjudningar, det som landar i inkorgen och olästa chattar.
+setNotifySource('inbjudningar', () => { if (notifType('inbjudningar')) loadInvites(); const l = invites(); return l.length ? l.map(x => ({ id: x.eventId, title: 'Inbjudan: ' + x.title, body: [invWhen(x), x.organizer ? 'från ' + x.organizer : ''].filter(Boolean).join(' · '), link: 'kc://inkorg' })) : null; });
+setNotifySource('inkorg', () => [...inboxTasks(), ...strayLinks()].map(t => ({ id: t.id, title: 'Nytt i inkorgen', body: cleanTitle(t.title), link: 'kc://inkorg' }))
+  .concat(inboxNotes().map(n => ({ id: 'n' + (n.id || n.title), title: 'Ny anteckning i inkorgen', body: cleanTitle(n.title || ''), link: 'kc://inkorg' }))));
+setNotifySource('meddelanden', () => { if (!beeperPossible()) return null; const l = beeperChats(); return l.length ? l.map(c => ({ id: c.id + ':' + (c.msgId || c.date), title: c.title, body: (c.from ? c.from + ': ' : '') + (c.text || 'Nytt meddelande'), link: 'kc://inkorg' })) : null; });
 const invWhen = x => x.allDay ? dayLabel(String(x.start).slice(0, 10)) : `${dayLabel(ymd(new Date(x.start)))} ${new Date(x.start).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}–${new Date(x.end).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`;
 const invRow = x => `<div class="ik-inv" data-inv="${esc(x.eventId)}"><span class="ik-inv-d"><b>${new Date(x.allDay ? x.start + 'T12:00' : x.start).getDate()}</b><i>${esc(new Date(x.allDay ? x.start + 'T12:00' : x.start).toLocaleDateString('sv-SE', { month: 'short' }))}</i></span>
   <div class="main"><div class="title">${esc(x.title)}${x.recurringEventId ? ' <em>återkommande</em>' : ''}</div><div class="sub">${esc(invWhen(x))}${x.organizer ? ' · från ' + esc(x.organizer) : ''}${x.location ? ' · ' + esc(String(x.location).split(',')[0]) : ''}</div></div>
