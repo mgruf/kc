@@ -135,6 +135,13 @@
   :root.v3 .topbar { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; height: 52px; padding: 0 10px 0 6px !important; }
   :root.v3 .topbar .tb-search { height: 32px; border-radius: 10px; background: var(--pan) !important; box-shadow: inset 0 0 0 1px var(--pan-bd) !important; min-width: 280px; color: var(--ink-3); }
   :root.v3 .topbar .tb-where { font-weight: 600; }
+  /* Rubriken står redan stort i vyn och sidomenyn visar var man är: ingen dubbel rubrik, och fäll ut-knappen finns längst ned i sidomenyn. */
+  :root.v3 .topbar .tb-where, :root.v3 .topbar .tb-side { display: none !important; }
+  /* Appen på Mac: fönsterknapparna ligger inne i sidomenyns glas, verktygsraden i höjd med dem. */
+  :root.v3.native-mac main { padding-top: 0 !important; }
+  :root.v3.native-mac .topbar { height: 48px; padding-left: 10px !important; }
+  :root.v3.native-mac .side, :root.v3.native-mac.side-open .side { padding-top: 40px !important; }
+  :root.v3.native-mac #view { min-height: calc(100vh - 58px); }
   /* Innehållet i en stor glaspanel, rundning 24. */
   :root.v3 #view { position: relative; isolation: isolate; margin: 0 10px 10px 0; min-height: calc(100vh - 62px); border-radius: 24px; }
   :root.v3 #view::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 24px; background: var(--pan-2); border: 1px solid var(--pan-bd); box-shadow: var(--pan-sh); pointer-events: none; }
