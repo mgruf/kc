@@ -228,7 +228,7 @@ function cover(mid = '') {
       <div class="g-meta"><span>Vecka ${week(now)}</span>${w ? `<span>${Math.round(w.temp)}° ${WX(w.code)}${w.place ? ' · ' + esc(w.place) : ''}</span>` : ''}${bdays.length ? `<span>Fyller år: ${bdays.map(b => esc(b.title)).join(', ')}</span>` : ''}</div>
       ${(() => { const q = window.KC_QUOTES || []; const x = q.length ? q[Math.floor((parseYmd(t) - new Date(2026, 0, 1)) / 864e5) % q.length] : null; return x ? `<div class="g-quote"><q>${esc(x[0])}</q> <cite>${esc(x[1])}</cite></div>` : ''; })()}</div>
       ${S.data ? `<div class="oc-cap">${widget('capture')}</div>` : ''}
-      ${S.data ? `<div class="oc-ritual"><button class="btn oc-claude" data-occlaude title="Fråga Claude" aria-label="Fråga Claude">${icon('spark', 15)}</button><button class="btn oc-edit" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna" aria-label="Redigera rutor">${icon('grip', 14)}<span>Redigera rutor</span></button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
+      ${S.data ? `<div class="oc-ritual"><button class="btn oc-search" data-tbsearch title="Sök (eller svep nedåt mitt på skärmen)" aria-label="Sök">${icon('search', 15)}</button><button class="btn oc-claude" data-occlaude title="Fråga Claude" aria-label="Fråga Claude">${icon('spark', 15)}</button><button class="btn oc-edit" data-btedit title="Flytta, ändra storlek, dölj och färglägg rutorna" aria-label="Redigera rutor">${icon('grip', 14)}<span>Redigera rutor</span></button>${eve ? `<button class="btn solid" data-endday>Avsluta dagen</button>` : ''}</div>` : ''}</div>
     ${S.data ? `<p class="os-brief">${icon('spark', 15)}<span>${esc(brief())}</span></p>` : ''}
     ${mid}
   </header>`;
@@ -665,7 +665,7 @@ function bind(el) {
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', () => capFocus = true); inp.addEventListener('blur', () => capFocus = false);
     // Mac: rutan öppnar samma fönster som ⌘K (sök, fånga och fråga Claude på ett ställe).
-    if (matchMedia('(min-width: 900px)').matches) { inp.readOnly = true; inp.addEventListener('mousedown', e => { e.preventDefault(); import('../search.js').then(m => m.openPalette(inp.value)); }); }
+    if (matchMedia('(min-width: 900px)').matches) { inp.readOnly = true; inp.addEventListener('mousedown', e => { e.preventDefault(); import('../search.js').then(m => m.openPalette(inp.value, 'fanga')); }); }
     show();
     const toClaude = () => { const q = inp.value.trim(); if (!q) return askClaude('Vad är viktigast just nu?', 'Vad är viktigast just nu?'); capDraft = ''; inp.value = ''; prev.innerHTML = ''; askClaude(q); };
     f.querySelector('[data-askclaude]').onclick = toClaude;
@@ -737,5 +737,5 @@ export function context() {
   return lines.join('\n');
 }
 export function key(e) {
-  if (e.key === 'f' || e.key === 'i') { e.preventDefault(); if (matchMedia('(min-width: 900px)').matches) import('../search.js').then(m => m.openPalette()); else document.querySelector('[data-capture] input')?.focus(); }
+  if (e.key === 'f' || e.key === 'i') { e.preventDefault(); if (matchMedia('(min-width: 900px)').matches) import('../search.js').then(m => m.openPalette('', 'fanga')); else document.querySelector('[data-capture] input')?.focus(); }
 }

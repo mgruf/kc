@@ -64,10 +64,15 @@
 <a class="fab claude" id="claudeBtn" aria-label="Fråga Claude" target="_blank" rel="noopener">C</a>
 
 <div class="palette" id="palette" hidden>
-  <div class="pbox">
-    <input id="pInput" placeholder="Sök, fånga eller fråga Claude…" autocomplete="off">
-    <div class="presults" id="pResults"></div>
-    <div class="phint"><span>↑↓ välj</span><span>↵ öppna eller fånga</span><span>⌘↵ fråga Claude</span><span>esc stäng</span><span>&gt; kommando</span></div>
+  <div class="pbox" role="dialog" aria-label="Sök, fånga eller fråga Claude">
+    <div class="ptop">
+      <div class="pmodes" role="tablist" aria-label="Läge"><button type="button" data-pmode="sok" class="on">Sök</button><button type="button" data-pmode="fanga">Fånga</button><button type="button" data-pmode="claude">Claude</button></div>
+      <button type="button" class="pclose" data-pclose>Klar</button>
+    </div>
+    <div class="pfield"><span class="pf-ic" id="pIc"></span><span class="ptoks" id="pToks"></span><input id="pInput" placeholder="Sök i KC, Drive och mejl…" autocomplete="off" enterkeyhint="go"><button type="button" class="psave" id="pSave" title="Spara sökningen" aria-label="Spara sökningen" hidden>☆</button></div>
+    <div class="pfilt" id="pFilt"></div>
+    <div class="pmain"><div class="presults" id="pResults"></div><aside class="pside" id="pSide"></aside></div>
+    <div class="phint"><span>↑↓ välj</span><span>↵ öppna</span><span>⇥ byt läge</span><span>⌘↵ fråga Claude</span><span>typ: projekt: filtrerar</span><span>&gt; kommando</span><span>esc stäng</span></div>
   </div>
 </div>
 

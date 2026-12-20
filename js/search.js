@@ -113,45 +113,151 @@ function search(q) {
 }
 const CAP = {}; import('./views/idag.js').then(m => { CAP.hint = m.captureHint; }).catch(() => {});
 
+// ---------- lägen, filter och sparade sökningar (v3, som MailPros ⌘K) ----------
+let MODE = 'sok';            // 'sok' | 'fanga' | 'claude'
+let TOK = [];                // filter som brickor: { f: 'typ' | 'projekt', v }
+const TYPES = [['uppgift', 'Uppgift', 'Uppgifter', 'check'], ['handelse', 'Händelse', 'Händelser', 'calendar'], ['anteckning', 'Anteckning', 'Anteckningar', 'note'],
+  ['person', 'Person', 'Personer', 'people'], ['projekt', 'Projekt', 'Projekt', 'folder'], ['mejl', 'Mejl', 'Mejl', 'mail'], ['drive', 'Drive', 'Drive', 'doc']];
+const typeOf = v => TYPES.find(t => norm(t[0]) === norm(v) || norm(t[1]) === norm(v) || norm(t[2]) === norm(v));
+const tokLabel = t => t.f === 'typ' ? (typeOf(t.v)?.[2] || t.v) : t.v.toUpperCase();
+const tokKey = () => TOK.map(t => t.f + ':' + t.v).join(' ');
+/** "typ:uppgift " eller "projekt:JF5 " i fältet blir en bricka. */
+function eatTokens(inp) {
+  const re = /(?:^|\s)(typ|projekt|p):(\S+)\s/i; let m, hit = false;
+  while ((m = inp.value.match(re))) {
+    const f = /^p$/i.test(m[1]) ? 'projekt' : m[1].toLowerCase(), v = f === 'typ' ? (typeOf(m[2])?.[0] || m[2].toLowerCase()) : m[2].replace(/^#/, '');
+    TOK = TOK.filter(t => !(t.f === f && (f === 'typ' || t.v === v))).concat({ f, v });
+    inp.value = inp.value.replace(m[0], ' ').replace(/^\s+/, ''); hit = true;
+  }
+  return hit;
+}
+function applyTok(list) {
+  const typ = TOK.find(t => t.f === 'typ'), prj = TOK.filter(t => t.f === 'projekt').map(t => norm(t.v));
+  return list.filter(x => {
+    if (typ) { const T = typeOf(typ.v); if (!T || x.k !== T[1]) return false; }
+    if (prj.length) { const hay = norm(x.t + ' ' + (x.s || '') + ' ' + (x.body || '')); if (!prj.every(p => hay.includes(p))) return false; }
+    return true;
+  });
+}
+const qList = k => store.get(k, []);
+function remember(q) {
+  if (!q && !TOK.length) return;
+  const e = { q, tok: TOK.slice() }, key = JSON.stringify(e);
+  store.set('p_recent', [e, ...qList('p_recent').filter(x => JSON.stringify(x) !== key)].slice(0, 8));
+}
+const qText = e => [...(e.tok || []).map(t => t.f + ':' + tokLabel(t)), e.q].filter(Boolean).join(' ');
+
+function drawChrome() {
+  const box = $('#palette'); box.dataset.mode = MODE;
+  box.querySelectorAll('[data-pmode]').forEach(b => b.classList.toggle('on', b.dataset.pmode === MODE));
+  $('#pIc').innerHTML = icon(MODE === 'sok' ? 'search' : MODE === 'fanga' ? 'plus' : 'spark', 16);
+  $('#pInput').placeholder = MODE === 'sok' ? 'Sök i KC, Drive och mejl…' : MODE === 'fanga' ? 'Fånga en tanke, uppgift eller händelse…' : 'Fråga Claude om din dag, dina projekt, mejl…';
+  $('#pToks').innerHTML = MODE === 'sok' ? TOK.map((t, i) => `<button type="button" class="ptok" data-tokdel="${i}" title="Ta bort filtret"><small>${t.f}</small>${esc(tokLabel(t))}<i>×</i></button>`).join('') : '';
+  const typ = TOK.find(t => t.f === 'typ')?.v;
+  $('#pFilt').innerHTML = MODE === 'sok' ? `<button type="button" data-ptyp="" class="${typ ? '' : 'on'}">Allt</button>` + TYPES.map(([v, , l, ic]) => `<button type="button" data-ptyp="${v}" class="${typ === v ? 'on' : ''}">${icon(ic, 13)}${l}</button>`).join('') : '';
+  const q = $('#pInput').value.trim(), saved = qList('p_saved');
+  const isSaved = saved.some(e => e.q === q && JSON.stringify(e.tok || []) === JSON.stringify(TOK));
+  $('#pSave').hidden = MODE !== 'sok' || (!q && !TOK.length); $('#pSave').textContent = isSaved ? '★' : '☆'; $('#pSave').classList.toggle('on', isSaved);
+  const row = (e, i, kind) => `<button type="button" class="pq" data-pq="${kind}:${i}">${icon(kind === 'saved' ? 'star' : 'clock', 13)}<span>${esc(qText(e))}</span></button>`;
+  $('#pSide').innerHTML = MODE !== 'sok' ? '' : `<div class="pgrp">Sparade sökningar</div>${saved.length ? saved.map((e, i) => row(e, i, 'saved')).join('') : '<p class="pq-empty">Tryck ☆ i sökfältet för att spara en sökning.</p>'}
+    <div class="pgrp">Senaste sökningar</div>${qList('p_recent').map((e, i) => row(e, i, 'recent')).join('') || '<p class="pq-empty">Inga än.</p>'}`;
+}
+
 function draw() {
+  drawChrome();
   const q = $('#pInput').value;
+  if (MODE === 'fanga') {
+    items = q.trim() ? [{ k: 'Fånga', t: q.trim(), s: CAP.hint ? CAP.hint(q.trim()) : 'Uppgift i inkorgen', go: () => import('./views/idag.js').then(m => m.captureRaw(q.trim())) }] : [];
+    $('#pResults').innerHTML = items.length ? `<div class="pres on" data-i="0"><span class="k"><i class="pk-ic pk-cmd">⌘</i>Fånga</span><span class="t">${esc(items[0].t)}</span><span class="s">${esc(items[0].s)}</span></div>`
+      : `<p class="pempty">Skriv det du vill komma ihåg. Datum, tid och #projekt förstås ("ring Folke fre 10 #KOP"). ↵ sparar.</p>`;
+    return;
+  }
+  if (MODE === 'claude') {
+    items = q.trim() ? [{ k: 'Claude', t: q.trim(), s: 'Fråga Claude', go: () => import('./claude.js').then(m => m.ask(q.trim())) }] : [];
+    $('#pResults').innerHTML = items.length ? `<div class="pres on" data-i="0"><span class="k"><i class="pk-ic pk-cl">${icon('spark', 13)}</i>Claude</span><span class="t">${esc(items[0].t)}</span><span class="s">↵ fråga</span></div>`
+      : `<p class="pempty">Claude ser din kalender, dina uppgifter och projekt. Till exempel "vad behöver jag förbereda inför veckan?"</p>`;
+    return;
+  }
   remoteSearch(q);
-  items = search(q);
+  const typ = TOK.find(t => t.f === 'typ');
+  const skipRemote = typ && !['mejl', 'drive'].includes(typ.v);
+  let raw = (q.trim() || TOK.length) ? search(q.trim() || ' ') : search(q);
+  if (!q.trim() && TOK.length) { idx ||= index(); raw = idx.map(x => ({ ...x })); }
+  if (skipRemote) raw = raw.filter(x => x.k !== 'Drive' && x.k !== 'Mejl');
+  items = TOK.length ? applyTok(raw.filter(x => x.k !== 'Fånga' && x.k !== 'Claude')).slice(0, 40) : raw;
   sel = Math.min(sel, Math.max(0, items.length - 1));
   let last = null;
   $('#pResults').innerHTML = items.map((x, i) => {
-    const g = !q.trim() && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : x.k === 'Fil' ? 'Senaste filer' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
+    const g = !q.trim() && !TOK.length && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : x.k === 'Fil' ? 'Senaste filer' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
     last = x.k;
     return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${x.k === 'Fånga' ? '<i class="pk-ic pk-cmd">⌘</i>' : x.k === 'Claude' ? `<i class="pk-ic pk-cl">${icon('spark', 13)}</i>` : ''}${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
-  }).join('') + (REMOTE.busy && REMOTE.q === q.trim() ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="empty" style="padding:12px">Inget hittades. Skriv &gt; för kommandon.</p>`;
+  }).join('') + (REMOTE.busy && REMOTE.q === q.trim() && !skipRemote ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="pempty">Inget hittades. Skriv &gt; för kommandon.</p>`;
   $('#pResults').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 
 function choose(i) {
   const x = items[i]; if (!x) return;
+  if (MODE === 'sok' && x.k !== 'Kommando') remember($('#pInput').value.trim());
   close();
   x.go();
-  if (!['Kommando', 'Drive', 'Mejl', 'Fil'].includes(x.k)) setTimeout(() => {
+  if (!['Kommando', 'Drive', 'Mejl', 'Fil', 'Fånga', 'Claude'].includes(x.k)) setTimeout(() => {
     const r = store.get('recent', []).filter(y => y.hash !== location.hash);
     r.unshift({ k: x.k, t: x.t, s: x.s, hash: location.hash });
     store.set('recent', r.slice(0, 6));
   }, 50);
 }
 
-export function openPalette(prefix = '') {
-  idx = null;
+/** Öppnar fönstret. mode: 'sok' (standard), 'fanga' eller 'claude'. */
+export function openPalette(prefix = '', mode = 'sok') {
+  idx = null; MODE = mode; TOK = [];
   $('#palette').hidden = false;
   const i = $('#pInput'); i.value = prefix; sel = 0; draw(); setTimeout(() => i.focus(), 10);
 }
 function close() { $('#palette').hidden = true; }
+function setMode(m) { MODE = m; sel = 0; draw(); $('#pInput').focus(); }
 
-$('#pInput').addEventListener('input', () => { sel = 0; draw(); });
+$('#pInput').addEventListener('input', e => { if (MODE === 'sok') eatTokens(e.target); sel = 0; draw(); });
 $('#pInput').addEventListener('keydown', e => {
+  const inp = e.target;
   if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); draw(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
-  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const q = $('#pInput').value.trim(); if (q) { close(); import('./claude.js').then(m => m.ask(q)); } }
-  else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
+  else if (e.key === 'Tab') { e.preventDefault(); const M = ['sok', 'fanga', 'claude']; setMode(M[(M.indexOf(MODE) + (e.shiftKey ? 2 : 1)) % 3]); }
+  else if (e.key === 'Backspace' && !inp.value && TOK.length && MODE === 'sok') { e.preventDefault(); TOK.pop(); draw(); }
+  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const q = inp.value.trim(); if (q) { close(); import('./claude.js').then(m => m.ask(q)); } }
+  else if (e.key === 'Enter') { e.preventDefault(); if (MODE === 'sok' && eatTokens(Object.assign(inp, { value: inp.value + ' ' }))) { inp.value = inp.value.trim(); draw(); return; } inp.value = inp.value.replace(/ $/, ''); choose(sel); }
   else if (e.key === 'Escape') { e.preventDefault(); close(); }
 });
 $('#pResults').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (r) choose(Number(r.dataset.i)); });
-$('#palette').addEventListener('click', e => { if (e.target.id === 'palette') close(); });
+$('#palette').addEventListener('click', e => {
+  if (e.target.id === 'palette' || e.target.closest('[data-pclose]')) return close();
+  const m = e.target.closest('[data-pmode]'); if (m) return setMode(m.dataset.pmode);
+  const d = e.target.closest('[data-tokdel]'); if (d) { TOK.splice(Number(d.dataset.tokdel), 1); draw(); return $('#pInput').focus(); }
+  const t = e.target.closest('[data-ptyp]'); if (t) { TOK = TOK.filter(x => x.f !== 'typ'); if (t.dataset.ptyp) TOK.push({ f: 'typ', v: t.dataset.ptyp }); sel = 0; draw(); return $('#pInput').focus(); }
+  const q = e.target.closest('[data-pq]'); if (q) { const [k, i] = q.dataset.pq.split(':'); const ent = qList(k === 'saved' ? 'p_saved' : 'p_recent')[+i]; if (ent) { TOK = (ent.tok || []).slice(); $('#pInput').value = ent.q || ''; sel = 0; draw(); $('#pInput').focus(); } return; }
+  if (e.target.closest('#pSave')) {
+    const ent = { q: $('#pInput').value.trim(), tok: TOK.slice() }, key = JSON.stringify(ent), list = qList('p_saved');
+    store.set('p_saved', list.some(x => JSON.stringify(x) === key) ? list.filter(x => JSON.stringify(x) !== key) : [ent, ...list].slice(0, 12));
+    toast(list.some(x => JSON.stringify(x) === key) ? 'Sökningen borttagen' : 'Sökningen sparad'); draw();
+  }
+});
+
+// ---------- iPhone: svep nedåt från mitten av skärmen öppnar sök i alla vyer (som MailPro) ----------
+// Bara när sidan står överst, så att vanlig rullning inte störs. Ett drag högst upp (översta fjärdedelen) gör det det alltid gjort.
+(() => {
+  if (!matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+  let y0 = null, x0 = 0, ok = false;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; y0 = null; if (e.touches.length !== 1 || !$('#palette').hidden || document.querySelector('dialog[open]')) return;
+    const h = innerHeight; if (t.clientY < h * .25 || t.clientY > h * .75) return;
+    if ((document.scrollingElement?.scrollTop || 0) > 2) return;
+    if (e.target.closest('input, textarea, [contenteditable], .tabs, .kne-doc, .kpv, canvas, .dk-stage, .ag-list, [data-noswipe]')) return;
+    let el = e.target; while (el && el !== document.body) { if (el.scrollHeight > el.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollTop > 2) return; el = el.parentElement; }
+    y0 = t.clientY; x0 = t.clientX; ok = false;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (y0 == null) return; const t = e.touches[0], dy = t.clientY - y0, dx = Math.abs(t.clientX - x0);
+    if (dx > 30 || dy < -10) { y0 = null; return; }
+    if (dy > 70 && dx < dy / 2) ok = true;
+  }, { passive: true });
+  document.addEventListener('touchend', () => { if (y0 != null && ok) openPalette(); y0 = null; ok = false; }, { passive: true });
+})();
