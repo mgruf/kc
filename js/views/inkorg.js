@@ -7,7 +7,7 @@ import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
 import { setNotifySource, notifType } from '../notify.js';
 import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
-import { openMail, openDeck, mailAct, isHandled, cleanMailText, MP_ACTS, avColor } from '../triage.js';
+import { openMail, openDeck, mailAct, isHandled, cleanMailText, MP_ACTS, OPS, moreSheet, mpAv, mailTime, mailDay } from '../triage.js';
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
@@ -70,17 +70,24 @@ const actBtns = (kind, id, src = '', read = false) => `<span class="ik3-acts">
     <button data-${kind}open="${esc(id)}" data-src="${esc(src)}" title="Öppna" aria-label="Öppna">${icon('out', 14)}<span>Öppna</span></button></span>`;
 /** Mejlrad som i MailPro v3: avatar, avsändare + tid, ämne, förhandstext. Olästa med blå kant och lysande prick.
     Inga knappar på telefonen: svep vänster = arkivera, höger = att göra, håll inne = meny. På Mac små ikoner vid hovring. */
+/* En mejlrad som MailPro (MessageRow + ListCardBackground): avatar med kontoruta och lysande prick,
+   avsändare · antal · tid (blå när oläst), ämne, tre rader förhandstext. Oläst = blå kant och svagt blå ton. */
 function mailRow(t) {
   if (READ.has(t.id)) t = { ...t, unread: false };
   const c = contactByEmail(t.fromEmail), id = esc(t.id), src = esc(t._src);
   return `<div class="ik2-row ik3-row ik2-mail mp-row ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}" data-mrow="${id}" data-src="${src}">
-    <span class="mp-swipe mp-sw-l">${icon('check', 18)}<b>Att göra</b></span><span class="mp-swipe mp-sw-r"><b>Arkivera</b>${icon('archive', 18)}</span>
+    <span class="mp-swipe mp-sw-l">${icon('check', 20)}<b>Att göra</b></span><span class="mp-swipe mp-sw-r">${icon('archive', 20)}<b>Arkivera</b></span>
     <a class="ik3-hit mp-hit" href="${esc(t.web || t.url)}" data-mview="${id}" data-src="${src}" title="Läs">
-      <span class="mp-avc"><span class="ik2-av mp-av" style="--av:${esc(c?.color || avColor(t.fromEmail || t.from))}">${esc(initials(c?.name || t.from))}</span>${t.unread ? '<i class="mp-dot"></i>' : ''}</span>
-      <b class="mp-from">${esc(c?.name || t.from)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</b><span class="mp-when">${esc(relTime(t.date))}</span>
-      <span class="mp-subj">${esc(t.subject)}</span>
+      <span class="mp-avc">${mpAv(t)}${t.unread ? '<i class="mp-dot" aria-label="Oläst"></i>' : ''}</span>
+      <span class="mp-top"><b class="mp-from">${esc(c?.name || t.from)}</b>${t.count > 1 ? `<i class="mp-cnt">${t.count}</i>` : ''}${t.starred ? `<span class="mp-mark">${icon('star', 10)}</span>` : ''}<span class="mp-when">${esc(mailTime(t.date))}</span></span>
+      <span class="mp-subj">${esc(t.subject || '(Inget ämne)')}</span>
       <span class="mp-prev">${esc(cleanMailText(t.snippet))}</span></a>
-    <span class="mp-hover">${['archive', 'task', 'trash'].map(op => `<button data-mact="${op}" data-id="${id}" data-src="${src}" title="${{ archive: 'Arkivera', task: 'Att göra (och arkivera)', trash: 'Släng' }[op]}" aria-label="${{ archive: 'Arkivera', task: 'Att göra', trash: 'Släng' }[op]}">${icon({ archive: 'archive', task: 'check', trash: 'trash' }[op], 15)}</button>`).join('')}</span></div>`;
+    <span class="mp-hover">${[['archive', 'Arkivera'], ['task', 'Att göra'], ['star', 'Stjärna'], ['trash', 'Släng']].map(([op, l]) => `<button class="mp-${op}" data-mact="${op}" data-id="${id}" data-src="${src}" title="${l}" aria-label="${l}">${icon(OPS[op].icon, 14)}</button>`).join('')}</span></div>`;
+}
+/** Mejlen med datumrubriker (Idag, Igår, Denna vecka, Tidigare) som i MailPro. */
+function mailRows(list) {
+  let last = '';
+  return list.map(t => { const g = mailDay(t.date), h = g !== last ? `<div class="mp-day">${g}</div>` : ''; last = g; return h + mailRow(t); }).join('');
 }
 function chatRow(c) {
   return `<div class="ik2-row ik3-row unread" data-chat="${esc(c.id)}">
@@ -148,7 +155,7 @@ export function render(el, args = []) {
   const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec${n ? '' : ' is-empty'}" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
   const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
   const mailErr = errorOf('mailInbox');
-  const mailBody = ms.length ? ms.slice(0, f === 'mejl' ? 40 : 6).map(mailRow).join('') + (f !== 'mejl' && ms.length > 6 ? `<a class="oc-more" href="#/inkorg/mejl">${ms.length - 6} till</a>` : '')
+  const mailBody = ms.length ? mailRows(ms.slice(0, f === 'mejl' ? 40 : 6)) + (f !== 'mejl' && ms.length > 6 ? `<a class="oc-more" href="#/inkorg/mejl">${ms.length - 6} till</a>` : '')
     : loading('mailInbox') ? none('Hämtar mejlen …', 'mail')
     : /okänd action/.test(mailErr) ? none('Lägg in den nya backend-koden för att se mejlen här.', 'mail')
     : mailErr ? none('Kunde inte hämta mejlen.', 'mail') : none('Inget i mejlinkorgen', 'done');
@@ -217,17 +224,34 @@ function bindInbox(el, ms) {
 }
 
 /* ---------- Svep och håll inne på mejlraderna (telefon) ---------- */
-const MENU_OPS = { archive: ['archive', 'Arkivera'], task: ['check', 'Att göra'], reply: ['reply', 'Svara'], followup: ['followup', 'Följ upp'], star: ['star', 'Stjärna'], trash: ['trash', 'Släng'] };
+/* Håll in en rad = MailPros meny (PhoneMailMenu): raden lyfts upp, under den Svara (ifylld), Arkivera,
+   Att göra, Stjärna, Släng, Mer i tre kolumner och en rad med mindre knappar. */
 function rowMenu(r, t) {
   document.querySelector('.mp-ctx')?.remove();
-  const m = document.createElement('div'); m.className = 'mp-ctx pv-menu';
-  m.innerHTML = MP_ACTS.map(op => `<button data-op="${op}" class="mp-${op}">${icon(MENU_OPS[op][0], 16)}<span>${MENU_OPS[op][1]}</span></button>`).join('');
-  document.body.appendChild(m);
-  const rc = r.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 90, rc.bottom - 6) + 'px'; m.style.left = Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, rc.left + 40)) + 'px';
-  r.classList.add('ctx-on');
-  const off = e => { if (m.contains(e.target)) return; m.remove(); r.classList.remove('ctx-on'); document.removeEventListener('pointerdown', off, true); };
-  setTimeout(() => document.addEventListener('pointerdown', off, true));
-  m.onclick = e => { const b = e.target.closest('[data-op]'); if (!b) return; m.remove(); r.classList.remove('ctx-on'); mailAct(t, b.dataset.op); };
+  const rc = r.getBoundingClientRect(), w = document.createElement('div'); w.className = 'mp-ctx';
+  const tile = (op, ic, l) => `<button class="mp-tile mp-${op}" data-op="${op}"><i>${icon(ic, 20)}</i><span>${l}</span></button>`;
+  w.innerHTML = `<div class="mp-ctx-row ${t.unread ? 'unread' : ''}">${r.querySelector('.mp-hit').outerHTML}</div>
+    <div class="mp-ctx-menu"><div class="mp-tiles">${tile('reply', 'reply', 'Svara')}${tile('archive', 'archive', 'Arkivera')}${tile('task', 'check', 'Att göra')}${tile('star', 'star', 'Stjärna')}${tile('trash', 'trash', 'Släng')}${tile('more', 'dots', 'Mer')}</div>
+    <div class="mp-small"><button data-op="followup">${icon('followup', 13)}<span>Följ upp</span></button>${t.unread ? `<button data-op="read">${icon('mail', 13)}<span>Läst</span></button>` : ''}${t.web ? `<button data-op="gmail">${icon('out', 13)}<span>Gmail</span></button>` : ''}</div></div>`;
+  document.body.appendChild(w);
+  const row = w.querySelector('.mp-ctx-row'), menu = w.querySelector('.mp-ctx-menu');
+  row.style.top = rc.top + 'px'; row.style.left = rc.left + 'px'; row.style.width = rc.width + 'px';
+  const below = rc.bottom + 8 + menu.offsetHeight < innerHeight - 20;
+  menu.style.left = Math.max(12, rc.left + 14) + 'px'; menu.style.width = Math.min(innerWidth - 24, rc.width - 28) + 'px';
+  if (below) menu.style.top = rc.bottom + 8 + 'px';
+  else { const top = Math.max(60, innerHeight - 20 - menu.offsetHeight); menu.style.top = top + 'px'; row.style.top = Math.min(rc.top, top - 8 - row.offsetHeight) + 'px'; }
+  r.classList.add('ctx-on'); requestAnimationFrame(() => w.classList.add('on'));
+  const done = () => { w.remove(); r.classList.remove('ctx-on'); };
+  w.onclick = e => {
+    if (e.target.closest('a')) e.preventDefault();
+    const b = e.target.closest('[data-op]'); if (!b) { if (!e.target.closest('.mp-ctx-menu, .mp-more-sheet')) done(); return; }
+    const op = b.dataset.op;
+    if (op === 'more') return moreSheet(t, b, w, k => { done(); mailAct(t, k); });
+    done();
+    if (op === 'gmail') return window.open(t.web, '_blank', 'noopener');
+    if (op === 'read') { READ.add(t.id); api('mailAct', { id: t.id, op: 'read' }, true, t._src).catch(() => {}); return refresh(); }
+    mailAct(t, op);
+  };
 }
 function swipeRow(r, ms) {
   const t = ms.find(x => x.id === r.dataset.mrow && x._src === r.dataset.src); if (!t) return;
