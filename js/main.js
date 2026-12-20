@@ -26,6 +26,7 @@ import { lasCount, saveLink } from './navet.js';
 import { navHtml, viewLabel, initNavMenu } from './meny.js';
 import * as ekonomi from './views/ekonomi.js';
 import * as hjarnan from './views/hjarnan.js';
+import * as mer from './views/mer.js';
 import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
 import { mailFireItems, loadWaiting, waitingThreads, syncWaitingTasks } from './mejl.js';
@@ -47,7 +48,7 @@ const VIEWS = {
   idag, kalender, uppgifter, horisont,
   anteckningar, anteckning: anteckningar,
   personer, person: personer,
-  projekt, taggar, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi,
+  projekt, taggar, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi, mer,
 };
 
 // ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
@@ -142,7 +143,7 @@ document.addEventListener('click', async ev => {
   const b = t.closest('button, a, h2, .item, [data-open]');
   if (!b) return;
   if (b.matches('.mode button')) { S.mode = b.dataset.mode; store.set('mode', S.mode); return render(); }
-  if (b.id === 'otherToggle') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
+  if (b.id === 'otherToggle' || b.matches('[data-dimtoggle]')) { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (b.matches('[data-occlaude]')) return toggleClaude();
   if (b.id === 'tabPlus') return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task');
   if (b.id === 'capBar') { if (t.closest('.cb-mic')) return toggleClaude(); return openAdd('task'); }
@@ -155,7 +156,7 @@ document.addEventListener('click', async ev => {
   if (b.matches('[data-mctoday]')) { mcOff = 0; return drawSideCal(); }
   if (b.matches('[data-railmore]')) return openMore();
   if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
-  if (b.id === 'moreBtn') return openMore();
+  if (b.id === 'moreBtn') { location.hash = '#/mer'; return; }
   if (b.matches('[data-newproject]')) return mall.openNewProject();
   if (b.matches('[data-newarea]')) return addArea();
   if (b.matches('[data-newcoll]')) return go('samling/_ny');
@@ -249,7 +250,7 @@ document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('sear
 (() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], anteckningar: ['note', '#E0A100'], projekt: ['folder', '#A0703C'], inkorg: ['inbox', '#8A63D2'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
 // Telefonens flikrad: en + i mitten för att fånga (ersätter fånga-fältet ovanför flikarna).
 document.querySelector('#tabs')?.insertAdjacentHTML('beforeend', `<button id="tabPlus" class="tab-plus" aria-label="Ny: fånga en tanke, uppgift eller händelse">${icon('plus', 22)}</button>`);
-document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Koppla källor och Claude" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
+document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Inställningar" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
 if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);

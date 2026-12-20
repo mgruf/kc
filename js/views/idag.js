@@ -596,8 +596,44 @@ function agendaDay(day, now) {
   }).join('') + (!nowDone && timed.length ? '<div class="ag-nowl"><span>' + hhmm(now.toISOString()) + '</span></div>' : '');
   return { html: (chips ? `<div class="ag-all">${chips}</div>` : '') + rows, n: timed.length + all.length + shoot.length, left: now ? timed.filter(e => new Date(e.end) > now).length : timed.length };
 }
-/** Dagens schema som lista med nu-linje. När dagen är slut visas morgondagen under. */
+/** Vilken kalendervy Dagen-rutan visar (Inställningar → Idag): lista, tidslinje, tre dagar eller veckan. */
+export const IDAG_CAL = [['lista', 'Lista'], ['tidslinje', 'Tidslinje'], ['tredagar', 'Tre dagar'], ['vecka', 'Veckan']];
+const idagCal = () => { const v = store.get('pref_idag_cal', 'lista'); return IDAG_CAL.some(x => x[0] === v) ? v : 'lista'; };
+/** Dagen som tidslinje: timmar uppifrån och ned, händelserna som block, nu-linje. */
+function timeline() {
+  const now = new Date(), t = todayStr(), { shoot, all, timed } = dayItems(t);
+  const hr = d => { const x = new Date(d); return x.getHours() + x.getMinutes() / 60; };
+  let a = 8, b = 18;
+  timed.forEach(e => { a = Math.min(a, Math.floor(hr(e.start))); b = Math.max(b, Math.ceil(hr(e.end) || hr(e.start) + 1)); });
+  a = Math.max(0, Math.min(a, now.getHours())); b = Math.min(24, Math.max(b, a + 6));
+  const H = 52, top = h => ((h - a) * H).toFixed(1);
+  // Händelser som överlappar läggs bredvid varandra.
+  const cols = [], place = timed.map(e => { const s = hr(e.start), en = Math.max(s + .4, new Date(e.end).getDate() !== new Date(e.start).getDate() ? 24 : hr(e.end));
+    let c = cols.findIndex(end => end <= s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = en; return { e, s, en, c }; });
+  const n = Math.max(1, cols.length);
+  const chips = shoot.map(({ p, d }) => `<a class="ag-chip" style="--tc:${tagColor(p.tag)}" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${t}">Inspelning dag ${d.day}</a>`)
+    .concat(all.map(e => `<span class="ag-chip item event" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${e.tags?.[0] ? tagColor(e.tags[0]) : 'var(--ink-3)'}">${esc(cleanTitle(e.title))}</span>`)).join('');
+  const hours = Array.from({ length: b - a + 1 }, (_, i) => `<div class="tl-h" style="top:${top(a + i)}px"><span>${String(a + i).padStart(2, '0')}</span></div>`).join('');
+  const blocks = place.map(({ e, s, en, c }) => { const past = new Date(e.end) < now, cur = new Date(e.start) <= now && new Date(e.end) > now;
+    return `<div class="tl-ev item event ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${evColor(e)};top:${top(Math.max(s, a))}px;height:${Math.max(20, (Math.min(en, b) - Math.max(s, a)) * H - 2).toFixed(1)}px;left:calc(${(c / n * 100).toFixed(2)}% + 1px);width:calc(${(100 / n).toFixed(2)}% - 3px)"><b>${esc(cleanTitle(e.title))}</b><small>${hhmm(e.start)}–${hhmm(e.end)}${e.location ? ' · ' + esc(String(e.location).split(',')[0]) : ''}</small></div>`; }).join('');
+  const nh = hr(now), nowl = nh >= a && nh <= b ? `<div class="tl-now" style="top:${top(nh)}px"><span>${hhmm(now.toISOString())}</span></div>` : '';
+  return (chips ? `<div class="ag-all">${chips}</div>` : '') + `<div class="tl" style="height:${(b - a) * H + 12}px" data-tlstart="${a}">${hours}<div class="tl-evs">${blocks}</div>${nowl}</div>`;
+}
+/** Idag och de två nästa dagarna som listor under varandra. */
+function threeDays() {
+  const now = new Date();
+  return [0, 1, 2].map(i => { const d = addDays(now, i), s = ymd(d), x = agendaDay(s, i ? null : now);
+    return `<div class="ag-next ag-3"><div class="ag-nh">${i === 0 ? 'Idag' : i === 1 ? 'Imorgon' : esc(DAYS[d.getDay()].replace(/^./, c => c.toUpperCase()))} · ${d.getDate()}/${d.getMonth() + 1}</div><div class="ag-list">${x.n ? x.html : '<div class="calm">Inget inplanerat.</div>'}</div></div>`; }).join('');
+}
 function agenda() {
+  const v = idagCal();
+  if (v === 'tidslinje') return timeline();
+  if (v === 'tredagar') return threeDays();
+  if (v === 'vecka') return weekStrip();
+  return agendaList();
+}
+/** Dagens schema som lista med nu-linje. När dagen är slut visas morgondagen under. */
+function agendaList() {
   const now = new Date(), t = todayStr(), tm = ymd(addDays(now, 1));
   const a = agendaDay(t, now);
   const late = !a.left && (now.getHours() >= 15 || !a.n);
