@@ -594,7 +594,7 @@
 :root.v3 .qs-head b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 :root.v3 .qs-x { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ctl); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--chip-bd); }
 :root.v3 .qs-ic { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--qc); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.15); }
-:root.v3 .qs-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+:root.v3 .qs-tiles { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 8px; }
 :root.v3 .qs-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 84px; border-radius: 16px; background: var(--cell); border: 1px solid var(--cell-bd); color: var(--ink); font-size: 14px; font-weight: 600; }
 :root.v3 .qs-tile .qs-ic { width: 42px; height: 42px; border-radius: 12px; }
 :root.v3 .qs-list { display: flex; flex-direction: column; background: var(--cell); border: 1px solid var(--cell-bd); border-radius: 16px; padding: 4px 6px; }
@@ -613,3 +613,16 @@
 @keyframes qsUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 :root.v3.dark .qs-ic, :root.dark .qsheet .qs-ic { box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 1px 2px rgba(0,0,0,.3); }
 :root.v3 .qsheet :focus:not(:focus-visible) { outline: none; }
+:root.v3 .qs-hb { display: flex; align-items: center; gap: 8px; }
+:root.v3 .qs-edit, :root.v3 .qs-done { height: 32px; padding: 0 12px; border-radius: 16px; font-size: 14px; font-weight: 600; background: var(--ctl); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--chip-bd); }
+:root.v3 .qs-done { background: var(--inv); color: var(--inv-ink); box-shadow: none; }
+:root.v3 .qs-hint { margin: -4px 4px 0; font-size: 13px; color: var(--ink-3); }
+:root.v3 .qs-erow { cursor: default; }
+:root.v3 .qs-erow .qs-t { flex: 1; }
+:root.v3 .qs-erow.off .qs-ic, :root.v3 .qs-erow.off .qs-t { opacity: .4; }
+:root.v3 .qs-mv { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2); background: transparent; }
+:root.v3 .qs-mv:disabled { opacity: .25; }
+:root.v3 .qs-sw { width: 46px; height: 28px; flex: none; border-radius: 14px; background: var(--chip-bd); position: relative; transition: background .2s; margin-left: 4px; }
+:root.v3 .qs-sw i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+:root.v3 .qs-sw.on { background: #34C759; }
+:root.v3 .qs-sw.on i { transform: translateX(18px); }
