@@ -7,12 +7,14 @@ import { icon } from '../icons.js';
 import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
+import { syncPlan } from '../synk.js';
 
 const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;--tc:${tagColor('person:' + String(p.email || p.name || '').toLowerCase())}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
 
 export function render(el, args, view) {
   if (!S.contacts) loadContacts();
   if (view === 'person' && args[0]) return page(el, decodeURIComponent(args[0]));
+  if (args[0] === 'synk') return syncReport(el);
   list(el);
 }
 
@@ -27,7 +29,7 @@ function list(el) {
   ps.forEach(p => { const L = (p.name || '?')[0].toUpperCase(); (groups[L] ||= []).push(p); });
   const err = S.contacts?.error;
   if (!q && !lab && !pref('p_all', false) && S.contacts && !err) return overview(el, people(), labels, withTasks);
-  el.innerHTML = head('Personer', S.contacts ? `${people().length} personer${S.contacts.list?.length ? ' · iCloud och Google' : ''}` : 'Hämtar kontakter…', `<button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
+  el.innerHTML = head('Personer', S.contacts ? `${people().length} personer${S.contacts.list?.length ? ' · iCloud och Google' : ''}` : 'Hämtar kontakter…', `<a class="btn" href="#/personer/synk">Provkör synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
     (err ? `<div class="notice">Kontakterna kunde inte hämtas (${esc(err)}). Lägg till tjänsten <b>People API</b> i Apps Script, kör setup och gör en ny version. Personer från uppgifternas kontaktrader visas ändå.</div>` : '') +
     `<div class="toolbar"><button class="btn" data-pover>‹ Översikt</button><input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök namn, e-post, företag, roll…"></div>
      ${labels.length ? `<div class="chips filters"><button class="chip ${!lab ? 'on' : ''}" data-pl="">Alla</button>${labels.map(l => `<button class="chip ${l === lab ? 'on' : ''}" data-pl="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}
@@ -46,7 +48,7 @@ function overview(el, all, labels, withTasks) {
   const cnt = {}; (S.data?.tasks || []).forEach(t => { const c = contactOf(t); if (c) { const k = personKeyOf(c.email); cnt[k] = (cnt[k] || 0) + 1; } });
   const active = all.filter(p => cnt[p.key]).sort((a, b) => cnt[b.key] - cnt[a.key]).slice(0, 12);
   const groups = labels.map(l => ({ l, ps: all.filter(p => (p.labels || []).includes(l)) })).filter(g => g.ps.length).sort((a, b) => b.ps.length - a.ps.length);
-  el.innerHTML = head('Personer', `${all.length} personer · iCloud och Google`, `<button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
+  el.innerHTML = head('Personer', `${all.length} personer · iCloud och Google`, `<a class="btn" href="#/personer/synk">Provkör synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
     `<input class="tsearch wide nsearch" data-pq placeholder="Sök bland ${all.length} personer – namn, e-post, företag, roll …">
     ${active.length ? `<div class="os-sec"><h3>Aktuella just nu</h3><span class="oc-s">har öppna uppgifter</span></div>
       <div class="pfaces">${active.map(p => `<a class="pface" href="#/person/${encodeURIComponent(p.key)}">${av(p, 56)}<b>${esc(p.name || p.email)}</b><small>${cnt[p.key]} ${cnt[p.key] === 1 ? 'uppgift' : 'uppgifter'}</small></a>`).join('')}</div>` : ''}
@@ -156,4 +158,34 @@ export function context(args) {
   const p = args[0] && personByKey(decodeURIComponent(args[0]));
   if (!p) return 'Mina kontakter.';
   return `Person: ${p.name} <${p.email}>\n` + (p.emails || [p.email]).flatMap(e => tasksFor(e)).map(t => '- Uppgift: ' + t.title).join('\n');
+}
+
+/* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
+function syncReport(el) {
+  const list = S.contacts?.list || [];
+  const nG = list.filter(c => !String(c.id || '').startsWith('apple:')).length, nA = list.length - nG;
+  const back = `<div class="crumb"><a href="#/personer">Personer</a></div>`;
+  if (!S.contacts) { el.innerHTML = back + head('Provkör synk', 'Hämtar kontakter…'); return; }
+  if (!nA || !nG) { el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort`) + `<div class="notice">${!nA ? 'Inga iCloud-kontakter nådde KC. Synken går bara i KC-appen på Macen, med Kontakter påslaget under Källor och åtkomst till Kontakter.' : 'Inga Google-kontakter nådde KC.'}</div>`; return; }
+  const p = syncPlan(list, { splits: JSON.parse(localStorage.getItem('kc_personSplits') || '[]'), links: JSON.parse(localStorage.getItem('kc_personLinks') || '{}') });
+  const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
+  const who = x => `<b>${esc(x.name || x.emails?.[0] || '?')}</b>`;
+  const det = (title, rows, f) => rows.length ? `<details class="os-sec"><summary><h3 style="display:inline">${title} (${rows.length})</h3></summary><div class="plist">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
+  const sub = x => esc([...(x.emails || []), ...(x.phones || []), x.org].filter(Boolean).join(' · '));
+  const F = { name: 'namn', org: 'företag', title: 'roll' };
+  el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort · ${n(p.people, 'person', 'personer')} · inget har ändrats`) +
+    `<div class="notice">Det här är bara en provkörning. Inga kontakter har ändrats. Så här skulle synken göra:</div>
+     <ul class="synksum">
+       <li>${n(p.same, 'person är redan likadan', 'personer är redan likadana')} på båda ställena.</li>
+       <li>${n(p.toGoogle.length, 'person', 'personer')} finns bara i iCloud och skulle läggas till i Google.</li>
+       <li>${n(p.toApple.length, 'person', 'personer')} finns bara i Google och skulle läggas till i iCloud.</li>
+       <li>${n(p.fill.length, 'person', 'personer')} skulle få adresser, nummer eller företag ifyllda.</li>
+       <li>${n(p.conflicts.length, 'person har', 'personer har')} olika uppgifter på de två ställena. Där frågar synken dig.</li>
+       <li>${n(p.dupes.length, 'person har', 'personer har')} flera kort på samma ställe. De rör synken inte.</li>
+     </ul>` +
+    det('Olika uppgifter, du väljer', p.conflicts, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.diff.map(d => `<div class="sub">${F[d.field]}: Google "${esc(d.google)}", iCloud "${esc(d.icloud)}"</div>`).join('')}</div></div>`) +
+    det('Fylls i', p.fill, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.google.length ? `<div class="sub">till Google: ${esc(x.google.join(', '))}</div>` : ''}${x.icloud.length ? `<div class="sub">till iCloud: ${esc(x.icloud.join(', '))}</div>` : ''}</div></div>`) +
+    det('Bara i iCloud, läggs till i Google', p.toGoogle, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
+    det('Bara i Google, läggs till i iCloud', p.toApple, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
+    det('Flera kort på samma ställe', p.dupes, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${x.google} i Google, ${x.icloud} i iCloud</div></div></div>`);
 }
