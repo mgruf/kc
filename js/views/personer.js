@@ -161,7 +161,16 @@ export function context(args) {
 }
 
 /* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
+let syncFresh = 0;
 function syncReport(el) {
+  // Hämta alltid om när sidan öppnas, så att siffrorna bygger på alla kort och inte en gammal eller halv lista.
+  if (Date.now() - syncFresh > 5 * 60e3) {
+    syncFresh = Date.now();
+    el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>` + head('Provkör synk', 'Hämtar alla kort från iCloud och Google …');
+    loadContacts(true).then(() => { syncFresh = Date.now(); if (location.hash.includes('personer/synk')) emit('render'); });
+    return;
+  }
+  if (S.contacts?.error) { el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>` + head('Provkör synk') + `<div class="notice">Korten kunde inte hämtas (${esc(S.contacts.error)}). Försök igen om en stund.</div>`; syncFresh = 0; return; }
   const list = S.contacts?.list || [];
   const nG = list.filter(c => !String(c.id || '').startsWith('apple:')).length, nA = list.length - nG;
   const back = `<div class="crumb"><a href="#/personer">Personer</a></div>`;
@@ -170,7 +179,7 @@ function syncReport(el) {
   const p = syncPlan(list, { splits: JSON.parse(localStorage.getItem('kc_personSplits') || '[]'), links: JSON.parse(localStorage.getItem('kc_personLinks') || '{}') });
   const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const who = x => `<b>${esc(x.name || x.emails?.[0] || '?')}</b>`;
-  const det = (title, rows, f) => rows.length ? `<details class="os-sec"><summary><h3 style="display:inline">${title} (${rows.length})</h3></summary><div class="plist">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
+  const det = (title, rows, f) => rows.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">${title} (${rows.length})</summary><div class="plist" style="margin-top:8px">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
   const sub = x => esc([...(x.emails || []), ...(x.phones || []), x.org].filter(Boolean).join(' · '));
   const F = { name: 'namn', org: 'företag', title: 'roll' };
   el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort · ${n(p.people, 'person', 'personer')} · inget har ändrats`) +
