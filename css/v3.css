@@ -407,3 +407,8 @@
 :root.v3.dark .tl-ev { background: color-mix(in srgb, var(--tc) 26%, #18181c) !important; }
 :root.v3 .tl-ev.cur { background: color-mix(in srgb, var(--tc) 32%, #fff) !important; }
 :root.v3.dark .tl-ev.cur { background: color-mix(in srgb, var(--tc) 40%, #18181c) !important; }
+/* Mer-rutorna: en rad (ikon · namn · siffra), som en kompakt filterruta – inga tomma ytor. */
+:root.v3 .mer-tile { grid-template-columns: auto minmax(0, 1fr) auto !important; grid-template-rows: auto !important; min-height: 54px !important; padding: 10px 12px !important; gap: 0 10px !important; }
+:root.v3 .mer-tile .tpdt-ic { grid-row: 1; grid-column: 1; }
+:root.v3 .mer-tile .ik2-tk { grid-row: 1; grid-column: 2 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .mer-tile .num { grid-row: 1; grid-column: 3; font-size: 15px !important; font-weight: 650; color: var(--ink-3); }

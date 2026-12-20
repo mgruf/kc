@@ -325,22 +325,30 @@ if ('serviceWorker' in navigator) {
 // hämta om alla filer förbi cachen och ladda om – men aldrig mitt i att man skriver.
 (() => {
   if (navigator.serviceWorker?.controller) return;   // vanlig webbläsare med service worker sköts ovan
+  // Den version som senast hämtades in förbi cachen sparas på enheten. Avviker versionen i sw.js på servern
+  // hämtas alla filer om och sidan laddas om en gång. (Förr jämfördes mot versionen vid start, men startar
+  // appen från gammal cache är den versionen redan den nya, så inget hände.)
+  const KEY = 'kc_app_v';
   const ver = t => (String(t).match(/const V = '([^']+)'/) || [])[1] || '';
   const get = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '');
-  let boot = '', busy = false;
-  get().then(t => { boot = ver(t); });
+  let busy = false, last = 0;
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) || document.querySelector('dialog[open]'); };
   async function check() {
-    if (busy || !boot) return;
-    const t = await get(), v = ver(t); if (!v || v === boot) return;
+    if (busy || Date.now() - last < 20e3) return; last = Date.now();
+    const t = await get(), v = ver(t); if (!v) return;
+    let have = ''; try { have = localStorage.getItem(KEY) || ''; } catch {}
+    if (v === have) return;
     busy = true;
-    const files = [...new Set((t.match(/'([^'\s]+\.(?:js|css|html|webmanifest))'/g) || []).map(x => x.slice(1, -1)))];
-    await Promise.allSettled(['./', ...files].map(f => fetch(f, { cache: 'reload' })));
+    const files = [...new Set((t.match(/'([^'\s]+\.(?:js|css|html|webmanifest|json))'/g) || []).map(x => x.slice(1, -1)))];
+    await Promise.allSettled(['./', 'index.html', ...files].map(f => fetch(f, { cache: 'reload' })));
+    try { localStorage.setItem(KEY, v); if (localStorage.getItem(KEY) !== v) return; } catch { return; }   // utan minne: ladda aldrig om (annars i en slinga)
     const go = () => { if (typing()) return setTimeout(go, 4000); location.reload(); };
     go();
   }
+  check();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-  setInterval(() => { if (!document.hidden) check(); }, 10 * 60e3);
+  window.addEventListener('focus', check); window.addEventListener('pageshow', check);
+  setInterval(() => { if (!document.hidden) check(); }, 5 * 60e3);
 })();
 // ---------- ihopfälld sidomeny: raden fälls ut med sitt namn när muspekaren är över (Mathias dec 2026) ----------
 (() => {
