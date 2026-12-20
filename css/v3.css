@@ -412,3 +412,101 @@
 :root.v3 .mer-tile .tpdt-ic { grid-row: 1; grid-column: 1; }
 :root.v3 .mer-tile .ik2-tk { grid-row: 1; grid-column: 2 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root.v3 .mer-tile .num { grid-row: 1; grid-column: 3; font-size: 15px !important; font-weight: 650; color: var(--ink-3); }
+
+/* ---------- Mejl i Inkorgen som MailPro v3 ---------- */
+:root.v3 { --mp-arch: #2F6BFF; --mp-task: #1F9A55; --mp-reply: #E8833A; --mp-follow: #8E5CD9; --mp-star: #C9930A; --mp-trash: #E5484D; --mp-more: #6E6E78; --mp-unread: #2F6BFF; }
+:root.v3.dark { --mp-arch: #7fb2ff; --mp-task: #6fdc9a; --mp-reply: #ffb48a; --mp-follow: #c59bff; --mp-star: #f5c84c; --mp-trash: #ff9a9a; --mp-more: #d4d4da; --mp-unread: #7fb2ff; }
+:root.v3 .mp-row { position: relative; display: block !important; padding: 0 !important; margin: 3px 0 !important; border-radius: 14px; overflow: hidden; box-shadow: none !important; border: 0 !important; background: transparent; }
+:root.v3 .mp-row + .mp-row { border-top: 0 !important; }
+:root.v3 .mp-hit { position: relative; z-index: 1; display: grid !important; grid-template-columns: 38px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 11px 14px !important; border-radius: 14px; background: var(--bg-row, transparent); text-decoration: none; color: inherit; touch-action: pan-y; }
+:root.v3 .mp-row.unread .mp-hit { --bg-row: color-mix(in srgb, var(--mp-unread) 8%, var(--cell)); box-shadow: inset 3px 0 0 var(--mp-unread); }
+:root.v3 .mp-row:not(.unread) .mp-hit { --bg-row: var(--cell); }
+:root.v3 .mp-avc { grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: center; gap: 9px; padding-top: 1px; }
+:root.v3 .mp-avc .ik2-av { width: 38px !important; height: 38px !important; border-radius: 30% !important; font-size: 12.5px !important; font-weight: 700; flex: none; }
+:root.v3 .mp-row:not(.unread) .mp-avc .ik2-av { opacity: .6; }
+:root.v3 .mp-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mp-unread); box-shadow: 0 0 8px var(--mp-unread); }
+:root.v3 .mp-from { grid-column: 2; font-size: 14.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .mp-row.unread .mp-from { font-weight: 700; color: var(--ink); }
+:root.v3 .mp-from .ml-n { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+:root.v3 .mp-when { grid-column: 3; font-size: 12px; color: var(--ink-3); text-align: right; white-space: nowrap; align-self: center; }
+:root.v3 .mp-subj { grid-column: 2 / span 2; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .mp-row.unread .mp-subj { color: var(--ink); font-weight: 600; }
+:root.v3 .mp-prev { grid-column: 2 / span 2; font-size: 13px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+:root.v3 .mp-swipe { position: absolute; inset: 0; z-index: 0; display: none; align-items: center; gap: 8px; padding: 0 20px; border-radius: 14px; color: #fff; font-size: 14px; font-weight: 600; }
+:root.v3 .mp-sw-l { background: var(--mp-task); justify-content: flex-start; }
+:root.v3 .mp-sw-r { background: var(--mp-arch); justify-content: flex-end; }
+:root.v3.dark .mp-swipe { color: #0b0b0d; }
+:root.v3 .mp-row.sw-l .mp-sw-l, :root.v3 .mp-row.sw-r .mp-sw-r { display: flex; }
+:root.v3 .mp-row.sw-go .mp-swipe b { text-decoration: underline; }
+:root.v3 .mp-row.ctx-on .mp-hit { transform: scale(.98); transition: transform .15s; }
+:root.v3 .mp-hover { position: absolute; z-index: 2; right: 10px; top: 8px; display: none; gap: 4px; }
+:root.v3 .mp-hover button { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--menu); box-shadow: inset 0 0 0 1px var(--chip-bd); color: var(--ink-2); }
+:root.v3 .mp-hover [data-mact=archive] { color: var(--mp-arch); } :root.v3 .mp-hover [data-mact=task] { color: var(--mp-task); } :root.v3 .mp-hover [data-mact=trash] { color: var(--mp-trash); }
+@media (hover: hover) { :root.v3 .mp-row:hover .mp-hover { display: flex; } :root.v3 .mp-row:hover .mp-when { visibility: hidden; } }
+:root.v3 .mp-row .ik3-acts { display: none !important; }
+:root.v3 .mp-ctx { position: fixed; z-index: 9999; min-width: 200px; padding: 6px; border-radius: 16px; display: flex; flex-direction: column; }
+:root.v3 .mp-ctx button { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 500; color: var(--ink); background: transparent; text-align: left; }
+:root.v3 .mp-ctx button:active { background: var(--sel); }
+
+/* MailPros knappar (läsvy, svepkort, meny): glasruta med färgad ikon, namn under. */
+:root.v3 .mp-acts { display: flex !important; justify-content: space-between; gap: 4px; width: 100%; padding: 14px 0 0 !important; }
+:root.v3 .mp-act { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; padding: 0; }
+:root.v3 .mp-act i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--pan); border: 1px solid var(--pan-bd); box-shadow: var(--pan-sh); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+:root.v3 .mp-act span { white-space: nowrap; }
+:root.v3 .mp-act:active i { transform: scale(.94); }
+:root.v3 .mp-archive i, :root.v3 .mp-ctx .mp-archive svg { color: var(--mp-arch); }
+:root.v3 .mp-task i, :root.v3 .mp-ctx .mp-task svg { color: var(--mp-task); }
+:root.v3 .mp-reply i, :root.v3 .mp-ctx .mp-reply svg { color: var(--mp-reply); }
+:root.v3 .mp-followup i, :root.v3 .mp-ctx .mp-followup svg { color: var(--mp-follow); }
+:root.v3 .mp-star i, :root.v3 .mp-ctx .mp-star svg { color: var(--mp-star); }
+:root.v3 .mp-trash i, :root.v3 .mp-ctx .mp-trash svg { color: var(--mp-trash); }
+:root.v3 .mp-more i { color: var(--mp-more); }
+:root.v3 .mp-reply i { box-shadow: 0 0 0 2px var(--mp-reply), var(--pan-sh); }
+:root.v3 .mp-star.on i { background: color-mix(in srgb, var(--mp-star) 25%, var(--pan)); }
+:root.v3 dialog.mv .mv-acts.mp-acts { padding-top: 4px !important; }
+
+/* Svepkortet (Gå igenom inkorgen) */
+:root.v3 dialog.dk.dk3 { background: transparent; }
+:root.v3 dialog.dk.dk3::backdrop { background: var(--bg, #0b0b0d); }
+:root.v3:not(.dark) dialog.dk.dk3::backdrop { background: #E8E9ED; }
+:root.v3 .dk3 .dk-in { padding-left: 14px; padding-right: 14px; }
+:root.v3 .dk3 .dk-top { gap: 8px; padding: 6px 4px 10px; }
+:root.v3 .dk3 .dk-top b { font-size: 17px; font-weight: 800; }
+:root.v3 .dk3 .dk-top .qb { width: 36px; height: 36px; border-radius: 12px; background: var(--pan); border: 1px solid var(--pan-bd); }
+:root.v3 .dk3 .dk-n { font-size: 12.5px; color: var(--ink-2); }
+:root.v3 .dk-segs { display: flex; gap: 4px; padding: 0 4px 14px; }
+:root.v3 .dk-segs span { flex: 1; height: 4px; border-radius: 2px; background: var(--ctl); }
+:root.v3 .dk-segs span.done { background: color-mix(in srgb, var(--mp-unread) 45%, transparent); }
+:root.v3 .dk-segs span.on { background: var(--mp-unread); }
+:root.v3 .dk-prog { height: 4px; margin: 0 4px 14px; border-radius: 2px; background: var(--ctl); overflow: hidden; }
+:root.v3 .dk-prog span { display: block; height: 100%; background: var(--mp-unread); border-radius: 2px; }
+:root.v3 .dk3 .dk-stage { margin: 0 0 18px; }
+:root.v3 .dk3 .dk-card { background: var(--cell-solid, rgba(255,255,255,.96)); border: 1px solid var(--pan-bd); border-radius: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.18); padding: 18px; box-sizing: border-box; gap: 12px; }
+:root.v3.dark .dk3 .dk-card { background: rgba(26,26,31,.97); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+:root.v3 .dk3 .dk-card.dk-next { transform: translateY(10px) scale(.96); opacity: .8; }
+:root.v3 .dk3 .dk-card.dk-next2 { transform: translateY(20px) scale(.92); opacity: .5; }
+:root.v3 .dk3 .mv-h { padding: 0; gap: 10px; }
+:root.v3 .dk3 .mv-h .ik2-av { width: 40px; height: 40px; border-radius: 30%; font-size: 14px; font-weight: 700; }
+:root.v3 .dk3 .mv-who b { font-size: 14px; font-weight: 700; }
+:root.v3 .dk3 .mv-who span { font-size: 12px; color: var(--ink-3); }
+:root.v3 .dk3 .mv-sub { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+:root.v3 .dk-text { flex: 1; min-height: 0; overflow: hidden; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); }
+:root.v3 .dk-text p { margin: 0 0 10px; }
+:root.v3 .dk-hint { margin: 0; font-size: 11.5px; color: var(--ink-3); text-align: center; }
+:root.v3 .dk3 .dk-card.full { overflow-y: auto; touch-action: pan-y; cursor: auto; }
+:root.v3 .dk3 .dk-card.full .dk-hint { display: none; }
+:root.v3 .dk3 .dk-card .mv-body { flex: none; border: 0; border-radius: 14px; overflow: hidden; padding: 0 10px; }
+:root.v3 .dk3 .dk-stamp { top: 18px; color: #fff; border-radius: 12px; font-size: 15px; }
+:root.v3 .dk3 .dk-s-left { left: auto; right: 18px; background: var(--mp-arch); }
+:root.v3 .dk3 .dk-s-right { right: auto; left: 18px; background: var(--mp-reply); }
+:root.v3 .dk3 .dk-s-up { background: var(--mp-task); }
+:root.v3 .dk3 .dk-s-down { background: var(--mp-follow); }
+:root.v3.dark .dk3 .dk-stamp { color: #0b0b0d; }
+:root.v3 .dk3 .dk-btns { display: flex !important; padding: 0 0 6px !important; }
+:root.v3 .dk-menu { position: fixed; z-index: 10; min-width: 210px; padding: 6px; border-radius: 16px; display: flex; flex-direction: column; }
+:root.v3 .dk-menu > * { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 14.5px; color: var(--ink); background: transparent; text-decoration: none; }
+:root.v3 .ik2-av.mp-av { background: linear-gradient(150deg, color-mix(in srgb, var(--av) 85%, #fff), var(--av)); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.15); }
+:root.v3 .mp-hit { background: linear-gradient(var(--bg-row), var(--bg-row)), var(--row-solid, #fff); }
+:root.v3.dark .mp-hit { --row-solid: #1d1d22; }
+:root.v3 .dk3 .dk-top { display: flex; align-items: center; }
+:root.v3 .dk3 .dk-top .sp { flex: 1; }

@@ -7,7 +7,7 @@ import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
 import { setNotifySource, notifType } from '../notify.js';
 import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
-import { openMail, openDeck, mailAct, isHandled } from '../triage.js';
+import { openMail, openDeck, mailAct, isHandled, cleanMailText, MP_ACTS, avColor } from '../triage.js';
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
@@ -68,19 +68,19 @@ const actBtns = (kind, id, src = '', read = false) => `<span class="ik3-acts">
     <button data-${kind}read="${esc(id)}" data-src="${esc(src)}" ${read ? 'hidden' : ''} title="Markera som läst" aria-label="Markera som läst">${icon('done', 15)}<span>Läst</span></button>
     <button data-${kind}task="${esc(id)}" data-src="${esc(src)}" title="Gör en uppgift av det" aria-label="Gör uppgift">${icon('check', 15)}<span>Uppgift</span></button>
     <button data-${kind}open="${esc(id)}" data-src="${esc(src)}" title="Öppna" aria-label="Öppna">${icon('out', 14)}<span>Öppna</span></button></span>`;
+/** Mejlrad som i MailPro v3: avatar, avsändare + tid, ämne, förhandstext. Olästa med blå kant och lysande prick.
+    Inga knappar på telefonen: svep vänster = arkivera, höger = att göra, håll inne = meny. På Mac små ikoner vid hovring. */
 function mailRow(t) {
   if (READ.has(t.id)) t = { ...t, unread: false };
-  const c = contactByEmail(t.fromEmail);
-  return `<div class="ik2-row ik3-row ik2-mail ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}">
-    <a class="ik3-hit" href="${esc(t.web || t.url)}" data-mview="${esc(t.id)}" data-src="${esc(t._src)}" title="Förhandsgranska">
-    <span class="ik2-av" style="${c?.color ? `--av:${c.color}` : ''}">${esc(initials(c?.name || t.from))}<i class="ik3-net" style="--net:#EA4335" title="Mejl">${icon('mail', 9)}</i></span>
-    <span class="ik2-main"><span class="ik2-top"><b>${esc(c?.name || t.from)}</b><span class="ik3-when">${esc(relTime(t.date))}</span></span>
-      <span class="ik2-t">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</span>
-      <span class="ik2-s">${esc(t.snippet)}</span></span></a>
-    <span class="ik3-acts">
-      <button data-mact="archive" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Arkivera">${icon('archive', 15)}<span>Arkivera</span></button>
-      <button data-mact="task" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Gör uppgift och arkivera">${icon('check', 15)}<span>Uppgift</span></button>
-      <button data-mact="trash" data-id="${esc(t.id)}" data-src="${esc(t._src)}" aria-label="Släng">${icon('trash', 15)}<span>Släng</span></button></span></div>`;
+  const c = contactByEmail(t.fromEmail), id = esc(t.id), src = esc(t._src);
+  return `<div class="ik2-row ik3-row ik2-mail mp-row ${t.unread ? 'unread' : ''} ${modeCls(t.mode) || ''}" data-mrow="${id}" data-src="${src}">
+    <span class="mp-swipe mp-sw-l">${icon('check', 18)}<b>Att göra</b></span><span class="mp-swipe mp-sw-r"><b>Arkivera</b>${icon('archive', 18)}</span>
+    <a class="ik3-hit mp-hit" href="${esc(t.web || t.url)}" data-mview="${id}" data-src="${src}" title="Läs">
+      <span class="mp-avc"><span class="ik2-av mp-av" style="--av:${esc(c?.color || avColor(t.fromEmail || t.from))}">${esc(initials(c?.name || t.from))}</span>${t.unread ? '<i class="mp-dot"></i>' : ''}</span>
+      <b class="mp-from">${esc(c?.name || t.from)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</b><span class="mp-when">${esc(relTime(t.date))}</span>
+      <span class="mp-subj">${esc(t.subject)}</span>
+      <span class="mp-prev">${esc(cleanMailText(t.snippet))}</span></a>
+    <span class="mp-hover">${['archive', 'task', 'trash'].map(op => `<button data-mact="${op}" data-id="${id}" data-src="${src}" title="${{ archive: 'Arkivera', task: 'Att göra (och arkivera)', trash: 'Släng' }[op]}" aria-label="${{ archive: 'Arkivera', task: 'Att göra', trash: 'Släng' }[op]}">${icon({ archive: 'archive', task: 'check', trash: 'trash' }[op], 15)}</button>`).join('')}</span></div>`;
 }
 function chatRow(c) {
   return `<div class="ik2-row ik3-row unread" data-chat="${esc(c.id)}">
@@ -170,7 +170,7 @@ export function render(el, args = []) {
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
     `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}" style="--rc:${x.col}"><span class="tpdt-ic">${icon(x.icon, 15)}</span><b class="num">${count[x.key]}</b><span class="ik2-tk">${x.label}</span></a>`).join('')}</nav>
-    ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">Vänster släng · höger arkivera · upp uppgift</span></button>` : ''}
+    ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">← arkivera · ↑ att göra · → svara · ↓ följ upp</span></button>` : ''}
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
   bindInbox(el, ms);
   el.querySelectorAll('[data-rsvp2]').forEach(b => b.onclick = e => { e.preventDefault(); answerInvite(b.closest('[data-inv]').dataset.inv, b.dataset.rsvp2); });
@@ -206,6 +206,7 @@ function bindInbox(el, ms) {
   const byId = b => ms.find(t => t.id === b.dataset.id && t._src === b.dataset.src);
   on('[data-mview]', b => { const t = ms.find(x => x.id === b.dataset.mview && x._src === b.dataset.src); if (t) openMail(t); });
   on('[data-mact]', b => { const t = byId(b); if (t) mailAct(t, b.dataset.mact); });
+  el.querySelectorAll('[data-mrow]').forEach(r => swipeRow(r, ms));
   on('[data-deck]', () => openDeck(ms));
   on('[data-mopen]', b => { const t = mail(b); if (t) location.href = t.url; });
   on('[data-mtask]', b => { const t = mail(b); if (!t) return; b.disabled = true;
@@ -213,4 +214,49 @@ function bindInbox(el, ms) {
   on('[data-mread]', async b => { const t = mail(b); if (!t) return; const r = b.closest('.ik3-row'); r?.classList.remove('unread'); b.hidden = true;
     try { await api('mailMarkRead', { id: t.id }, true, t._src); READ.add(t.id); toast('Mejlet är markerat som läst'); }
     catch (e) { r?.classList.add('unread'); b.hidden = false; toast(/okänd action/.test(e.message) ? 'Lägg in mailMarkRead i Apps Script först (se Inbox.gs).' : 'Gick inte – ' + e.message); } });
+}
+
+/* ---------- Svep och håll inne på mejlraderna (telefon) ---------- */
+const MENU_OPS = { archive: ['archive', 'Arkivera'], task: ['check', 'Att göra'], reply: ['reply', 'Svara'], followup: ['followup', 'Följ upp'], star: ['star', 'Stjärna'], trash: ['trash', 'Släng'] };
+function rowMenu(r, t) {
+  document.querySelector('.mp-ctx')?.remove();
+  const m = document.createElement('div'); m.className = 'mp-ctx pv-menu';
+  m.innerHTML = MP_ACTS.map(op => `<button data-op="${op}" class="mp-${op}">${icon(MENU_OPS[op][0], 16)}<span>${MENU_OPS[op][1]}</span></button>`).join('');
+  document.body.appendChild(m);
+  const rc = r.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 90, rc.bottom - 6) + 'px'; m.style.left = Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, rc.left + 40)) + 'px';
+  r.classList.add('ctx-on');
+  const off = e => { if (m.contains(e.target)) return; m.remove(); r.classList.remove('ctx-on'); document.removeEventListener('pointerdown', off, true); };
+  setTimeout(() => document.addEventListener('pointerdown', off, true));
+  m.onclick = e => { const b = e.target.closest('[data-op]'); if (!b) return; m.remove(); r.classList.remove('ctx-on'); mailAct(t, b.dataset.op); };
+}
+function swipeRow(r, ms) {
+  const t = ms.find(x => x.id === r.dataset.mrow && x._src === r.dataset.src); if (!t) return;
+  const hit = r.querySelector('.mp-hit');
+  let sx = 0, sy = 0, dx = 0, mode = '', timer = 0, long = false;
+  r.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || e.target.closest('button')) return;
+    sx = e.clientX; sy = e.clientY; dx = 0; mode = ''; long = false;
+    timer = setTimeout(() => { long = true; navigator.vibrate?.(10); rowMenu(r, t); }, 520);
+  });
+  r.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' || long) return;
+    const x = e.clientX - sx, y = e.clientY - sy;
+    if (!mode && Math.hypot(x, y) > 8) { clearTimeout(timer); mode = Math.abs(x) > Math.abs(y) * 1.3 ? 'x' : 'y'; if (mode === 'x') { r.setPointerCapture(e.pointerId); r.classList.add('swiping'); } }
+    if (mode !== 'x') return;
+    dx = x; hit.style.transform = `translateX(${dx}px)`;
+    r.classList.toggle('sw-l', dx > 0); r.classList.toggle('sw-r', dx < 0); r.classList.toggle('sw-go', Math.abs(dx) > 90);
+  });
+  const end = () => {
+    clearTimeout(timer);
+    if (mode === 'x') {
+      r.classList.remove('swiping');
+      if (Math.abs(dx) > 90) { hit.style.transition = 'transform .18s ease-in'; hit.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`; setTimeout(() => mailAct(t, dx > 0 ? 'task' : 'archive'), 160); }
+      else { hit.style.transition = 'transform .18s'; hit.style.transform = ''; setTimeout(() => { hit.style.transition = ''; r.classList.remove('sw-l', 'sw-r', 'sw-go'); }, 200); }
+    }
+    mode = '';
+  };
+  r.addEventListener('pointerup', end); r.addEventListener('pointercancel', end);
+  // Ett svep eller en lång tryckning ska inte också öppna mejlet.
+  hit.addEventListener('click', e => { if (long || Math.abs(dx) > 8) { e.preventDefault(); e.stopImmediatePropagation(); long = false; dx = 0; } }, true);
+  r.addEventListener('contextmenu', e => { if (matchMedia('(hover: none)').matches) e.preventDefault(); });
 }
