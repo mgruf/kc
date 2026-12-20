@@ -140,7 +140,7 @@
   /* Appen på Mac: fönsterknapparna ligger inne i sidomenyns glas, verktygsraden i höjd med dem. */
   :root.v3.native-mac main { padding-top: 0 !important; }
   :root.v3.native-mac .topbar { height: 48px; padding-left: 10px !important; }
-  :root.v3.native-mac .side, :root.v3.native-mac.side-open .side { padding-top: 40px !important; }
+  :root.v3.native-mac #side, :root.v3.native-mac.side-open #side { padding-top: 40px !important; }
   :root.v3.native-mac #view { min-height: calc(100vh - 58px); }
   /* Innehållet i en stor glaspanel, rundning 24. */
   :root.v3 #view { position: relative; isolation: isolate; margin: 0 10px 10px 0; min-height: calc(100vh - 62px); border-radius: 24px; }
