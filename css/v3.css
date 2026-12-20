@@ -211,3 +211,35 @@
 :root.v3 #setupForm .actions { flex-wrap: wrap; gap: 8px; }
 :root.v3 #setupForm .actions button { white-space: nowrap; }
 :root.v3 { color-scheme: light; } :root.v3.dark { color-scheme: dark; }
+
+/* ===== Runda 1, Mathias kommentarer på iPhone-skärmbilderna (2026-12-20) ===== */
+@media (max-width: 899px) {
+  /* Citatet: luft mellan text och ruta. */
+  :root.v3 .bento .bt-quote { padding: 14px 16px 14px !important; border-radius: var(--r-tile) !important; }
+  :root.v3 .bento .bt-quote p { margin: 0; }
+  /* Dagen: en lodrät lista som i MailPro (tid · färgstreck · titel), i stället för kort som rullar i sidled. */
+  :root.v3 .bt-cal .ag-list { display: flex !important; flex-direction: column; gap: 0; overflow: visible; margin: 0 !important; padding: 0 !important; scroll-snap-type: none; }
+  :root.v3 .bt-cal .ag-row { width: auto !important; min-height: 0 !important; display: grid !important; grid-template-columns: 44px 3px minmax(0, 1fr); align-items: center !important; gap: 0 10px; padding: 9px 2px !important; margin: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: inset 0 -1px 0 var(--hair) !important; }
+  :root.v3 .bt-cal .ag-row:last-child { box-shadow: none !important; }
+  :root.v3 .bt-cal .ag-row::before { content: "" !important; position: static !important; grid-column: 2; grid-row: 1; width: 3px !important; height: 100% !important; min-height: 30px; border-radius: 2px; background: var(--tc) !important; }
+  :root.v3 .bt-cal .ag-row .ag-t { grid-column: 1; grid-row: 1; padding: 0 !important; font-size: 13px !important; font-weight: 600 !important; color: var(--ink-2) !important; font-variant-numeric: tabular-nums; }
+  :root.v3 .bt-cal .ag-row .ag-t small { display: block !important; font-size: 11.5px; font-weight: 500; color: var(--ink-4); }
+  :root.v3 .bt-cal .ag-row .ag-m { grid-column: 3; grid-row: 1; min-width: 0; display: flex; flex-direction: column; }
+  :root.v3 .bt-cal .ag-row .ag-m b { font-size: 14.5px !important; font-weight: 600; -webkit-line-clamp: 1 !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; display: block !important; }
+  :root.v3 .bt-cal .ag-row .ag-m small { display: block !important; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root.v3 .bt-cal .ag-row.cur { background: color-mix(in srgb, var(--tc) 12%, transparent) !important; border-radius: 10px !important; box-shadow: none !important; padding-left: 8px !important; padding-right: 8px !important; margin: 0 -6px !important; }
+  :root.v3 .bt-cal .ag-row.past { opacity: .45; }
+  /* Siffrorna (Inkorg, Väntar på, Försenat): lägre rutor, etikett på en rad, siffran och texten bredvid varandra. */
+  :root.v3 .bn > .bt-num { min-height: 0 !important; padding: 12px 12px 11px !important; gap: 4px !important; justify-content: flex-start !important; }
+  :root.v3 .bt-num .bt-k { min-height: 0 !important; font-size: 12px !important; letter-spacing: -.005em !important; text-transform: none !important; color: var(--ink-2) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root.v3 .bn > .bt-num .num { font-size: 26px !important; line-height: 1.05; }
+  :root.v3 .bt-num .bt-s { min-height: 0 !important; font-size: 12px !important; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Kalenderns lista: varje ny dag får ett eget band, tydligt skilt från dagen före. */
+  :root.v3 .kagenda .kag + .kag { margin-top: 14px; }
+  :root.v3 .kagenda .kag-h { display: flex !important; align-items: baseline; gap: 8px; margin: 0 -4px 4px !important; padding: 8px 12px !important; border-radius: 12px; background: var(--cell) !important; border: 1px solid var(--cell-bd); text-decoration: none; color: var(--ink) !important; }
+  :root.v3 .kagenda .kag-h b { font-size: 17px !important; font-weight: 750 !important; letter-spacing: -.02em; color: var(--ink) !important; }
+  :root.v3 .kagenda .kag-h span { font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em; text-transform: uppercase; color: var(--lab) !important; }
+  :root.v3 .kagenda .kag.today .kag-h, :root.v3 .kagenda .kag-h.today { background: var(--inv) !important; border-color: var(--inv); }
+  :root.v3 .kagenda .kag.today .kag-h :is(b, span), :root.v3 .kagenda .kag-h.today :is(b, span) { color: var(--inv-ink) !important; }
+}
+:root.v3 .kagenda .kag.today .kag-h small { color: var(--inv-2) !important; }
