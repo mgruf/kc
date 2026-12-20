@@ -60,7 +60,7 @@
 
 /* ---------- gemensamma byggstenar ---------- */
 /* Sektionsetikett: VERSALER, 11 px, luft mellan bokstäverna (MailPro .lab / .cl). */
-:root.v3 .os-sec h3, :root.v3 .side .nav .grp span, :root.v3 .mp-h h3, :root.v3 .bt-k, :root.v3 .lbl, :root.v3 .tpadd-h, :root.v3 .kn-side h4, :root.v3 .v3-lab {
+:root.v3 .os-sec h3, :root.v3 #side .nav .grp span, :root.v3 .mp-h h3, :root.v3 .bt-k, :root.v3 .lbl, :root.v3 .tpadd-h, :root.v3 .kn-side h4, :root.v3 .v3-lab {
   font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em !important; text-transform: uppercase; color: var(--lab) !important; }
 :root.v3 .mp-h h3 { font-size: 11px !important; }
 /* Ikonknapp 34/30 px, rundning 10 (MailPro .ib). */
@@ -118,15 +118,15 @@
 @media (min-width: 900px) {
   :root { --railw: 70px; }
   :root.v3.side-open { --railw: 240px; }
-  :root.v3 .side { top: 10px !important; bottom: 10px !important; left: 10px !important; width: calc(var(--railw) - 10px) !important; border-radius: 24px; background: var(--pan) !important; border: 1px solid var(--pan-bd) !important; box-shadow: var(--pan-sh) !important; padding: 12px 8px !important; }
-  :root.v3.side-open .side { padding: 12px 8px !important; }
-  :root.v3:not(.side-open) .side .nav a { width: 40px; height: 36px; border-radius: 10px; }
-  :root.v3 .side .nav a:hover { background: var(--sel) !important; }
-  :root.v3 .side .nav a.on { background: var(--sel) !important; box-shadow: none !important; color: var(--ink) !important; }
-  :root.v3 .side .nav a.on .lb { font-weight: 600; }
-  :root.v3.side-open .side .nav a { height: 30px; border-radius: 9px; color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
-  :root.v3.side-open .side .nav a .cnt { color: var(--ink-4); font-size: 12px; }
-  :root.v3.side-open .side .nav .grp { margin: 14px 0 4px !important; padding: 0 10px !important; }
+  :root.v3 #side { top: 10px !important; bottom: 10px !important; left: 10px !important; width: calc(var(--railw) - 10px) !important; border-radius: 24px; background: var(--pan) !important; border: 1px solid var(--pan-bd) !important; box-shadow: var(--pan-sh) !important; padding: 12px 8px !important; }
+  :root.v3.side-open #side { padding: 12px 8px !important; }
+  :root.v3:not(.side-open) #side .nav a { width: 40px; height: 36px; border-radius: 10px; }
+  :root.v3 #side .nav a:hover { background: var(--sel) !important; }
+  :root.v3 #side .nav a.on { background: var(--sel) !important; box-shadow: none !important; color: var(--ink) !important; }
+  :root.v3 #side .nav a.on .lb { font-weight: 600; }
+  :root.v3.side-open #side .nav a { height: 30px; border-radius: 9px; color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
+  :root.v3.side-open #side .nav a .cnt { color: var(--ink-4); font-size: 12px; }
+  :root.v3.side-open #side .nav .grp { margin: 14px 0 4px !important; padding: 0 10px !important; }
   :root.v3.side-open .side-cal { box-shadow: 0 -1px 0 var(--hair) !important; margin: 0 -8px !important; padding: 10px 12px 6px !important; }
   :root.v3 .rail-foot button { border-radius: 10px; color: var(--ink-3); }
   :root.v3 .rail-foot button:hover { background: var(--sel); color: var(--ink); }
@@ -140,7 +140,7 @@
   /* Appen på Mac: fönsterknapparna ligger inne i sidomenyns glas, verktygsraden i höjd med dem. */
   :root.v3.native-mac main { padding-top: 0 !important; }
   :root.v3.native-mac .topbar { height: 48px; padding-left: 10px !important; }
-  :root.v3.native-mac .side, :root.v3.native-mac.side-open .side { padding-top: 40px !important; }
+  :root.v3.native-mac #side, :root.v3.native-mac.side-open #side { padding-top: 40px !important; }
   :root.v3.native-mac #view { min-height: calc(100vh - 58px); }
   /* Innehållet i en stor glaspanel, rundning 24. */
   :root.v3 #view { position: relative; isolation: isolate; margin: 0 10px 10px 0; min-height: calc(100vh - 62px); border-radius: 24px; }
@@ -202,14 +202,14 @@
   :root.v3 .ik2-tile .ik2-tk { font-size: 12px; }
 }
 /* Projektbrickan i menyn: hela förkortningen syns (JF5, VITT, JORD). */
-:root.v3 .side .nav a .sw.pab { width: auto !important; min-width: 30px; padding: 0 5px; margin: 0 !important; box-sizing: border-box; border-radius: 6px !important; }
+:root.v3 #side .nav a .sw.pab { width: auto !important; min-width: 30px; padding: 0 5px; margin: 0 !important; box-sizing: border-box; border-radius: 6px !important; }
 /* Uppgifter och Kalender: luft mellan panelkanten och rubriken. */
 @media (min-width: 900px) {
   :root.v3 .v-uppgifter .tp { padding-top: 22px; }
   :root.v3 .v-uppgifter .tpbody, :root.v3 .v-uppgifter .tphead { padding-left: 0; }
 }
 
-:root.v3 .side .nav a .ic:has(.pab) { width: auto !important; }
+:root.v3 #side .nav a .ic:has(.pab) { width: auto !important; }
 /* Uppgiftslistan på Mac: rader med hårfina linjer, inga rutor (Mathias regel 2026-12-13, samma som listan i Idag). */
 @media (min-width: 900px) {
   :root.v3 .v-uppgifter .tpbody .tprow { background: transparent !important; border-radius: 0 !important; margin: 0 !important; box-shadow: inset 0 -1px 0 var(--hair) !important; border: 0 !important; }
@@ -302,3 +302,6 @@
   :root.v3 .pres .k { width: 88px !important; }
   :root.v3 .oc-search { display: inline-flex; }
 }
+
+/* PDF-läsaren i Mac-appen: Klar-knappen hamnar inte under fönsterknapparna. */
+:root.v3.native-mac .kpv .pv-top { padding-left: 84px; }
