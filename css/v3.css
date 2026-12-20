@@ -413,100 +413,176 @@
 :root.v3 .mer-tile .ik2-tk { grid-row: 1; grid-column: 2 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root.v3 .mer-tile .num { grid-row: 1; grid-column: 3; font-size: 15px !important; font-weight: 650; color: var(--ink-3); }
 
-/* ---------- Mejl i Inkorgen som MailPro v3 ---------- */
-:root.v3 { --mp-arch: #2F6BFF; --mp-task: #1F9A55; --mp-reply: #E8833A; --mp-follow: #8E5CD9; --mp-star: #C9930A; --mp-trash: #E5484D; --mp-more: #6E6E78; --mp-unread: #2F6BFF; }
-:root.v3.dark { --mp-arch: #7fb2ff; --mp-task: #6fdc9a; --mp-reply: #ffb48a; --mp-follow: #c59bff; --mp-star: #f5c84c; --mp-trash: #ff9a9a; --mp-more: #d4d4da; --mp-unread: #7fb2ff; }
-:root.v3 .mp-row { position: relative; display: block !important; padding: 0 !important; margin: 3px 0 !important; border-radius: 14px; overflow: hidden; box-shadow: none !important; border: 0 !important; background: transparent; }
+/* ---------- Mejl som i MailPro v3 (en design i båda apparna) ----------
+   Värdena är tagna direkt ur MailPros kod: DesignV3.swift (V3-färgerna), MessageList.swift (MessageRow,
+   ListCardBackground, Avatar), SwipeDeck.swift (svepkortet), PhoneMailMenu.swift (håll in) och ReaderV3.swift (ReaderDock). */
+:root.v3 {
+  --mp-strong: #111114; --mp-text: #1c1c20; --mp-sec: #3a3a40; --mp-mid: #6e6e78; --mp-muted: #85858f;
+  --mp-blue: #2f6fe0; --mp-green: #1f9a55; --mp-orange: #d9622b; --mp-purple: #7b4fd6; --mp-yellow: #b98a00; --mp-red: #d43c3c; --mp-teal: #11948e;
+  --mp-fill: rgba(20,20,40,.04); --mp-cell: rgba(20,20,40,.028); --mp-border: rgba(20,20,40,.056); --mp-unread: rgba(47,111,224,.08); --mp-rowsel: rgba(20,20,40,.072);
+  --mp-selfill: #1c1c20; --mp-onsel: #fff; --mp-card: rgba(255,255,255,.99); --mp-card2: rgba(255,255,255,.9); --mp-menu: rgba(255,255,255,.86);
+  --avc0: #d9622b; --avc1: #1f9a55; --avc2: #2f6fe0; --avc3: #b98a00; --avc4: #7b4fd6; --avc5: #11948e; --avc6: #d43c3c; --avt: #fff;
+  --mp-jobb: #2f7cf6; --mp-priv: #f0932b;
+}
+:root.v3.dark {
+  --mp-strong: #fff; --mp-text: #f2f2f4; --mp-sec: #d4d4da; --mp-mid: #a1a1aa; --mp-muted: #8e8e96;
+  --mp-blue: #7fb2ff; --mp-green: #6fdc9a; --mp-orange: #ffb48a; --mp-purple: #c59bff; --mp-yellow: #f5c84c; --mp-red: #ff7b7b; --mp-teal: #3fd0c9;
+  --mp-fill: rgba(255,255,255,.05); --mp-cell: rgba(255,255,255,.035); --mp-border: rgba(255,255,255,.07); --mp-unread: rgba(127,178,255,.07); --mp-rowsel: rgba(255,255,255,.09);
+  --mp-selfill: #f2f2f4; --mp-onsel: #0b0b0d; --mp-card: rgba(26,26,31,.98); --mp-card2: rgba(40,40,48,.9); --mp-menu: rgba(30,30,36,.88);
+  --avc0: #ffb48a; --avc1: #7fe0a6; --avc2: #7fb2ff; --avc3: #f5c84c; --avc4: #c59bff; --avc5: #3fd0c9; --avc6: #ff9a9a; --avt: #0b0b0d;
+}
+
+/* Avatar: rundad ruta (hörn 30 %), initialer 36 % av storleken, liten kontoruta nere till höger. */
+:root.v3 .mp-av { position: relative; flex: none; width: var(--avs, 38px); height: var(--avs, 38px); border-radius: calc(var(--avs, 38px) * .3); display: grid; place-items: center; background: var(--avc); color: var(--avt); font-size: calc(var(--avs, 38px) * .36); font-weight: 600; letter-spacing: 0; }
+:root.v3 .mp-acct { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--mp-ring, #1b1b1e); }
+:root.v3:not(.dark) .mp-acct { --mp-ring: #fff; }
+:root.v3 .mp-acct.jobb { background: var(--mp-jobb); } :root.v3 .mp-acct.priv { background: var(--mp-priv); }
+
+/* Listan: iPhone direkt på bakgrunden (inget kort runt), Mac i sin glaspanel. */
+@media (max-width: 899px) {
+  html:root.v3:root body .bt.ik2-sec.ik2-sec[data-sec="mejl"][data-sec] { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+  html:root.v3:root body .bt.ik2-sec.ik2-sec[data-sec="mejl"][data-sec] :is(.bt-b, .mp-h) { border: 0 !important; background: transparent !important; }
+}
+:root.v3 .mp-day { padding: 14px 12px 4px 20px; font-size: 11.5px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--mp-muted); opacity: .75; }
+:root.v3 .mp-row { position: relative; display: block !important; margin: 2px 0 !important; padding: 0 !important; border: 0 !important; border-radius: 14px; box-shadow: none !important; background: transparent !important; overflow: hidden; }
 :root.v3 .mp-row + .mp-row { border-top: 0 !important; }
-:root.v3 .mp-hit { position: relative; z-index: 1; display: grid !important; grid-template-columns: 38px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 11px 14px !important; border-radius: 14px; background: var(--bg-row, transparent); text-decoration: none; color: inherit; touch-action: pan-y; }
-:root.v3 .mp-row.unread .mp-hit { --bg-row: color-mix(in srgb, var(--mp-unread) 8%, var(--cell)); box-shadow: inset 3px 0 0 var(--mp-unread); }
-:root.v3 .mp-row:not(.unread) .mp-hit { --bg-row: var(--cell); }
-:root.v3 .mp-avc { grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: center; gap: 9px; padding-top: 1px; }
-:root.v3 .mp-avc .ik2-av { width: 38px !important; height: 38px !important; border-radius: 30% !important; font-size: 12.5px !important; font-weight: 700; flex: none; }
-:root.v3 .mp-row:not(.unread) .mp-avc .ik2-av { opacity: .6; }
-:root.v3 .mp-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mp-unread); box-shadow: 0 0 8px var(--mp-unread); }
-:root.v3 .mp-from { grid-column: 2; font-size: 14.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root.v3 .mp-row.unread .mp-from { font-weight: 700; color: var(--ink); }
-:root.v3 .mp-from .ml-n { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
-:root.v3 .mp-when { grid-column: 3; font-size: 12px; color: var(--ink-3); text-align: right; white-space: nowrap; align-self: center; }
-:root.v3 .mp-subj { grid-column: 2 / span 2; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root.v3 .mp-row.unread .mp-subj { color: var(--ink); font-weight: 600; }
-:root.v3 .mp-prev { grid-column: 2 / span 2; font-size: 13px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-:root.v3 .mp-swipe { position: absolute; inset: 0; z-index: 0; display: none; align-items: center; gap: 8px; padding: 0 20px; border-radius: 14px; color: #fff; font-size: 14px; font-weight: 600; }
-:root.v3 .mp-sw-l { background: var(--mp-task); justify-content: flex-start; }
-:root.v3 .mp-sw-r { background: var(--mp-arch); justify-content: flex-end; }
-:root.v3.dark .mp-swipe { color: #0b0b0d; }
+:root.v3 .mp-row:not(.unread):not(:last-child)::after { content: ''; position: absolute; left: 70px; right: 22px; bottom: -2px; height: 1px; background: var(--mp-border); }
+:root.v3 .mp-row:not(.unread):has(+ .mp-row.unread)::after { display: none; }
+:root.v3 .mp-hit { position: relative; z-index: 1; display: grid !important; grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-items: start; padding: 11px 14px 12px !important; border-radius: 14px; text-decoration: none; color: inherit; background: var(--mp-rowbg, transparent); touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+:root.v3 .mp-row.unread .mp-hit { --mp-rowbg: var(--mp-unread); box-shadow: inset 3px 0 0 var(--mp-blue); }
+:root.v3 .mp-row.swiping .mp-hit, :root.v3 .mp-row.sw-l .mp-hit, :root.v3 .mp-row.sw-r .mp-hit { background: linear-gradient(var(--mp-rowbg, transparent), var(--mp-rowbg, transparent)), var(--mp-solid, #fff); }
+:root.v3.dark .mp-hit { --mp-solid: #141418; }
+:root.v3 .mp-avc { grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+:root.v3 .mp-row:not(.unread) .mp-avc .mp-av { opacity: .55; }
+:root.v3 .mp-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mp-blue); box-shadow: 0 0 10px color-mix(in srgb, var(--mp-blue) 90%, transparent); }
+:root.v3 .mp-top { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+:root.v3 .mp-from { font-size: 14.5px; font-weight: 500; color: var(--mp-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .mp-cnt { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--mp-muted); }
+:root.v3 .mp-mark { color: var(--mp-yellow); display: inline-flex; }
+:root.v3 .mp-when { margin-left: auto; padding-left: 6px; font-size: 12px; color: var(--mp-mid); white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root.v3 .mp-subj { font-size: 14px; font-weight: 500; color: var(--mp-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .mp-prev { font-size: 13px; line-height: 17.5px; color: var(--mp-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+:root.v3 .mp-row.unread :is(.mp-from) { font-weight: 700; color: var(--mp-strong); }
+:root.v3 .mp-row.unread .mp-subj { font-weight: 600; color: var(--mp-strong); }
+:root.v3 .mp-row.unread .mp-when { font-weight: 600; color: var(--mp-blue); }
+@media (min-width: 900px) {
+  :root.v3 .mp-hit { padding: 10px 14px 11px !important; }
+  :root.v3 .mp-from { font-size: 14px; } :root.v3 .mp-subj { font-size: 13.5px; } :root.v3 .mp-prev { font-size: 12.5px; line-height: 17px; }
+}
+:root.v3 .mp-row:hover .mp-hit { --mp-rowbg: var(--mp-rowsel); }
+:root.v3 .mp-row.unread:hover .mp-hit { --mp-rowbg: color-mix(in srgb, var(--mp-blue) 12%, transparent); }
+@media (hover: none) { :root.v3 .mp-row:hover .mp-hit { --mp-rowbg: transparent; } :root.v3 .mp-row.unread:hover .mp-hit { --mp-rowbg: var(--mp-unread); } }
+
+/* Svep (som systemets svepknappar i MailPro): färgad yta, ikon över namn. */
+:root.v3 .mp-swipe { position: absolute; inset: 0; z-index: 0; display: none; flex-direction: column; justify-content: center; gap: 4px; padding: 0 26px; border-radius: 14px; color: #fff; font-size: 13px; font-weight: 600; }
+:root.v3 .mp-swipe b { font-weight: 600; }
+:root.v3 .mp-sw-l { background: #34a853; align-items: flex-start; }
+:root.v3 .mp-sw-r { background: #3478f6; align-items: flex-end; }
 :root.v3 .mp-row.sw-l .mp-sw-l, :root.v3 .mp-row.sw-r .mp-sw-r { display: flex; }
-:root.v3 .mp-row.sw-go .mp-swipe b { text-decoration: underline; }
-:root.v3 .mp-row.ctx-on .mp-hit { transform: scale(.98); transition: transform .15s; }
-:root.v3 .mp-hover { position: absolute; z-index: 2; right: 10px; top: 8px; display: none; gap: 4px; }
-:root.v3 .mp-hover button { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--menu); box-shadow: inset 0 0 0 1px var(--chip-bd); color: var(--ink-2); }
-:root.v3 .mp-hover [data-mact=archive] { color: var(--mp-arch); } :root.v3 .mp-hover [data-mact=task] { color: var(--mp-task); } :root.v3 .mp-hover [data-mact=trash] { color: var(--mp-trash); }
+
+/* Mac: ikonknappar när pekaren är över raden (RowHoverActions). */
+:root.v3 .mp-hover { position: absolute; z-index: 2; right: 12px; top: 8px; display: none; gap: 4px; }
+:root.v3 .mp-hover button { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--mp-menu); border: 1px solid var(--mp-border); color: var(--mp-sec); cursor: pointer; padding: 0; }
+:root.v3 .mp-hover .mp-archive { color: var(--mp-blue); } :root.v3 .mp-hover .mp-task { color: var(--mp-green); } :root.v3 .mp-hover .mp-star { color: var(--mp-yellow); } :root.v3 .mp-hover .mp-trash { color: var(--mp-red); }
 @media (hover: hover) { :root.v3 .mp-row:hover .mp-hover { display: flex; } :root.v3 .mp-row:hover .mp-when { visibility: hidden; } }
 :root.v3 .mp-row .ik3-acts { display: none !important; }
-:root.v3 .mp-ctx { position: fixed; z-index: 9999; min-width: 200px; padding: 6px; border-radius: 16px; display: flex; flex-direction: column; }
-:root.v3 .mp-ctx button { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 500; color: var(--ink); background: transparent; text-align: left; }
-:root.v3 .mp-ctx button:active { background: var(--sel); }
 
-/* MailPros knappar (läsvy, svepkort, meny): glasruta med färgad ikon, namn under. */
-:root.v3 .mp-acts { display: flex !important; justify-content: space-between; gap: 4px; width: 100%; padding: 14px 0 0 !important; }
-:root.v3 .mp-act { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; padding: 0; }
-:root.v3 .mp-act i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--pan); border: 1px solid var(--pan-bd); box-shadow: var(--pan-sh); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
-:root.v3 .mp-act span { white-space: nowrap; }
-:root.v3 .mp-act:active i { transform: scale(.94); }
-:root.v3 .mp-archive i, :root.v3 .mp-ctx .mp-archive svg { color: var(--mp-arch); }
-:root.v3 .mp-task i, :root.v3 .mp-ctx .mp-task svg { color: var(--mp-task); }
-:root.v3 .mp-reply i, :root.v3 .mp-ctx .mp-reply svg { color: var(--mp-reply); }
-:root.v3 .mp-followup i, :root.v3 .mp-ctx .mp-followup svg { color: var(--mp-follow); }
-:root.v3 .mp-star i, :root.v3 .mp-ctx .mp-star svg { color: var(--mp-star); }
-:root.v3 .mp-trash i, :root.v3 .mp-ctx .mp-trash svg { color: var(--mp-trash); }
-:root.v3 .mp-more i { color: var(--mp-more); }
-:root.v3 .mp-reply i { box-shadow: 0 0 0 2px var(--mp-reply), var(--pan-sh); }
-:root.v3 .mp-star.on i { background: color-mix(in srgb, var(--mp-star) 25%, var(--pan)); }
-:root.v3 dialog.mv .mv-acts.mp-acts { padding-top: 4px !important; }
+/* Håll in (PhoneMailMenu): raden lyfts, menyn i glas under. */
+:root.v3 .mp-ctx { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: opacity .16s; }
+:root.v3 .mp-ctx.on { opacity: 1; }
+:root.v3 .mp-ctx-row { position: absolute; border-radius: 18px; background: var(--mp-menu); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); overflow: hidden; transform: scale(.98); transition: transform .18s; }
+:root.v3 .mp-ctx.on .mp-ctx-row { transform: scale(1); }
+:root.v3 .mp-ctx-row.unread .mp-hit { --mp-rowbg: var(--mp-unread); box-shadow: inset 3px 0 0 var(--mp-blue); }
+:root.v3 .mp-ctx-row.unread :is(.mp-from, .mp-subj) { color: var(--mp-strong); font-weight: 700; } :root.v3 .mp-ctx-row.unread .mp-when { color: var(--mp-blue); font-weight: 600; }
+:root.v3 .mp-ctx-row:not(.unread) .mp-av { opacity: .55; }
+:root.v3 .mp-ctx-menu { position: absolute; padding: 10px; border-radius: 22px; background: var(--mp-menu); -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4); box-shadow: 0 24px 60px rgba(0,0,0,.35); box-sizing: border-box; }
+:root.v3 .mp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+:root.v3 .mp-tile { height: 66px; border: 0; border-radius: 14px; background: var(--mp-fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 11px; font-weight: 600; color: var(--mp-sec); cursor: pointer; padding: 0; }
+:root.v3 .mp-tile i { display: grid; place-items: center; height: 24px; }
+:root.v3 .mp-tile:active, :root.v3 .mp-small button:active { transform: scale(.96); }
+:root.v3 .mp-tile.mp-reply { background: var(--mp-selfill); color: var(--mp-onsel); }
+:root.v3 .mp-small { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+:root.v3 .mp-small button { height: 40px; border: 0; border-radius: 12px; background: var(--mp-fill); display: flex; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 600; color: var(--mp-sec); cursor: pointer; }
 
-/* Svepkortet (Gå igenom inkorgen) */
-:root.v3 dialog.dk.dk3 { background: transparent; }
-:root.v3 dialog.dk.dk3::backdrop { background: var(--bg, #0b0b0d); }
-:root.v3:not(.dark) dialog.dk.dk3::backdrop { background: #E8E9ED; }
-:root.v3 .dk3 .dk-in { padding-left: 14px; padding-right: 14px; }
-:root.v3 .dk3 .dk-top { gap: 8px; padding: 6px 4px 10px; }
-:root.v3 .dk3 .dk-top b { font-size: 17px; font-weight: 800; }
-:root.v3 .dk3 .dk-top .qb { width: 36px; height: 36px; border-radius: 12px; background: var(--pan); border: 1px solid var(--pan-bd); }
-:root.v3 .dk3 .dk-n { font-size: 12.5px; color: var(--ink-2); }
-:root.v3 .dk-segs { display: flex; gap: 4px; padding: 0 4px 14px; }
-:root.v3 .dk-segs span { flex: 1; height: 4px; border-radius: 2px; background: var(--ctl); }
-:root.v3 .dk-segs span.done { background: color-mix(in srgb, var(--mp-unread) 45%, transparent); }
-:root.v3 .dk-segs span.on { background: var(--mp-unread); }
-:root.v3 .dk-prog { height: 4px; margin: 0 4px 14px; border-radius: 2px; background: var(--ctl); overflow: hidden; }
-:root.v3 .dk-prog span { display: block; height: 100%; background: var(--mp-unread); border-radius: 2px; }
-:root.v3 .dk3 .dk-stage { margin: 0 0 18px; }
-:root.v3 .dk3 .dk-card { background: var(--cell-solid, rgba(255,255,255,.96)); border: 1px solid var(--pan-bd); border-radius: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.18); padding: 18px; box-sizing: border-box; gap: 12px; }
-:root.v3.dark .dk3 .dk-card { background: rgba(26,26,31,.97); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
-:root.v3 .dk3 .dk-card.dk-next { transform: translateY(10px) scale(.96); opacity: .8; }
-:root.v3 .dk3 .dk-card.dk-next2 { transform: translateY(20px) scale(.92); opacity: .5; }
-:root.v3 .dk3 .mv-h { padding: 0; gap: 10px; }
-:root.v3 .dk3 .mv-h .ik2-av { width: 40px; height: 40px; border-radius: 30%; font-size: 14px; font-weight: 700; }
-:root.v3 .dk3 .mv-who b { font-size: 14px; font-weight: 700; }
-:root.v3 .dk3 .mv-who span { font-size: 12px; color: var(--ink-3); }
-:root.v3 .dk3 .mv-sub { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
-:root.v3 .dk-text { flex: 1; min-height: 0; overflow: hidden; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); }
-:root.v3 .dk-text p { margin: 0 0 10px; }
-:root.v3 .dk-hint { margin: 0; font-size: 11.5px; color: var(--ink-3); text-align: center; }
-:root.v3 .dk3 .dk-card.full { overflow-y: auto; touch-action: pan-y; cursor: auto; }
-:root.v3 .dk3 .dk-card.full .dk-hint { display: none; }
-:root.v3 .dk3 .dk-card .mv-body { flex: none; border: 0; border-radius: 14px; overflow: hidden; padding: 0 10px; }
-:root.v3 .dk3 .dk-stamp { top: 18px; color: #fff; border-radius: 12px; font-size: 15px; }
-:root.v3 .dk3 .dk-s-left { left: auto; right: 18px; background: var(--mp-arch); }
-:root.v3 .dk3 .dk-s-right { right: auto; left: 18px; background: var(--mp-reply); }
-:root.v3 .dk3 .dk-s-up { background: var(--mp-task); }
-:root.v3 .dk3 .dk-s-down { background: var(--mp-follow); }
-:root.v3.dark .dk3 .dk-stamp { color: #0b0b0d; }
-:root.v3 .dk3 .dk-btns { display: flex !important; padding: 0 0 6px !important; }
-:root.v3 .dk-menu { position: fixed; z-index: 10; min-width: 210px; padding: 6px; border-radius: 16px; display: flex; flex-direction: column; }
-:root.v3 .dk-menu > * { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 14.5px; color: var(--ink); background: transparent; text-decoration: none; }
-:root.v3 .ik2-av.mp-av { background: linear-gradient(150deg, color-mix(in srgb, var(--av) 85%, #fff), var(--av)); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.15); }
-:root.v3 .mp-hit { background: linear-gradient(var(--bg-row), var(--bg-row)), var(--row-solid, #fff); }
-:root.v3.dark .mp-hit { --row-solid: #1d1d22; }
-:root.v3 .dk3 .dk-top { display: flex; align-items: center; }
+/* Färgade ikoner, samma överallt (DeckAction.color). */
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-archive i { color: var(--mp-blue); }
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-task i { color: var(--mp-green); }
+:root.v3 .mp-ba.mp-reply i { color: var(--mp-orange); }
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-followup i { color: var(--mp-purple); }
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-star i { color: var(--mp-yellow); }
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-trash i { color: var(--mp-red); }
+:root.v3 :is(.mp-tile, .mp-ba, .mp-di).mp-more i { color: var(--mp-sec); }
+:root.v3 :is(.mp-ba, .mp-di, .mp-tile).mp-star.on svg { fill: currentColor; }
+
+/* "Mer" (SwipeDeck › Mer): rutor med färgad ikon och namn. */
+:root.v3 .mp-more-sheet { position: fixed; z-index: 10000; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; padding: 20px; border-radius: 16px; background: var(--mp-menu); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); border: 1px solid var(--mp-border); box-shadow: 0 24px 60px rgba(0,0,0,.4); color: var(--mp-text); }
+:root.v3 .mp-more-sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+:root.v3 .mp-more-sheet header b { font-size: 17px; font-weight: 800; }
+:root.v3 .mp-x { width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--mp-border); background: var(--mp-fill); color: var(--mp-sec); display: grid; place-items: center; cursor: pointer; padding: 0; }
+:root.v3 .mp-more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:root.v3 .mp-more-grid button { height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--mp-fill); display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--mp-text); text-align: left; cursor: pointer; }
+:root.v3 .mp-more-grid i { width: 22px; display: grid; place-items: center; color: var(--tint, var(--mp-sec)); }
+
+/* Svepkortet (SwipeDeck): helsida över appen på MailPros bakgrund. */
+:root.v3 dialog.dk.dk3 { background: radial-gradient(60% 45% at 18% 22%, rgba(120,130,170,.28), transparent 70%), radial-gradient(45% 40% at 85% 8%, rgba(60,170,230,.14), transparent 70%), radial-gradient(55% 45% at 55% 100%, rgba(80,110,200,.2), transparent 70%), #0b0b0d; color: var(--mp-text); }
+:root.v3:not(.dark) dialog.dk.dk3 { background: radial-gradient(60% 45% at 18% 22%, rgba(120,130,170,.22), transparent 70%), radial-gradient(45% 40% at 85% 8%, rgba(60,170,230,.12), transparent 70%), radial-gradient(55% 45% at 55% 100%, rgba(80,110,200,.16), transparent 70%), #e8e9ed; }
+:root.v3 dialog.dk.dk3::backdrop { background: #0b0b0d; }
+:root.v3 .dk3 .dk-in { max-width: 620px; padding: calc(6px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom)); }
+:root.v3 .dk3 .dk-top { display: flex; align-items: center; gap: 12px; padding: 0 18px; }
+:root.v3 .dk3 .dk-top b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
 :root.v3 .dk3 .dk-top .sp { flex: 1; }
+:root.v3 .dk3 .dk-n { font-size: 12.5px; color: var(--mp-sec); font-variant-numeric: tabular-nums; }
+:root.v3 .mp-sq { width: 36px; height: 36px; border-radius: 12px; background: var(--mp-fill); border: 1px solid var(--mp-border); color: var(--mp-sec); display: grid; place-items: center; cursor: pointer; padding: 0; }
+:root.v3 .dk-segs { display: flex; gap: 4px; padding: 10px 18px 0; }
+:root.v3 .dk-segs span { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--mp-text) 20%, transparent); }
+:root.v3 .dk-segs span.on { background: var(--mp-blue); }
+:root.v3 .dk3 .dk-stage { margin: 18px 14px 0; }
+:root.v3 .dk3 .dk-card { inset: 0; padding: 18px; gap: 12px; border-radius: 24px; background: var(--mp-card); border: 1px solid var(--mp-border); box-shadow: 0 24px 80px rgba(0,0,0,.18); color: var(--mp-text); box-sizing: border-box; }
+:root.v3.dark .dk3 .dk-card { box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+:root.v3 .dk-blank { position: absolute; inset: 0; border-radius: 24px; background: var(--mp-card2); border: 1px solid var(--mp-border); box-shadow: 0 2px 12px rgba(0,0,0,.08); pointer-events: none; }
+:root.v3 .dk-b1 { left: 18px; right: 18px; transform: translateY(11px); opacity: .8; }
+:root.v3 .dk-b2 { left: 36px; right: 36px; transform: translateY(22px); opacity: .5; }
+:root.v3 .dk-head { display: flex; align-items: center; gap: 12px; }
+:root.v3 .dk-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:root.v3 .dk-who b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .dk-who span { font-size: 12px; color: var(--mp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root.v3 .dk-subj { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.2px; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+:root.v3 .dk-text { flex: 1; min-height: 0; overflow: hidden; font-size: 14px; line-height: 1.58; color: var(--mp-sec); overflow-wrap: anywhere; -webkit-mask: linear-gradient(#000 85%, transparent); mask: linear-gradient(#000 85%, transparent); }
+:root.v3 .dk-text p { margin: 0 0 12px; }
+:root.v3 .dk-hint { margin: 0; font-size: 11.5px; color: var(--mp-muted); text-align: center; }
+:root.v3 .dk3 .dk-card.full { overflow-y: auto; cursor: auto; touch-action: pan-y; }
+:root.v3 .dk3 .dk-card.full .dk-hint { display: none; }
+:root.v3 .dk3 .dk-card .mv-body { flex: none; border: 0; border-radius: 14px; padding: 0 10px; }
+:root.v3 .dk-badge { position: absolute; z-index: 3; opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--mp-selfill); color: var(--mp-onsel); font-size: 16px; font-weight: 700; white-space: nowrap; }
+:root.v3 .dk-badge[data-dir="right"] { top: 22px; left: 22px; } :root.v3 .dk-badge[data-dir="left"] { top: 22px; right: 22px; }
+:root.v3 .dk-badge[data-dir="up"] { bottom: 22px; left: 50%; translate: -50% 0; } :root.v3 .dk-badge[data-dir="down"] { top: 22px; left: 50%; translate: -50% 0; }
+:root.v3 .dk-bar { display: flex; justify-content: space-between; padding: 38px 10px 0; }
+:root.v3 .mp-ba { flex: 1; min-width: 46px; display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: transparent; padding: 0; font: inherit; font-size: 10.5px; font-weight: 600; color: var(--mp-text); cursor: pointer; }
+:root.v3 .mp-ba i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--mp-card2); border: 1px solid var(--mp-border); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+:root.v3 .mp-ba:active i { transform: scale(.94); }
+:root.v3 .mp-ba span { white-space: nowrap; }
+:root.v3 .dk3 .dk-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--mp-green); }
+:root.v3 .dk3 .dk-done h3 { margin: 0; font-size: 22px; font-weight: 800; color: var(--mp-text); }
+:root.v3 .mp-pill { margin-top: 6px; height: 38px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--mp-selfill); color: var(--mp-onsel); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (min-width: 900px) {
+  :root.v3 .dk3 .dk-in { padding-top: 28px; padding-bottom: 28px; }
+  :root.v3 .dk3 .dk-card { padding: 24px 28px; }
+  :root.v3 .dk-text { font-size: 14.5px; }
+  :root.v3 .dk-bar { justify-content: center; gap: 26px; }
+  :root.v3 .mp-ba { flex: none; font-size: 12px; }
+  :root.v3 .mp-ba i { width: 58px; height: 58px; border-radius: 20px; }
+  :root.v3 .mp-ba i svg { width: 21px; height: 21px; }
+}
+
+/* Läsvyn: mörk panel som MailPros läsfönster och raden längst ned (ReaderDock). */
+:root.v3 dialog.mv { background: var(--mp-card); color: var(--mp-text); border: 1px solid var(--mp-border); }
+:root.v3 dialog.mv .mv-who b { font-size: 14px; font-weight: 700; } :root.v3 dialog.mv .mv-who span { font-size: 12px; color: var(--mp-muted); }
+:root.v3 dialog.mv .mv-sub { font-size: 20px; font-weight: 800; letter-spacing: -.2px; }
+:root.v3 dialog.mv .mv-body { margin: 0 12px; border: 0; border-radius: 14px; }
+:root.v3 dialog.mv .mv-foot { border-top: 0; padding: 10px 12px calc(8px + env(safe-area-inset-bottom)); }
+:root.v3 .mp-dock { display: flex; gap: 2px; width: 100%; height: 60px; padding: 0 6px; box-sizing: border-box; align-items: center; border-radius: 20px; background: var(--mp-menu); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); border: 1px solid var(--mp-border); }
+:root.v3 .mp-di { flex: 1; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 14px; background: transparent; font: inherit; font-size: 10px; font-weight: 600; color: var(--mp-sec); cursor: pointer; padding: 0; }
+:root.v3 .mp-di i { height: 22px; display: grid; place-items: center; }
+:root.v3 .mp-di.mp-reply { background: var(--mp-selfill); color: var(--mp-onsel); }
+:root.v3 .mp-di:active { transform: scale(.96); }
+:root.v3 dialog.mv [data-mvclose] { outline: none; }

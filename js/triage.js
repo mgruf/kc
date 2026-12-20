@@ -1,7 +1,7 @@
 /* MEJL I KC – förhandsgranska ett mejl och triagera inkorgen med svepkort (som i MailPro).
-   Åtgärder: arkivera, släng, stjärna, gör till uppgift (och arkivera). Allt går via Apps Script-actionen mailAct.
-   Svepkort: vänster = släng, höger = arkivera, upp = uppgift + arkivera, ned = hoppa över. Ångra finns. */
-import { api, emit, esc, toast, relTime, initials, contactByEmail } from './core.js';
+   Samma design som MailPro v3 (SwipeDeck.swift, ReaderV3.swift, PhoneMailMenu.swift, MessageList.swift):
+   svepkort vänster = arkivera, upp = att göra, höger = svara, ned = följ upp. Allt går via Apps Script-actionen mailAct. */
+import { api, emit, esc, toast, initials, contactByEmail } from './core.js';
 import { icon } from './icons.js';
 import { addInboxTask } from './beeper.js';
 import { readMail } from './navet.js';
@@ -20,6 +20,7 @@ const OPS = {
 };
 /** MailPros knappar i läsvyn och svepkortet, i samma ordning och med samma färger (MailPro v3). */
 export const MP_ACTS = ['archive', 'task', 'reply', 'followup', 'star', 'trash'];
+export { OPS, moreSheet };
 /** Länken som öppnar mejlet för att svara: MailPro på Apple-enheter, annars Gmail. */
 export const replyHref = t => /Mac|iPhone|iPad/.test(navigator.userAgent) ? 'mailpro://thread/' + t.id : (t.web || t.url || '');
 /** Gör om ett snippet/brödtext till läsbar text: inga <https://…>-länkar, inga långa adresser. */
@@ -51,10 +52,27 @@ async function undo(t, op) {
   catch (e) { toast('Kunde inte ångra – ' + e.message); }
 }
 
-const AVC = ['#5B8DEF', '#3FB68B', '#E8833A', '#8E7CF0', '#2BA3B8', '#C9930A', '#6E8BA8', '#4C9A6A'];
-/** Avatarfärg som MailPro: kontaktens färg, annars en fast färg ur adressen. */
-export const avColor = s => { let h = 0; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AVC[h % AVC.length]; };
-const av = t => { const c = contactByEmail(t.fromEmail); return `<span class="ik2-av mp-av" style="--av:${esc(c?.color || avColor(t.fromEmail || t.from))}">${esc(initials(c?.name || t.from))}</span>`; };
+/* Avatar som MailPro (Avatar.fill): sju färger, pastell med mörk text i mörkt läge, mättad med vit text i ljust.
+   Färgen väljs med samma djb2-hash som i MailPro, så en avsändare får samma färg i båda apparna. */
+export const avIndex = key => { let h = 5381n; for (const b of new TextEncoder().encode(String(key || '').toLowerCase())) h = ((h << 5n) + h + BigInt(b)) & 0xFFFFFFFFFFFFFFFFn; return Number(h % 7n); };
+export const mpAv = (t, size = 38) => { const c = contactByEmail(t.fromEmail); return `<span class="mp-av" style="--avc:var(--avc${avIndex(t.fromEmail || t.from)});--avs:${size}px">${esc(initials(c?.name || t.from))}${t._src ? `<i class="mp-acct ${t._src === 'privat' ? 'priv' : 'jobb'}" title="${t._src === 'privat' ? 'Privat' : 'Jobb'}"></i>` : ''}</span>`; };
+const av = t => mpAv(t, 40);
+const SV_D = ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'], SV_M = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+/** Tiden i listan som MailPro (mailListFormat): 11:35, Igår, Mån, 3 dec, 3 dec 2025. */
+export function mailTime(iso) {
+  if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return '';
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), now = new Date(), n = Math.round((day(now) - day(d)) / 864e5);
+  if (n <= 0) return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (n === 1) return 'Igår';
+  if (n < 7) return SV_D[d.getDay()];
+  return `${d.getDate()} ${SV_M[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? '' : ' ' + d.getFullYear()}`;
+}
+/** Datumrubriken i listan (MailDateSections): Idag, Igår, Denna vecka, Tidigare. */
+export function mailDay(iso) {
+  const d = new Date(iso); if (isNaN(d)) return 'Tidigare';
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((day(new Date()) - day(d)) / 864e5);
+  return n <= 0 ? 'Idag' : n === 1 ? 'Igår' : n < 7 ? 'Denna vecka' : 'Tidigare';
+}
 const who = t => esc(contactByEmail(t.fromEmail)?.name || t.from);
 const frameDoc = html => `<!doctype html><html><head><meta charset="utf-8"><base target="_blank">
 <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
@@ -88,18 +106,20 @@ async function mailText(t) {
   TEXT.set(k, p); return p;
 }
 const paras = txt => esc(txt.slice(0, 2400)).split(/\n{2,}/).map(x => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('') + (txt.length > 2400 ? '<p class="mv-wait">… tryck för hela mejlet</p>' : '');
-const actBar = () => `<div class="mv-acts mp-acts">${MP_ACTS.map(op => `<button class="mp-act mp-${op}" data-mv="${op}"><i>${icon(OPS[op].icon, 19)}</i><span>${OPS[op].label}</span></button>`).join('')}</div>`;
+/* Läsvyns rad (ReaderDock i MailPro): Svara (ifylld) · Arkivera · Att göra · Stjärna · Släng · Mer. */
+const DOCK = ['reply', 'archive', 'task', 'star', 'trash'];
+const actBar = () => `<nav class="mp-dock">${DOCK.map(op => `<button class="mp-di mp-${op}" data-mv="${op}"><i>${icon(OPS[op].icon, 18)}</i><span>${OPS[op].label}</span></button>`).join('')}<button class="mp-di mp-more" data-mvmore><i>${icon('dots', 18)}</i><span>Mer</span></button></nav>`;
 
 /** Förhandsgranska ett mejl i ett ark. */
 export function openMail(t) {
   document.querySelector('dialog.mv')?.remove();
   const d = document.createElement('dialog'); d.className = 'mv';
   d.innerHTML = `<div class="mv-in">
-    <header class="mv-h">${av(t)}<div class="mv-who"><b>${who(t)}</b><span>${esc(t.fromEmail || '')} · ${esc(relTime(t.date))}</span></div>
+    <header class="mv-h">${av(t)}<div class="mv-who"><b>${who(t)}</b><span>${esc([t.fromEmail, mailTime(t.date)].filter(Boolean).join(' · '))}</span></div>
       <button class="qb icon" data-mvclose aria-label="Stäng">${icon('x', 16)}</button></header>
-    <h2 class="mv-sub">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</h2>
+    <h2 class="mv-sub">${esc(t.subject || '(Inget ämne)')}</h2>
     <div class="mv-body"></div>
-    <footer class="mv-foot">${actBar()}${t.web ? `<a class="mv-gm" href="${esc(t.web)}" target="_blank" rel="noopener">${icon('out', 13)} Öppna i Gmail</a>` : ''}</footer></div>`;
+    <footer class="mv-foot">${actBar()}</footer></div>`;
   document.body.appendChild(d); d.showModal();
   const close = () => { d.close(); d.remove(); };
   d.querySelector('[data-mvclose]').onclick = close;
@@ -110,6 +130,7 @@ export function openMail(t) {
     if (ok) undoToast(t, op);
     if (ok && OPS[op].keep) b.classList.add('on');
   });
+  d.querySelector('[data-mvmore]').onclick = e => moreSheet(t, e.currentTarget, d, op => { if (op === 'followup') { close(); mailAct(t, 'followup', true).then(ok => ok && undoToast(t, 'followup')); } });
   loadBody(t, d.querySelector('.mv-body'));
   if (t.unread) api('mailAct', { id: t.id, op: 'read' }, true, t._src).catch(() => {});
 }
@@ -123,10 +144,33 @@ function undoToast(t, op) {
   setTimeout(() => u.remove(), 5000);
 }
 
-/* ---------- Svepkort (Gå igenom inkorgen, som MailPro v3) ---------- */
-// Samma riktningar som MailPro: vänster arkivera, upp att göra, höger svara, ned följ upp.
+/* "Mer" som i MailPro: rutor med färgad ikon och namn (SwipeDeck › Mer, PhoneMailMenu › Mer). */
+function moreSheet(t, b, host, pick, extra = []) {
+  host.querySelector('.mp-more-sheet')?.remove();
+  const items = [...extra,
+    ['followup', 'followup', 'Följ upp', 'purple'],
+    t.unread && ['read', 'mail', 'Markera läst', 'sec'],
+    t.web && ['gmail', 'out', 'Öppna i Gmail', 'sec'],
+    ['mailpro', 'reply', 'Öppna i MailPro', 'orange']].filter(Boolean);
+  const m = document.createElement('div'); m.className = 'mp-more-sheet';
+  m.innerHTML = `<header><b>Mer</b><button class="mp-x" data-x aria-label="Stäng">${icon('x', 14)}</button></header><div class="mp-more-grid">${items.map(([k, ic, l, c]) => `<button data-m="${k}" style="--tint:var(--mp-${c})"><i>${icon(ic, 15)}</i><span>${l}</span></button>`).join('')}</div>`;
+  (host.querySelector('.dk-in, .mv-in') || host).appendChild(m);
+  const off = e => { if (!m.contains(e.target) && e.target !== b) { m.remove(); document.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', off, true));
+  m.onclick = e => {
+    const x = e.target.closest('[data-m],[data-x]'); if (!x) return; m.remove(); document.removeEventListener('pointerdown', off, true);
+    const k = x.dataset.m; if (!k) return;
+    if (k === 'gmail') return window.open(t.web, '_blank', 'noopener');
+    if (k === 'mailpro') { location.href = 'mailpro://thread/' + t.id; return; }
+    if (k === 'read') { t.unread = false; api('mailAct', { id: t.id, op: 'read' }, true, t._src).then(() => { toast('Markerat som läst'); emit('render'); }).catch(e => toast('Gick inte – ' + e.message)); return; }
+    pick(k);
+  };
+}
+
+/* ---------- Svepkort (Gå igenom inkorgen) – MailPros SwipeDeck ---------- */
+// Samma riktningar som MailPro (DeckDirection.defaultAction): vänster arkivera, upp att göra, höger svara, ned följ upp.
 const DIR = { left: 'archive', up: 'task', right: 'reply', down: 'followup' };
-const STAMP = { left: ['archive', 'Arkivera'], up: ['check', 'Att göra'], right: ['reply', 'Svara'], down: ['followup', 'Följ upp'] };
+const DECK_BAR = ['archive', 'task', 'reply', 'followup', 'star', 'trash'];
 export function openDeck(list) {
   let items = list.filter(t => !isHandled(t)), i = 0; const hist = [];
   if (!items.length) { toast('Inget mejl att gå igenom'); return; }
@@ -135,74 +179,61 @@ export function openDeck(list) {
   document.body.appendChild(d); d.showModal();
   const close = () => { d.close(); d.remove(); emit('render'); };
   const card = t => `<article class="dk-card" tabindex="0">
-      ${Object.entries(STAMP).map(([k, [ic, l]]) => `<div class="dk-stamp dk-s-${k}">${icon(ic, 22)} ${l}</div>`).join('')}
-      <header class="mv-h">${av(t)}<div class="mv-who"><b>${who(t)}</b><span>${esc([t.fromEmail && t.fromEmail !== t.from ? t.fromEmail : '', relTime(t.date), t._src === 'privat' ? 'Privat' : 'Jobb'].filter(Boolean).join(' · '))}</span></div></header>
-      <h2 class="mv-sub">${esc(t.subject)}${t.count > 1 ? ` <i class="ml-n">${t.count}</i>` : ''}</h2>
+      <div class="dk-badge"></div>
+      <header class="dk-head">${av(t)}<div class="dk-who"><b>${who(t)}</b><span>${esc([t.fromEmail, mailTime(t.date)].filter(Boolean).join(' · '))}</span></div></header>
+      <h2 class="dk-subj">${esc(t.subject || '(Inget ämne)')}</h2>
       <div class="dk-text">${paras(cleanMailText(t.snippet))}</div>
-      <p class="dk-hint">Svep åt sidan, uppåt eller nedåt · tryck för hela mejlet</p></article>`;
-  const bar = n => n > 14 ? `<div class="dk-prog"><span style="width:${Math.round((i / n) * 100)}%"></span></div>` : `<div class="dk-segs">${Array.from({ length: n }, (_, k) => `<span class="${k < i ? 'done' : k === i ? 'on' : ''}"></span>`).join('')}</div>`;
+      <p class="dk-hint">Svep åt sidan eller uppåt · tryck för hela tråden</p></article>`;
+  const segs = () => { const n = Math.min(items.length, 12), on = Math.min(n, Math.ceil((i + 1) / items.length * n)); return `<div class="dk-segs">${Array.from({ length: n }, (_, k) => `<span class="${k < on ? 'on' : ''}"></span>`).join('')}</div>`; };
   const draw = () => {
     const t = items[i];
     d.innerHTML = `<div class="dk-in">
-      <header class="dk-top"><b>Gå igenom inkorgen</b><span class="sp"></span><span class="dk-n">${t ? `${i + 1} av ${items.length}` : ''}</span>
-        <button class="qb icon" data-dkundo ${hist.length ? '' : 'disabled'} aria-label="Ångra" title="Ångra">${icon('left', 15)}</button>
-        <button class="qb icon" data-dkclose aria-label="Stäng">${icon('x', 15)}</button></header>
-      ${t ? bar(items.length) : ''}
-      <div class="dk-stage">${t ? (items[i + 2] ? '<div class="dk-card dk-next dk-next2"></div>' : '') + (items[i + 1] ? '<div class="dk-card dk-next"></div>' : '') + card(t) : `<div class="dk-done">${icon('done', 34)}<h3>Inkorgen är genomgången</h3><button class="btn solid" data-dkclose>Klar</button></div>`}</div>
-      ${t ? `<nav class="dk-btns mp-acts">${MP_ACTS.map(op => `<button class="mp-act mp-${op}" data-dkop="${op}" aria-label="${OPS[op].label}"><i>${icon(OPS[op].icon, 19)}</i><span>${OPS[op].label}</span></button>`).join('')}<button class="mp-act mp-more" data-dkmore aria-label="Mer"><i>${icon('dots', 19)}</i><span>Mer</span></button></nav>` : ''}</div>`;
+      <header class="dk-top"><b>Gå igenom inkorgen</b><span class="sp"></span>${t ? `<span class="dk-n">${i + 1} av ${items.length}</span>` : ''}
+        ${hist.length ? `<button class="mp-sq" data-dkundo aria-label="Ångra senaste" title="Ångra senaste">${icon('undo', 15)}</button>` : ''}
+        <button class="mp-sq" data-dkclose aria-label="Stäng">${icon('x', 15)}</button></header>
+      ${t ? segs() : ''}
+      <div class="dk-stage">${t ? (items[i + 2] ? '<div class="dk-blank dk-b2"></div>' : '') + (items[i + 1] ? '<div class="dk-blank dk-b1"></div>' : '') + card(t) : `<div class="dk-done">${icon('done', 46)}<h3>Allt genomgånget</h3><button class="mp-pill" data-dkclose>Stäng</button></div>`}</div>
+      ${t ? `<nav class="dk-bar">${DECK_BAR.map(op => `<button class="mp-ba mp-${op}" data-dkop="${op}" aria-label="${OPS[op].label}"><i>${icon(OPS[op].icon, 18)}</i><span>${OPS[op].label}</span></button>`).join('')}<button class="mp-ba mp-more" data-dkmore aria-label="Mer"><i>${icon('dots', 18)}</i><span>Mer</span></button></nav>` : ''}</div>`;
     d.querySelectorAll('[data-dkclose]').forEach(b => b.onclick = close);
-    d.querySelector('[data-dkundo]').onclick = back;
+    d.querySelector('[data-dkundo]')?.addEventListener('click', back);
     d.querySelectorAll('[data-dkop]').forEach(b => b.onclick = () => act(b.dataset.dkop, b));
-    d.querySelector('[data-dkmore]')?.addEventListener('click', e => more(e.currentTarget));
-    const c = d.querySelector('.dk-card:not(.dk-next)');
-    if (c) { drag(c); mailText(t).then(txt => { if (items[i] === t && txt) c.querySelector('.dk-text').innerHTML = paras(txt); }); }
+    d.querySelector('[data-dkmore]')?.addEventListener('click', e => moreSheet(t, e.currentTarget, d, k => { if (k === 'skip') fling('right', 'skip'); else if (k === 'full') full(); else act(k); }, [['skip', 'right', 'Hoppa över', 'sec'], ['full', 'mail', 'Visa hela mejlet', 'blue']]));
+    const c = d.querySelector('.dk-card');
+    if (c) { drag(c); mailText(t).then(txt => { if (items[i] === t && txt && !c.classList.contains('full')) c.querySelector('.dk-text').innerHTML = paras(txt); }); }
     if (items[i + 1]) mailText(items[i + 1]);   // nästa kort hämtas i förväg
   };
-  const flingOf = { archive: 'left', task: 'up', reply: 'right', followup: 'down', trash: 'trash', skip: 'skip' };
+  const flingOf = { archive: 'left', task: 'up', followup: 'down', trash: 'down' };
   function act(op, b) {
     const t = items[i]; if (!t) return;
-    if (op === 'star') { b?.classList.add('on'); mailAct(t, 'star'); return; }
+    if (op === 'star') { b?.classList.toggle('on'); mailAct(t, 'star'); return; }
     if (op === 'reply') { mailAct(t, 'reply'); return; }   // kortet ligger kvar: man svarar i MailPro och kommer tillbaka
-    fling(flingOf[op] || op, op);
+    fling(flingOf[op] || 'down', op);
   }
-  function more(b) {
-    d.querySelector('.dk-menu')?.remove();
-    const t = items[i], m = document.createElement('div'); m.className = 'dk-menu pv-menu';
-    m.innerHTML = `<button data-m="skip">${icon('right', 15)} Hoppa över</button>${t.web ? `<a href="${esc(t.web)}" target="_blank" rel="noopener">${icon('out', 15)} Öppna i Gmail</a>` : ''}<button data-m="full">${icon('mail', 15)} Visa hela mejlet</button>`;
-    d.querySelector('.dk-in').appendChild(m);
-    const r = b.getBoundingClientRect(); m.style.right = Math.max(8, innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
-    m.onclick = e => { const x = e.target.closest('[data-m]'); m.remove(); if (!x) return; if (x.dataset.m === 'skip') fling('skip', 'skip'); if (x.dataset.m === 'full') full(); };
-    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', off, true); } }, true));
-  }
-  function full() { const c = d.querySelector('.dk-card:not(.dk-next)'); if (!c) return; c.classList.add('full'); const box = document.createElement('div'); box.className = 'mv-body dk-body'; c.querySelector('.dk-text').replaceWith(box); loadBody(items[i], box); }
-  const go = op => {
-    const t = items[i];
-    hist.push({ i, t, op });
-    if (op !== 'skip') mailAct(t, op, true);
-    i++; draw();
-  };
+  function full() { const c = d.querySelector('.dk-card'); if (!c) return; c.classList.add('full'); const box = document.createElement('div'); box.className = 'mv-body dk-body'; c.querySelector('.dk-text').replaceWith(box); loadBody(items[i], box); }
+  const go = op => { const t = items[i]; hist.push({ i, t, op }); if (op !== 'skip') mailAct(t, op, true); i++; draw(); };
   const fling = (dir, op = DIR[dir]) => {
     if (op === 'reply') return act('reply');
-    const c = d.querySelector('.dk-card:not(.dk-next)'); if (!c) return;
-    const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1], trash: [0, 1], skip: [1, 0] }[dir] || [0, 1];
-    c.style.transition = 'transform .22s ease-in, opacity .22s'; c.style.transform = `translate(${v[0] * 120}vw, ${v[1] * 110}vh) rotate(${v[0] * 18}deg)`; c.style.opacity = '0';
+    const c = d.querySelector('.dk-card'); if (!c) return;
+    const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[dir] || [0, 1];
+    c.style.transition = 'transform .22s ease-in, opacity .22s'; c.style.transform = `translate(${v[0] * 120}vw, ${v[1] * 110}vh) rotate(${v[0] * 12}deg)`; c.style.opacity = '0';
     setTimeout(() => go(op), 200);
   };
   const back = () => { const h = hist.pop(); if (!h) return; i = h.i; if (h.op !== 'skip') undo(h.t, h.op === 'task' || h.op === 'followup' ? 'archive' : h.op); draw(); };
+  const BADGE = { left: 'archive', up: 'task', right: 'reply', down: 'followup' };
   function drag(c) {
-    let sx = 0, sy = 0, dx = 0, dy = 0, on = false, moved = false;
+    let sx = 0, sy = 0, dx = 0, dy = 0, on = false, moved = false; const badge = c.querySelector('.dk-badge');
     const dirOf = () => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'up' : 'down');
     c.addEventListener('pointerdown', e => { if (c.classList.contains('full')) return; on = true; moved = false; sx = e.clientX; sy = e.clientY; dx = dy = 0; c.setPointerCapture(e.pointerId); c.style.transition = 'none'; });
     c.addEventListener('pointermove', e => {
       if (!on) return; dx = e.clientX - sx; dy = e.clientY - sy; if (Math.hypot(dx, dy) > 8) moved = true;
-      c.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 22}deg)`;
-      const dir = dirOf(), p = Math.min(1, Math.hypot(dx, dy) / 110);
-      c.querySelectorAll('.dk-stamp').forEach(s => s.style.opacity = s.classList.contains('dk-s-' + dir) ? p : 0);
+      c.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 40}deg)`;
+      const dir = dirOf(), o = OPS[BADGE[dir]], p = Math.min(1, Math.max(Math.abs(dx), Math.abs(dy)) / 110);
+      badge.dataset.dir = dir; badge.innerHTML = `${icon(o.icon, 16)} ${o.label}`; badge.style.opacity = p; badge.style.transform = `scale(${0.85 + 0.15 * p})`;
     });
     const end = () => {
       if (!on) return; on = false;
-      c.style.transition = 'transform .2s'; c.querySelectorAll('.dk-stamp').forEach(s => s.style.opacity = 0);
-      if (Math.hypot(dx, dy) > 110) { const dir = dirOf(); if (DIR[dir] === 'reply') { c.style.transform = ''; return act('reply'); } return fling(dir); }
+      c.style.transition = 'transform .3s cubic-bezier(.3,1.4,.5,1)'; badge.style.opacity = 0;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 110) { const dir = dirOf(); if (DIR[dir] === 'reply') { c.style.transform = ''; return act('reply'); } return fling(dir); }
       c.style.transform = '';
       if (!moved) full();
     };
