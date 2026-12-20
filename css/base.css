@@ -21,12 +21,10 @@
   font-feature-settings: "cv11", "ss01", "tnum" 0;
 }
 @supports (font-variation-settings: normal) { :root { --sans: "InterVariable", "Inter", -apple-system, BlinkMacSystemFont, sans-serif; } }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where(.dark) {
     --bg: #151514; --surface: #1D1D1B; --sunk: #232321; --ink: #ECEAE5; --ink-2: #A8A49C; --ink-3: #6E6A63;
     --line: #2A2927; --line-2: #3A3936; --fire: #FF5468; --sel: rgba(255, 255, 255, .06);
   }
-}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }

@@ -11,8 +11,7 @@
   --emb-h: inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(0, 0, 0, .09), 0 2px 3px rgba(0, 0, 0, .05), 0 14px 26px -10px rgba(0, 0, 0, .16);
   --shadow-1: var(--emb); --railw: 62px; --barh: 46px; --clw: 380px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where(.dark) {
     --bg: #121214; --canvas: #121214; --surface: #1B1B1E; --card: #1B1B1E; --sunk: #1A1B1F;
     --ink: #ECECEE; --ink-2: #A9A9AF; --ink-3: #6F6F76;
     --line: rgba(255, 255, 255, .085); --line-2: rgba(255, 255, 255, .14); --sel: rgba(255, 255, 255, .06);
@@ -20,7 +19,6 @@
     --emb: inset 0 1px 0 rgba(255, 255, 255, .05), 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 1px rgba(0, 0, 0, .4), 0 8px 18px -8px rgba(0, 0, 0, .5);
     --emb-h: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .09), 0 2px 3px rgba(0, 0, 0, .45), 0 14px 26px -10px rgba(0, 0, 0, .6);
   }
-}
 body { font-family: var(--sans); background: var(--canvas); letter-spacing: -.005em; }
 
 /* ---------- ikonlisten (dator) ---------- */
@@ -186,7 +184,7 @@ input.tsearch, .tsearch.wide, .nsearch { border: 0; border-radius: 999px; backgr
 .ptabs a:hover { background: transparent; color: var(--ink); }
 .ptabs a.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 1.5px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
 .ptabs a.on span { opacity: 1; color: var(--ink-3); }
-@media (prefers-color-scheme: dark) { .ptabs a.on { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); } }
+:where(.dark) .ptabs a.on { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
 
 /* Projektsidan: projektets färg som ett svagt ljus överst */
 .v-projekt.view { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--pc, transparent) 10%, transparent), transparent 260px); background-repeat: no-repeat; }
@@ -213,7 +211,8 @@ input.tsearch, .tsearch.wide, .nsearch { border: 0; border-radius: 999px; backgr
 .v-kalender .kev.item { border-radius: 7px; background: color-mix(in srgb, var(--tc) 20%, var(--surface)); box-shadow: inset 3px 0 0 var(--tc); }
 .v-kalender .kev .kt { color: color-mix(in srgb, var(--ink) 82%, var(--tc)); font-weight: 600; }
 .v-kalender .kev:hover { background: color-mix(in srgb, var(--tc) 28%, var(--surface)); }
-@media (prefers-color-scheme: dark) { .v-kalender .kev.item { background: color-mix(in srgb, var(--tc) 26%, var(--surface)); } .v-kalender .kev .kt { color: color-mix(in srgb, #fff 88%, var(--tc)); } }
+:where(.dark) .v-kalender .kev.item { background: color-mix(in srgb, var(--tc) 26%, var(--surface)); }
+:where(.dark) .v-kalender .kev .kt { color: color-mix(in srgb, #fff 88%, var(--tc)); }
 
 /* Tomma lägen: lugn text, ingen ram */
 .empty { padding: 10px 2px; }

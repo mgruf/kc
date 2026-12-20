@@ -8,14 +8,12 @@
   --r: 16px; --sidew: 244px; --clw: 384px;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where(.dark) {
     --bg: #171614; --surface: #201F1C; --sunk: #1C1B19; --ink: #EFECE6; --ink-2: #ADA79C; --ink-3: #746F66;
     --line: #2B2926; --line-2: #3B3834; --fire: #FF6A5E; --sel: rgba(255, 240, 220, .06);
     --claude: #E08A68; --claude-bg: #2C221D; --card: #201F1C;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 18px 48px rgba(0, 0, 0, .5);
   }
-}
 body { font-size: 15px; }
 ::selection { background: color-mix(in srgb, var(--claude) 24%, transparent); }
 .ico { flex: none; vertical-align: -3px; }
@@ -361,7 +359,9 @@ dialog textarea.big-input { resize: none; overflow: hidden; line-height: 1.25; m
 .os-cover.morn { --cv1: #F6DCC3; --cv2: #F3E7D3; }
 .os-cover.day { --cv1: #DCE8DF; --cv2: #EFE7D6; }
 .os-cover.eve { --cv1: #E3D7EC; --cv2: #F1DFD3; }
-@media (prefers-color-scheme: dark) { .os-cover.morn { --cv1: #3A2C20; --cv2: #2A241C; } .os-cover.day { --cv1: #22302A; --cv2: #2A261F; } .os-cover.eve { --cv1: #2E2638; --cv2: #33261F; } }
+:where(.dark) .os-cover.morn { --cv1: #3A2C20; --cv2: #2A241C; }
+:where(.dark) .os-cover.day { --cv1: #22302A; --cv2: #2A261F; }
+:where(.dark) .os-cover.eve { --cv1: #2E2638; --cv2: #33261F; }
 .oc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .os-cover .g-hello { color: var(--ink-2); font-size: 14px; }
 .os-cover .g-day { font-size: 40px; font-weight: 720; letter-spacing: -.035em; line-height: 1.1; margin: 2px 0 6px; }

@@ -7,9 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="KC">
-<meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
-<script>/* Mörkt läge: html.dark följer systemet, så att alla :root.dark-regler i bento.css gäller (som MailPro). */(function(){var m=matchMedia("(prefers-color-scheme: dark)");function s(){document.documentElement.classList.toggle("dark",m.matches)}s();m.addEventListener("change",s)})()</script>
+<meta name="theme-color" content="#E8E9ED" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0B0D" media="(prefers-color-scheme: dark)">
+<script>/* Utseende v3 (som MailPro): tema, genomskinlighet och ton sätts innan sidan ritas. Samma nycklar som js/utseende.js. */(function(){var h=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");h.classList.add("v3");function g(k,d){try{var v=localStorage.getItem("kc_pref_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}function s(){var t=g("theme","system");h.classList.toggle("dark",t==="mork"||(t!=="ljus"&&m.matches));h.setAttribute("data-hue",g("hue","bla"));var x=Math.max(0,Math.min(100,+g("glas",30)))/100,L=function(a,b){return +(a+(b-a)*x).toFixed(3)};h.style.setProperty("--g1",L(.62,.22));h.style.setProperty("--g2",L(.58,.2));h.style.setProperty("--g3",L(.8,.28));h.style.setProperty("--gm",L(.98,.8));h.style.setProperty("--wall",+x.toFixed(2))}s();m.addEventListener("change",s)})()</script>
 <title>KC</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/enhet.css">
 <link rel="stylesheet" href="css/inbox.css">
 <link rel="stylesheet" href="css/bento.css">
+<link rel="stylesheet" href="css/v3.css">
 </head>
 <body>
 <aside class="side" id="side">

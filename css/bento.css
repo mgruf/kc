@@ -14,9 +14,7 @@
   --ink-3: #727277;
   --focus: color-mix(in srgb, #3A78D6 70%, transparent);
 }
-@media (prefers-color-scheme: dark) {
-  :root { --ink-3: #8C8C93; --focus: color-mix(in srgb, #7FA8F0 75%, transparent); }
-}
+:root:where(.dark) { --ink-3: #8C8C93; --focus: color-mix(in srgb, #7FA8F0 75%, transparent); }
 
 /* ---------- tangentbord: syns alltid var man är ---------- */
 :where(a, button, input, select, textarea, [tabindex], summary):focus-visible {
@@ -128,9 +126,7 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
   .tab-plus:active { transform: scale(.94); }
   .capbar, #capBar { display: none !important; }
   .view { padding-bottom: calc(110px + env(safe-area-inset-bottom)) !important; }
-  @media (prefers-color-scheme: dark) {
-    .tabs { background: color-mix(in srgb, #2C2C2E 94%, transparent) !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 12px 30px -10px rgba(0, 0, 0, .7); }
-  }
+    :where(.dark) .tabs { background: color-mix(in srgb, #2C2C2E 94%, transparent) !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 12px 30px -10px rgba(0, 0, 0, .7); }
 
   /* Idag: rubrik till vänster, små runda knappar till höger */
   .bento .os-cover { padding: 6px 2px 12px; }
@@ -160,8 +156,7 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
   .bt-hero { background: #1C1C1E !important; color: #fff; padding: 18px 18px 16px !important; min-height: 0; }
   .bt-hero .bt-k { color: #A1A1A6 !important; font-size: 12.5px; font-weight: 600; }
   .bt-hero b { font-size: 23px !important; letter-spacing: -.02em; line-height: 1.15; }
-  .bt-hero .bt-s { color: #C7C7CC !important; }
-  @media (prefers-color-scheme: dark) { .bt-hero { background: #F2F2F4 !important; color: #1C1C1E; } .bt-hero .bt-k { color: #6E6E73 !important; } .bt-hero .bt-s { color: #48484A !important; } }
+  .bt-hero .bt-s { color: #C7C7CC !important; } :where(.dark) .bt-hero { background: #F2F2F4 !important; color: #1C1C1E; } :where(.dark) .bt-hero .bt-k { color: #6E6E73 !important; } :where(.dark) .bt-hero .bt-s { color: #48484A !important; }
   .bt-num { min-height: 104px !important; padding: 14px 16px !important; }
   .bt-num .bt-k { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
   .bt-num .num { font-size: 34px !important; font-weight: 750 !important; letter-spacing: -.03em; }
@@ -221,7 +216,8 @@ nav.ptabs .on { background: var(--tile); box-shadow: var(--emb); color: var(--in
 .ik2-deckhero b { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
 .ik2-deckhero .bt-k, .ik2-deckhero .bt-s { color: rgba(255,255,255,.65); font-size: 13px; }
 [data-theme="dark"] .ik2-deckhero, .dark .ik2-deckhero { background: #F2F2F4; color: #111; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ik2-deckhero { background: #F2F2F4; color: #111; } :root:not([data-theme="light"]) .ik2-deckhero :is(.bt-k,.bt-s) { color: rgba(0,0,0,.55); } }
+:root:where(.dark):not([data-theme="light"]) .ik2-deckhero { background: #F2F2F4; color: #111; }
+:root:where(.dark):not([data-theme="light"]) .ik2-deckhero :is(.bt-k,.bt-s) { color: rgba(0,0,0,.55); }
 @media (max-width: 899px) {
   .ik2-tiles { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; grid-auto-flow: row !important; grid-auto-columns: auto !important; gap: 8px; overflow: visible; margin: -6px 0 14px !important; padding: 0 !important; }
   .ik2-tile { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-height: 64px; padding: 10px 12px; border-radius: 16px; min-width: 0; }
@@ -492,8 +488,7 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
 }
 /* ---- Palett "Grafit och korall" (vald 12 dec 2026) – mobil först ---- */
 @media (max-width: 899px) {
-  :root { --canvas: #F2F2F7; --bg: #F2F2F7; --tile: #FFFFFF; --ink: #121214; --ink-2: #2C2C30; --ink-3: #8A8A92; --acc: #FF5B45; --accent: #FF5B45; --hair: rgba(18,18,20,.12); --seg-bg: #E4E4EA; --line: rgba(18,18,20,.10); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --canvas: #000000; --bg: #000000; --tile: #1C1C1E; --ink: #F5F5F7; --ink-2: #D1D1D6; --ink-3: #8E8E93; --acc: #FF6A55; --accent: #FF6A55; --hair: rgba(255,255,255,.12); --seg-bg: #2C2C2E; --line: rgba(255,255,255,.10); } }
+  :root { --canvas: #F2F2F7; --bg: #F2F2F7; --tile: #FFFFFF; --ink: #121214; --ink-2: #2C2C30; --ink-3: #8A8A92; --acc: #FF5B45; --accent: #FF5B45; --hair: rgba(18,18,20,.12); --seg-bg: #E4E4EA; --line: rgba(18,18,20,.10); } :root:where(.dark):not([data-theme="light"]) { --canvas: #000000; --bg: #000000; --tile: #1C1C1E; --ink: #F5F5F7; --ink-2: #D1D1D6; --ink-3: #8E8E93; --acc: #FF6A55; --accent: #FF6A55; --hair: rgba(255,255,255,.12); --seg-bg: #2C2C2E; --line: rgba(255,255,255,.10); }
   body, main { background: var(--canvas); }
 }
 @media (max-width: 899px) {
@@ -536,10 +531,9 @@ dialog.dk { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-
 @media (min-width: 900px) {
   :root { --canvas: #F2F2F5; --bg: #F2F2F5; --tile: #FFFFFF; --surface: #FFFFFF; --card: #FFFFFF; --field: #FFFFFF; --sunk: #F4F4F7;
     --ink: #121214; --ink-2: #4E4E55; --ink-3: #727277; --accent: #FF5B45; --acc: #FF5B45;
-    --line: rgba(18,18,20,.09); --line-2: rgba(18,18,20,.15); --sel: rgba(18,18,20,.06); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --canvas: #0A0A0B; --bg: #0A0A0B; --tile: #1C1C1E; --surface: #1C1C1E; --card: #1C1C1E; --field: #1C1C1E; --sunk: #161618;
+    --line: rgba(18,18,20,.09); --line-2: rgba(18,18,20,.15); --sel: rgba(18,18,20,.06); } :root:where(.dark):not([data-theme="light"]) { --canvas: #0A0A0B; --bg: #0A0A0B; --tile: #1C1C1E; --surface: #1C1C1E; --card: #1C1C1E; --field: #1C1C1E; --sunk: #161618;
     --ink: #F5F5F7; --ink-2: #AEAEB4; --ink-3: #8C8C93; --accent: #FF6A55; --acc: #FF6A55;
-    --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.15); --sel: rgba(255,255,255,.06); } }
+    --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.15); --sel: rgba(255,255,255,.06); }
 }
 /* ---- Idag på dator: fångstrutan smal, till höger om hälsningen (12 dec 2026) ---- */
 .oc-cap { display: none; }
@@ -995,7 +989,7 @@ html { touch-action: manipulation; }
 .ev-days button:first-letter { text-transform: uppercase; }
 .ev-clash { width: 100%; margin: 2px 0 0; padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, #FF9F0A 14%, transparent); color: #9A5B00; font-size: 12.5px; animation: tprIn .18s ease both; }
 :root.dark .ev-clash, [data-theme=dark] .ev-clash { color: #FFB340; }
-@media (prefers-color-scheme: dark) { .ev-clash { color: #FFB340; } }
+:where(.dark) .ev-clash { color: #FFB340; }
 .ev-cals { display: flex; flex-wrap: wrap; gap: 4px; }
 .ev-cal { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 14px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font-family: inherit; font-size: 13px; cursor: pointer; }
 .ev-cal i { width: 9px; height: 9px; border-radius: 50%; background: var(--cc); }
@@ -1155,7 +1149,7 @@ html { touch-action: manipulation; }
   .v-uppgifter .tpdc { background: rgba(255,255,255,.55) !important; }
 }
 :root.dark .v-uppgifter .tpdc, [data-theme=dark] .v-uppgifter .tpdc { background: rgba(255,255,255,.06) !important; }
-@media (prefers-color-scheme: dark) { :root:not(.light) .v-uppgifter .tpdc { background: rgba(255,255,255,.06) !important; } }
+:root:where(.dark):not(.light) .v-uppgifter .tpdc { background: rgba(255,255,255,.06) !important; }
 
 /* Taggar-sidan och Redigera projekt (js/views/taggar.js) */
 .tg-wrap { max-width: 860px; }
@@ -1343,19 +1337,16 @@ html { touch-action: manipulation; }
   .tabs .tic svg { width: 22px; height: 22px; }
   .tabs .badge { box-shadow: none !important; top: 4px !important; }
   .tab-plus { width: 48px !important; height: 48px !important; margin: 0 0 0 2px !important; border-radius: 14px !important; background: #121214 !important; color: #fff !important; box-shadow: none !important; }
-  @media (prefers-color-scheme: dark) {
-    .tabs { background: color-mix(in srgb, #1C1C1E 70%, transparent) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 8px 18px rgba(0,0,0,.4) !important; }
-    .tabs > a, .tabs > button:not(.tab-plus), .tabs > .on { color: rgba(255,255,255,.88) !important; }
-    .tabs > .on { background: rgba(255,255,255,.1) !important; }
-    .tab-plus { background: #fff !important; color: #121214 !important; }
-  }
+    :where(.dark) .tabs { background: color-mix(in srgb, #1C1C1E 70%, transparent) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 8px 18px rgba(0,0,0,.4) !important; }
+    :where(.dark) .tabs > a, :where(.dark) .tabs > button:not(.tab-plus), :where(.dark) .tabs > .on { color: rgba(255,255,255,.88) !important; }
+    :where(.dark) .tabs > .on { background: rgba(255,255,255,.1) !important; }
+    :where(.dark) .tab-plus { background: #fff !important; color: #121214 !important; }
 }
 
 /* iPhone Idag: samma upphöjda rutor på grått som på Mac (Mathias 2026-12-13). */
 @media (max-width: 899px) {
   .v-idag .bt:not(.bt-hero):not(.bt-quote) { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.22)) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 16px rgba(18,18,20,.06), inset 0 1px 0 rgba(255,255,255,.9) !important; }
-  .v-idag .bt.bt-in:not(.bt-hero) { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), 0 1px 0 rgba(255,255,255,.85) !important; }
-  @media (prefers-color-scheme: dark) { .v-idag .bt:not(.bt-hero) { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; } }
+  .v-idag .bt.bt-in:not(.bt-hero) { background: rgba(18,18,20,.025) !important; border: 1px solid rgba(18,18,20,.06) !important; box-shadow: inset 0 2px 5px rgba(18,18,20,.07), 0 1px 0 rgba(255,255,255,.85) !important; } :where(.dark) .v-idag .bt:not(.bt-hero) { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 6px 18px rgba(0,0,0,.3) !important; }
 }
 
 /* iPhone Kalender som i MailPro iOS (Mathias 2026-12-13): rena verktygsknappar i huvudet, kompakt segment och set, allt direkt på grått. */
@@ -1391,8 +1382,7 @@ html { touch-action: manipulation; }
   .tpdt-mob .tpdt-in > :not(.tpdt-a) { position: relative; pointer-events: none; }
   .tpdt-mob .tpdt-in .tpdt-l { grid-column: 1; }
   .tpdt-mob .tpdt-in .tpdt-go { pointer-events: auto; grid-column: 2; justify-self: end; display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 9px; border: 0; border-radius: 8px; background: var(--ink); color: var(--canvas, #fff); font-family: inherit; font-size: 11.5px; font-weight: 600; }
-  .tpdt-mob .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); }
-  @media (prefers-color-scheme: dark) { .tpdt-mob .tpdt-t:not(.on) { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); box-shadow: none; } }
+  .tpdt-mob .tpdt-in:not(.empty) b { color: var(--acc, #FF5B45); } :where(.dark) .tpdt-mob .tpdt-t:not(.on) { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); box-shadow: none; }
 }
 
 /* Anteckningar: färgmarkering som i Apple Notes. */
@@ -1423,11 +1413,9 @@ html { touch-action: manipulation; }
   main .hw.now { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35)) !important; border: 1px solid rgba(255,255,255,.8) !important; box-shadow: 0 1px 2px rgba(18,18,20,.06), 0 6px 16px rgba(18,18,20,.08) !important; }
   main .hw.on { outline: 2px solid var(--ink); outline-offset: -2px; }
   .tsearch.nsearch, .v-personer input.tsearch { background: rgba(18,18,20,.06) !important; border: 0 !important; box-shadow: none !important; }
-  @media (prefers-color-scheme: dark) {
-    .ik2-tile:not(.on), .pcard, .vk-miss { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: none !important; }
-    main .hw { background: rgba(0,0,0,.18) !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.4) !important; }
-    main .hw.now { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
-  }
+    :where(.dark) .ik2-tile:not(.on), :where(.dark) .pcard, :where(.dark) .vk-miss { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: none !important; }
+    :where(.dark) main .hw { background: rgba(0,0,0,.18) !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.4) !important; }
+    :where(.dark) main .hw.now { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
 }
 
 /* Anteckningar: taggar, smarta mappar, bilagor, ljud, lås (Mathias 2026-12-13, allt från Apple Notes). */
