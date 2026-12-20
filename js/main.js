@@ -319,6 +319,28 @@ if ('serviceWorker' in navigator) {
     go();
   });
 }
+// KC-appen på iPhone och Mac (WKWebView) kör inte service workern, så där syns en ny version först när
+// webbläsarcachen gått ut och appen startats om. I stället: jämför versionen i sw.js när appen kommer fram,
+// hämta om alla filer förbi cachen och ladda om – men aldrig mitt i att man skriver.
+(() => {
+  if (navigator.serviceWorker?.controller) return;   // vanlig webbläsare med service worker sköts ovan
+  const ver = t => (String(t).match(/const V = '([^']+)'/) || [])[1] || '';
+  const get = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '');
+  let boot = '', busy = false;
+  get().then(t => { boot = ver(t); });
+  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) || document.querySelector('dialog[open]'); };
+  async function check() {
+    if (busy || !boot) return;
+    const t = await get(), v = ver(t); if (!v || v === boot) return;
+    busy = true;
+    const files = [...new Set((t.match(/'([^'\s]+\.(?:js|css|html|webmanifest))'/g) || []).map(x => x.slice(1, -1)))];
+    await Promise.allSettled(['./', ...files].map(f => fetch(f, { cache: 'reload' })));
+    const go = () => { if (typing()) return setTimeout(go, 4000); location.reload(); };
+    go();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  setInterval(() => { if (!document.hidden) check(); }, 10 * 60e3);
+})();
 // ---------- ihopfälld sidomeny: raden fälls ut med sitt namn när muspekaren är över (Mathias dec 2026) ----------
 (() => {
   let peek = null;
