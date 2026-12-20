@@ -1,36 +1,64 @@
-/* Synk iCloud ⇄ Google, steg 1: provkörning. Räknar bara ut vad som skulle ändras, skriver ingenting.
-   Fält som synkas: namn, e-post, telefon, företag, roll. Ingenting tas bort. */
+/* Synk iCloud ⇄ Google. syncPlan räknar ut vad som skulle ändras utan att skriva något.
+   runSync skriver: lägger bara till (nya kort, saknade adresser och nummer, tomt företag och tom roll).
+   Tar aldrig bort och skriver aldrig över. Olika uppgifter och dubbletter rörs inte, de visas för Mathias.
+   Fält: namn (bara vid nya kort), e-post, telefon, företag, roll. */
 import { buildPeople, nameKey, phoneKey } from './person.js';
 
 const lc = e => String(e || '').trim().toLowerCase();
 const isApple = c => String(c.id || '').startsWith('apple:');
+const missing = (from, to, key) => (from || []).filter(v => key(v) && !(to || []).some(w => key(w) === key(v)));
 
-/** cards = alla kort (Google och iCloud). Ger planen: vad som skulle skapas, fyllas i och vad som är oklart. */
+/** cards = alla kort (Google och iCloud). */
 export function syncPlan(cards, opts = {}) {
   const plan = { toGoogle: [], toApple: [], fill: [], conflicts: [], dupes: [], same: 0, people: 0 };
   for (const p of buildPeople(cards, opts)) {
     const g = p.cards.filter(c => !isApple(c)), a = p.cards.filter(isApple);
     plan.people++;
-    if (g.length > 1 || a.length > 1) plan.dupes.push({ name: p.name, google: g.length, icloud: a.length });
-    if (!g.length) { plan.toGoogle.push(card(p)); continue; }
-    if (!a.length) { plan.toApple.push(card(p)); continue; }
-    const G = g[0], A = a[0], add = { google: [], icloud: [] };
-    const missing = (from, to, key, f) => (from[f] || []).filter(v => key(v) && !(to[f] || []).some(w => key(w) === key(v)));
-    missing(A, G, lc, 'emails').forEach(v => add.google.push(v));
-    missing(G, A, lc, 'emails').forEach(v => add.icloud.push(v));
-    missing(A, G, phoneKey, 'phones').forEach(v => add.google.push(v));
-    missing(G, A, phoneKey, 'phones').forEach(v => add.icloud.push(v));
+    if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length }); continue; }
+    if (!g.length) { plan.toGoogle.push({ ...card(p), from: a[0].id }); continue; }
+    if (!a.length) { plan.toApple.push({ ...card(p), from: g[0].id }); continue; }
+    const G = g[0], A = a[0];
+    const add = { google: { emails: missing(A.emails, G.emails, lc), phones: missing(A.phones, G.phones, phoneKey) },
+                  icloud: { emails: missing(G.emails, A.emails, lc), phones: missing(G.phones, A.phones, phoneKey) } };
     const diff = [];
     for (const f of ['org', 'title']) {
       const x = String(G[f] || '').trim(), y = String(A[f] || '').trim();
-      if (x && !y) add.icloud.push(x); else if (y && !x) add.google.push(y);
+      if (x && !y) add.icloud[f] = x; else if (y && !x) add.google[f] = y;
       else if (x && y && x.toLowerCase() !== y.toLowerCase()) diff.push({ field: f, google: x, icloud: y });
     }
     if (nameKey(G.name) && nameKey(A.name) && nameKey(G.name) !== nameKey(A.name)) diff.push({ field: 'name', google: G.name, icloud: A.name });
-    if (diff.length) plan.conflicts.push({ name: p.name, diff });
-    if (add.google.length || add.icloud.length) plan.fill.push({ name: p.name, ...add });
-    if (!diff.length && !add.google.length && !add.icloud.length) plan.same++;
+    const has = x => x.emails.length || x.phones.length || x.org || x.title;
+    // Olika uppgifter: hela personen väntar på Mathias, inget fylls i under tiden.
+    if (diff.length) { plan.conflicts.push({ name: p.name, diff }); continue; }
+    if (has(add.google) || has(add.icloud)) plan.fill.push({ name: p.name, google: G, icloud: A, add });
+    else plan.same++;
   }
   return plan;
 }
 const card = p => ({ name: p.name, emails: p.emails, phones: p.phones, org: p.org, title: p.title });
+const vals = x => [...x.emails, ...x.phones, x.org, x.title].filter(Boolean);
+export const fillText = (f, side) => vals(f.add[side]);
+
+/** Stegen synken skulle ta, i ordning: ifyllnader först, sedan nya kort. */
+export function syncSteps(plan) {
+  const steps = [];
+  for (const f of plan.fill) {
+    const g = f.add.google, a = f.add.icloud, G = f.google;
+    if (vals(g).length) steps.push({ name: f.name, where: 'Google', what: 'fyller i ' + vals(g).join(', '), google: { id: G.id, name: G.name, notes: G.notes || '',
+      emails: [...(G.emails || []), ...g.emails], phones: [...(G.phones || []), ...g.phones], org: G.org || g.org || '', title: G.title || g.title || '' } });
+    if (vals(a).length) steps.push({ name: f.name, where: 'iCloud', what: 'fyller i ' + vals(a).join(', '), apple: { id: f.icloud.id, ...a } });
+  }
+  for (const c of plan.toApple) steps.push({ name: c.name, where: 'iCloud', what: 'nytt kort', apple: { name: c.name, emails: c.emails, phones: c.phones, org: c.org, title: c.title } });
+  for (const c of plan.toGoogle) steps.push({ name: c.name, where: 'Google', what: 'nytt kort', google: { name: c.name, emails: c.emails, phones: c.phones, org: c.org, title: c.title } });
+  return steps;
+}
+
+/** Skriver högst limit steg. io = { google(contact), apple(params) } som returnerar ett löfte. Stannar vid första felet. */
+export async function runSync(steps, limit, io, log = () => {}) {
+  const done = [];
+  for (const s of steps.slice(0, limit)) {
+    try { s.google ? await io.google(s.google) : await io.apple(s.apple); done.push(s); log({ ...s, ok: true }); }
+    catch (e) { log({ ...s, ok: false, error: String(e.message || e) }); return { done, error: `${s.name}: ${e.message || e}` }; }
+  }
+  return { done };
+}
