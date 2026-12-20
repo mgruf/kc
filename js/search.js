@@ -4,6 +4,7 @@ import { recentFiles, recentCached, kindOf } from './drive.js';
 import {
   S, $, esc, go, store, emit, refresh, api, toast, sources, relTime, modeCls, todayStr, shortDate, dayLabel, hhmm, cleanTitle, people, projects, notes, tasks, events, contactOf,
 } from './core.js';
+import { onlyPerson } from './person.js';
 import { openTask, openEvent, openAdd, openSetup } from './ui.js';
 
 const COMMANDS = [
@@ -40,7 +41,7 @@ function index() {
   tasks().forEach(t => out.push({ k: 'Uppgift', t: cleanTitle(t.title), s: (t.due ? dayLabel(t.due) + ' · ' : '') + t.list, body: t.notes + ' ' + (t.tags || []).join(' '), go: () => openTask(t.id), w: 4 }));
   [...(S.data?.events || []), ...S.extraEvents].forEach(e => out.push({ k: 'Händelse', t: e.title, s: (e.allDay ? shortDate(e.start) : dayLabel(e.start.slice(0, 10)) + ' ' + hhmm(e.start)) + ' · ' + e.cal, body: (e.location || '') + ' ' + (e.description || ''), go: () => openEvent(e.id, e.start), w: 3 }));
   notes().forEach(n => out.push({ k: 'Anteckning', t: n.title, s: n.folder, body: n.excerpt + ' ' + (n.tags || []).join(' '), go: () => go('anteckning/' + encodeURIComponent(n.id)), w: 3 }));
-  people().forEach(p => out.push({ k: 'Person', t: p.name || p.email, s: [p.title, p.org].filter(Boolean).join(', ') || p.email, body: [p.email, ...(p.phones || []), ...(p.labels || [])].join(' '), go: () => go('person/' + encodeURIComponent(p.key)), w: 5 }));
+  people().forEach(p => out.push({ k: 'Person', p, t: p.name || p.email, s: [[p.title, p.org].filter(Boolean).join(', ') || p.email, p.emails?.length > 1 ? p.emails.length + ' adresser' : ''].filter(Boolean).join(' · '), body: [...(p.emails || [p.email]), ...(p.phones || []), ...(p.labels || [])].join(' '), go: () => go('person/' + encodeURIComponent(p.key)), w: 5 }));
   (S.data?.collections || []).forEach(c => {
     out.push({ k: 'Samling', t: c.name, s: c.rows.length + ' rader', body: '', go: () => go('samling/' + encodeURIComponent(c.name)), w: 5 });
     c.rows.forEach(r => out.push({ k: c.name, t: String(r[c.fields[0]?.name] || '(utan namn)'), s: c.fields.slice(1, 3).map(f => r[f.name]).filter(Boolean).join(' · '), body: Object.values(r).join(' '), go: () => go('samling/' + encodeURIComponent(c.name) + '/' + encodeURIComponent(r._id)), w: 3 }));
@@ -67,14 +68,15 @@ function remoteSearch(q) {
   remoteT = setTimeout(async () => {
     const srcs = sources().filter((s, i) => i === 0 || S.raw[s.id]?.search);
     const label = s => s.id === 'privat' ? 'privat' : 'jobb';
+    const who = onlyPerson(q, people());   // ett namn: alla mejl med personen, oavsett adress
     const jobs = srcs.flatMap(s => [
       api('driveSearch', { q, max: 8 }, true, s.id).then(r => (r.files || []).map(f => ({ k: 'Drive', t: f.name, s: KIND(f.mime) + ' · ' + shortDate(f.modified.slice(0, 10)) + (srcs.length > 1 ? ' · ' + label(s) : ''), mode: label(s), go: () => window.open(f.url, '_blank', 'noopener'), sc: 1 }))),
-      api('mailSearch', { q, max: 6 }, true, s.id).then(r => (r.threads || []).map(t => ({ k: 'Mejl', t: t.subject, s: t.from + ' · ' + shortDate(t.date.slice(0, 10)) + (srcs.length > 1 ? ' · ' + label(s) : ''), mode: label(s), go: () => window.open(t.web, '_blank', 'noopener'), sc: 0 }))),
+      (who ? api('mailFor', { emails: who.emails, max: 10 }, true, s.id) : api('mailSearch', { q, max: 6 }, true, s.id)).then(r => (r.threads || []).map(t => ({ k: 'Mejl', date: t.date, t: t.subject, s: t.from + ' · ' + shortDate(t.date.slice(0, 10)) + (srcs.length > 1 ? ' · ' + label(s) : ''), mode: label(s), go: () => window.open(t.web, '_blank', 'noopener'), sc: 0 }))),
     ]);
     const rs = await Promise.allSettled(jobs);
     if (REMOTE.q !== q) return;
     REMOTE.items = rs.filter(r => r.status === 'fulfilled').flatMap(r => r.value).filter(x => modeCls(x.mode) !== null)
-      .sort((a, b) => (a.k === b.k ? 0 : a.k === 'Drive' ? -1 : 1) || (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1));
+      .sort((a, b) => (a.k === b.k ? 0 : (a.k === 'Drive') === !who ? -1 : 1) || (who && a.date && b.date ? String(b.date).localeCompare(String(a.date)) : 0) || (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1));
     REMOTE.busy = false;
     if (!$('#palette').hidden) draw();
   }, 350);
@@ -95,10 +97,11 @@ function search(q) {
   }
   const words = norm(q).split(/\s+/).filter(Boolean);
   idx ||= index();
+  const who = onlyPerson(q, idx.filter(x => x.p).map(x => x.p));
   const hits = idx.map(x => {
     const T = norm(x.t), B = norm(x.s + ' ' + x.body);
     if (!words.every(w => T.includes(w) || B.includes(w))) return null;
-    let sc = x.w;
+    let sc = x.w + (who && x.p === who ? 30 : 0);
     if (T.startsWith(words[0])) sc += 10; else if (T.includes(' ' + words[0])) sc += 6; else if (T.includes(words[0])) sc += 4;
     return { ...x, sc };
   }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 30);

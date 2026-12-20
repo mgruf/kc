@@ -3,7 +3,7 @@
    ur taggar, kontaktrader, [[länkar]], datumtaggar och mailtrådar. */
 import {
   S, api, emit, $, esc, toast, ymd, shortDate, dayLabel, hhmm, cleanTitle, tagColor, isDateTag, tagDate,
-  contactOf, mailHref, threadOf, personByKey, people, projects, notes, noteByTitle, backlinks, initials,
+  contactOf, mailHref, threadOf, personByKey, personKeyOf, people, projects, notes, noteByTitle, backlinks, initials,
 } from './core.js';
 import { searchDrive, recentFiles, recentCached, kindOf, fileGlyph } from './drive.js';
 
@@ -99,7 +99,7 @@ function autoFor(type, id) {
   }
   if (type === 'person') {
     const em = String(id).toLowerCase();
-    (S.data?.tasks || []).filter(t => contactOf(t)?.email.toLowerCase() === em).forEach(t => add({ type: 'task', id: t.id }, 'kontakt'));
+    (S.data?.tasks || []).filter(t => { const c = contactOf(t); return c && personKeyOf(c.email) === personKeyOf(em); }).forEach(t => add({ type: 'task', id: t.id }, 'kontakt'));
   }
   return out;
 }

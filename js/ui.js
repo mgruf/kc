@@ -4,6 +4,7 @@ import {
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
+  personByKey,
 } from './core.js';
 import { afterComplete } from './recur.js';
 import { parseQuick } from './quickparse.js';
@@ -517,8 +518,8 @@ function gCandidates(q) {
   const lq = q.toLowerCase(), have = new Set(GUESTS.map(g => g.email));
   const f = freq(), fm = new Map(f.map((x, i) => [x.email, i]));
   const all = new Map();
-  f.forEach(x => all.set(x.email, { email: x.email, name: x.name || people().find(p => p.email === x.email)?.name || '', n: x.n, v: x.v || 0 }));
-  people().forEach(p => { if (p.email && !all.has(p.email)) all.set(p.email, { email: p.email, name: p.name || '', n: 0 }); });
+  f.forEach(x => all.set(x.email, { email: x.email, name: x.name || personByKey(x.email)?.name || '', n: x.n, v: x.v || 0 }));
+  people().forEach(p => { if (p.email && !(p.emails || []).some(e => all.has(e.toLowerCase()))) all.set(p.email, { email: p.email, name: p.name || '', n: 0 }); });
   const words = lq.split(/\s+/).filter(Boolean);
   const hitOf = x => { const hay = (x.name + ' ' + x.email).toLowerCase(); return words.every(w => hay.includes(w)) ? (x.name.toLowerCase().startsWith(lq) || x.email.startsWith(lq) ? 0 : 1) : -1; };
   return [...all.values()].filter(x => !have.has(x.email) && (!q || hitOf(x) >= 0))
@@ -583,7 +584,7 @@ async function ftDraw() {
 }
 function gAdd(email, name) {
   email = String(email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email) || GUESTS.some(g => g.email === email)) return;
-  GUESTS.push({ email, name: name || people().find(p => p.email === email)?.name || '' }); $('#eGuestQ').value = ''; G_LIST = []; G_SEL = -1; gDraw();
+  GUESTS.push({ email, name: name || personByKey(email)?.name || '' }); $('#eGuestQ').value = ''; G_LIST = []; G_SEL = -1; gDraw();
 }
 function evLen() { if ($('#eAllDay').checked) return 0; let m = toMin($('#eEnd').value) - toMin($('#eStart').value); if (m <= 0) m += 24 * 60; return m; }
 function setLen(m) {
@@ -918,7 +919,7 @@ function applyTpl(t) {
   document.querySelectorAll('#evForm [data-evid]').forEach(b => b.classList.toggle('on', (b.dataset.evid || '') === (t.vid || '')));
   document.getElementById('eTravel').value = String(t.travel || 0);
   document.getElementById('eRemind').value = t.remind || '';
-  GUESTS = String(t.guests || '').split(/[,;]+/).map(x => x.trim()).filter(x => /@/.test(x)).map(email => ({ email, name: people().find(q => q.email === email.toLowerCase())?.name || '' })); gDraw();
+  GUESTS = String(t.guests || '').split(/[,;]+/).map(x => x.trim()).filter(x => /@/.test(x)).map(email => ({ email, name: personByKey(email)?.name || '' })); gDraw();
   document.querySelectorAll('#eTpls [data-etpl]').forEach(b => b.classList.toggle('on', evTpls()[+b.dataset.etpl] === t));
 }
 function saveTpl() {
