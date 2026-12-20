@@ -2,6 +2,7 @@
 import {
   S, api, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, shortDate, dayLabel, MONTHS, DAYS, relTime,
   projects, activeProjects, setTagColor, PICK_COLORS, cfgProject, isArchived, setArchived, archivedTags, visible, modeCls, tagHtml, tagColor, ctx, evDay, tagDate, isFire, people, initials, contactOf, claudeUrl, go, isShootDup,
+  personByKey,
 } from '../core.js';
 import { taskRow, eventRow, noteRow, section, empty, head, openTask, openEvent, pref, setPref } from '../ui.js';
 import { renderProduction, productionSummary } from './produktion.js';
@@ -136,7 +137,7 @@ function page(el, p, tab, rest) {
 function personsTab(box, p) {
   const tag = p.tag;
   const labeled = people().filter(x => (x.labels || []).some(l => l.toUpperCase().startsWith(tag)));
-  const fromTasks = p.tasks.map(contactOf).filter(Boolean).map(c => people().find(x => x.email === c.email.toLowerCase()) || { name: c.name, email: c.email.toLowerCase(), key: c.email.toLowerCase(), labels: [] });
+  const fromTasks = p.tasks.map(contactOf).filter(Boolean).map(c => personByKey(c.email) || { name: c.name, email: c.email.toLowerCase(), key: c.email.toLowerCase(), labels: [] });
   const all = [...labeled, ...fromTasks].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i);
   const roleOf = x => ((x.labels || []).find(l => l.toUpperCase().startsWith(tag)) || '').replace(/^#[^\s·]+\s*·?\s*/, '');
   const prod = S.prod[tag];

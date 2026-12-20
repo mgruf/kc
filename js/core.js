@@ -1,3 +1,4 @@
+import { buildPeople, nameKey } from './person.js';
 /* KC – kärnan: tillstånd, datakällor, API, hjälpfunktioner, router.
    Repot innehåller bara själva sidan. Allt innehåll kommer från Apps Script-källorna. */
 
@@ -162,12 +163,11 @@ export async function ensureRange(from, to) {
 }
 
 export async function loadContacts(force) {
-  if (S.contacts && !force && Date.now() - (S.contacts.t || 0) < 12 * 3600e3) return S.contacts;   // hämtningen tar ~20 s – en gång per halvdygn räcker, ändringar i KC hämtar om direkt
+  if (S.contacts?.v === 2 && !force && Date.now() - (S.contacts.t || 0) < 12 * 3600e3) return S.contacts;   // hämtningen tar ~20 s – en gång per halvdygn räcker, ändringar i KC hämtar om direkt
   try {
     const [r, a] = await Promise.all([api('contacts'), sources().some(x => x.id === 'apple') ? native('contacts').catch(() => ({ contacts: [] })) : { contacts: [] }]);
-    const seen = new Set((r.contacts || []).flatMap(c => (c.emails || [c.email]).filter(Boolean).map(e => String(e).toLowerCase())));
-    const extra = (a.contacts || []).filter(c => !(c.emails || []).some(e => seen.has(String(e).toLowerCase())));
-    S.contacts = { t: Date.now(), list: [...(r.contacts || []), ...extra], labels: r.labels };
+    // Alla kort sparas, Google först. people() slår ihop dem till personer.
+    S.contacts = { v: 2, t: Date.now(), list: [...(r.contacts || []), ...(a.contacts || [])], labels: r.labels };
     store.set('contacts', S.contacts);
     emit('render');
   } catch (e) { if (!S.contacts) S.contacts = { t: 0, list: [], labels: [], error: e.message }; }
@@ -508,25 +508,51 @@ export function threadOf(t) {
 export const mailHref = t => { const id = threadOf(t); return id ? 'mailpro://thread/' + id : (t.mail || null); };
 export const firstName = n => String(n || '').split(/[\s@]+/)[0];
 export const initials = n => String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
-/** Alla personer KC känner till: Google Kontakter + kontaktrader i uppgifter. Nyckel = e-post (gemener). */
+let _pSrc = null, _pLen = 0, _pList = [], _pMap = new Map();
+/** Kontakterna som personer + uppslag adress → person. Räknas om när kontakterna eller de egna valen ändrats. */
+function contactPeople() {
+  const list = S.contacts?.list || [];
+  if (_pSrc !== list || _pLen !== list.length) {
+    _pSrc = list; _pLen = list.length;
+    _pList = buildPeople(list, { splits: store.get('personSplits', []), links: store.get('personLinks', {}) });
+    _pMap = new Map(); _pList.forEach(p => { _pMap.set(p.key, p); p.cards.forEach(c => c.id && _pMap.set(String(c.id).toLowerCase(), p)); p.emails.forEach(e => _pMap.set(e.toLowerCase(), p)); });
+  }
+  return _pList;
+}
+/** Personen i kontakterna som har adressen (vilken som helst av hennes adresser). */
+export function personByEmail(email) { contactPeople(); return _pMap.get(String(email || '').toLowerCase()) || null; }
+/** Alla personer KC känner till: kontakterna + kontaktrader i uppgifter. Nyckel = första adressen (gemener). */
 export function people() {
-  const m = new Map();
-  (S.contacts?.list || []).forEach(c => {
-    const email = (c.emails[0] || '').toLowerCase();
-    m.set(email || c.id, { ...c, email, key: email || c.id, source: 'kontakter' });
-  });
+  const out = [...contactPeople()], seen = new Set();
   (S.data?.tasks || []).forEach(t => {
     const p = contactOf(t); if (!p) return;
     const k = p.email.toLowerCase();
-    if (!m.has(k)) {
-      const c = (S.contacts?.list || []).find(x => x.emails.some(e => e.toLowerCase() === k));
-      m.set(k, c ? { ...c, email: k, key: k, source: 'kontakter' } : { id: null, name: p.name, email: k, emails: [p.email], phones: [], labels: [], key: k, source: 'uppgift' });
-    }
+    if (seen.has(k) || _pMap.has(k)) return;
+    seen.add(k);
+    out.push({ id: null, name: p.name, email: k, emails: [p.email], phones: [], labels: [], key: k, source: 'uppgift' });
   });
-  return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'sv'));
+  return out.sort((a, b) => String(a.name).localeCompare(String(b.name), 'sv'));
 }
-export const personByKey = k => people().find(p => p.key === String(k).toLowerCase());
+export const personByKey = k => personByEmail(k) || people().find(p => p.key === String(k).toLowerCase());
 export const tasksFor = email => (S.data?.tasks || []).filter(t => contactOf(t)?.email.toLowerCase() === String(email).toLowerCase());
+/** Samma person på alla adresser. Utan kontaktkort är adressen personen. */
+export const personKeyOf = email => personByEmail(email)?.key || String(email || '').toLowerCase();
+/** Egna val om personer. Kontakterna ändras inte. */
+export function splitPerson(p) {
+  const own = new Set(p.emails.map(e => e.toLowerCase()));
+  store.set('personLinks', Object.fromEntries(Object.entries(store.get('personLinks', {})).filter(([e]) => !own.has(e))));
+  store.set('personSplits', [...new Set([...store.get('personSplits', []), ...p.cards.map(c => nameKey(c.name)).filter(k => k.includes(' '))])]);
+  _pSrc = null; emit('render');
+}
+export function linkPerson(email, p) {
+  store.set('personLinks', { ...store.get('personLinks', {}), [String(email).toLowerCase()]: p.emails[0].toLowerCase() });
+  _pSrc = null; emit('render');
+}
+/** Okänd adress med ett namn som redan finns. Kopplas aldrig automatiskt: vem som helst kan sätta vilket namn som helst. */
+export function possibleOwner(name, email) {
+  const k = nameKey(name); if (!k.includes(' ') || personByEmail(email)) return null;
+  return contactPeople().find(p => p.emails.length && nameKey(p.name) === k) || null;
+}
 
 export const gcalLink = e => { try { return 'https://calendar.google.com/calendar/event?eid=' + btoa(unescape(encodeURIComponent(String(e.id).replace(/@google\.com$/, '') + ' ' + e.calId))).replace(/=+$/, ''); } catch { return 'https://calendar.google.com/'; } };
 export const notesUrl = n => `shortcuts://run-shortcut?name=${encodeURIComponent('KC anteckning')}&input=text&text=${encodeURIComponent(n.folder + '|' + n.title)}`;

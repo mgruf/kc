@@ -5,6 +5,7 @@ import {
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
+  personByEmail, personByKey,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -43,7 +44,7 @@ const allTags = () => {
   return Object.entries(c).sort((a, b) => b[1] - a[1]);
 };
 /** Samma person oavsett vilken av hennes adresser uppgiften bär (kontaktens id, annars namnet, annars adressen). */
-const personKey = c => { if (!c) return ''; const k = contactByEmail(c.email); return k?.id ? 'id:' + k.id : (c.name && c.name.toLowerCase() !== c.email.toLowerCase() ? 'n:' + c.name.trim().toLowerCase() : 'e:' + c.email.toLowerCase()); };
+const personKey = c => { if (!c) return ''; const k = personByEmail(c.email); return k ? 'id:' + k.key : (c.name && c.name.toLowerCase() !== c.email.toLowerCase() ? 'n:' + c.name.trim().toLowerCase() : 'e:' + c.email.toLowerCase()); };
 const hasLink = t => (t.links || []).some(l => l.type !== 'email') || /https?:\/\/(docs|drive)\.google\.com/.test(t.notes || '');
 const snippet = t => noteBody(t.notes).split('\n').map(x => x.trim()).filter(x => x && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
 
@@ -115,7 +116,7 @@ function viewTasks(v) {
   if (v.kind === 'tagg') return allOpenAll().filter(t => (t.tags || []).includes('#' + v.val.toUpperCase()) || (t.tags || []).includes('#' + v.val));
   if (v.kind === 'projekt') return allOpenAll().filter(t => inBuiltin('projekt', t));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
-  if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: people().find(p => p.key === String(v.val).toLowerCase())?.name || '' }); return all.filter(t => { const c = contactOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()); }); }
+  if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: personByKey(v.val)?.name || '' }); return all.filter(t => { const c = contactOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()); }); }
   if (v.kind === 'smart') {
     const s = (cfg().smart || []).find(x => x.id === v.val); if (!s) return [];
     const rules = s.rules || []; if (!rules.length) return all;
@@ -130,7 +131,7 @@ function viewTitle(v) {
   if (v.kind === 'tagg') return projects().find(x => x.tag === '#' + String(v.val).toUpperCase())?.cfg?.name || '#' + v.val;
   if (v.kind === 'tagg') return '#' + v.val;
   if (v.kind === 'kontext') return v.val;
-  if (v.kind === 'person') return people().find(p => p.key === String(v.val).toLowerCase())?.name || v.val;
+  if (v.kind === 'person') return personByKey(v.val)?.name || v.val;
   if (v.kind === 'smart') return (cfg().smart || []).find(x => x.id === v.val)?.name || 'Smart lista';
   return (BUILTIN.find(b => b[0] === v.kind) || [, 'Uppgifter'])[1];
 }
@@ -845,7 +846,7 @@ function bindExpand(el) {
   on('[data-xperson]', 'change', e => {
     const v = e.target.value.trim(); if (!v) return meta('Kontakt', '');
     const ps = people(), lv = v.toLowerCase();
-    const hit = ps.find(q => (q.name || '').toLowerCase() === lv || q.email === lv) || ps.find(q => (q.name || '').toLowerCase().startsWith(lv)) || (/^\S+@\S+\.\S+$/.test(v) ? { name: v, email: v } : null);
+    const hit = ps.find(q => (q.name || '').toLowerCase() === lv || (q.emails || []).some(e => e.toLowerCase() === lv)) || ps.find(q => (q.name || '').toLowerCase().startsWith(lv)) || (/^\S+@\S+\.\S+$/.test(v) ? { name: v, email: v } : null);
     if (!hit || !hit.email) { toast('Hittar ingen med det namnet – välj i listan eller skriv en e-postadress'); return emit('render'); }
     meta('Kontakt', contactLine({ name: hit.name || hit.email, email: hit.email }).replace(/^Kontakt:\s*/, ''));
   });

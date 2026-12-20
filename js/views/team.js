@@ -48,7 +48,7 @@ function matchPeople(q, limit = 8) {
   const words = s.split(/\s+/);
   const out = [];
   for (const p of people()) {
-    const hay = [p.name, p.email, p.org, p.title, ...(p.phones || [])].join(' ').toLowerCase();
+    const hay = [p.name, ...(p.emails || [p.email]), p.org, p.title, ...(p.phones || [])].join(' ').toLowerCase();
     if (!words.every(w => hay.includes(w))) continue;
     const n = String(p.name || '').toLowerCase();
     out.push({ p, sc: n.startsWith(s) ? 3 : n.split(' ').some(x => x.startsWith(words[0])) ? 2 : 1 });
