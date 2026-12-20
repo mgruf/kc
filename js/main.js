@@ -6,6 +6,7 @@ import {
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
 import { openPalette } from './search.js';
+import { bindHold } from './snabbval.js';
 import { comboOf, actionFor } from './keys.js';
 import * as idag from './views/idag.js';
 import * as kalender from './views/kalender.js';
@@ -249,7 +250,8 @@ document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="se
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 (() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], anteckningar: ['note', '#E0A100'], projekt: ['folder', '#A0703C'], inkorg: ['inbox', '#8A63D2'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
 // Telefonens flikrad: en + i mitten för att fånga (ersätter fånga-fältet ovanför flikarna).
-document.querySelector('#tabs')?.insertAdjacentHTML('beforeend', `<button id="tabPlus" class="tab-plus" aria-label="Ny: fånga en tanke, uppgift eller händelse">${icon('plus', 22)}</button>`);
+document.querySelector('#tabs')?.insertAdjacentHTML('beforeend', `<button id="tabPlus" class="tab-plus" aria-label="Ny: fånga en tanke, uppgift eller händelse. Håll in för Snabbval">${icon('plus', 22)}</button>`);
+bindHold(document.getElementById('tabPlus'));
 document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Inställningar" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
 if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);

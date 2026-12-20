@@ -73,7 +73,14 @@ export async function readLater(url, title) {
   try { const r = await api('readLater', { url, title: title || '' }, true, src); toast('Sparad i läslistan' + (r.title ? ' · ' + r.title : '')); refresh(); }
   catch (e) { toast('Kunde inte spara i läslistan – ' + e.message); }
 }
+let prevHash = location.hash;
+addEventListener('hashchange', e => { try { prevHash = new URL(e.oldURL).hash; } catch {} });
 export function handleShareRoute() {
+  // kc://ny (genvägen med + i iPhone-dockan) och #/ny: Snabbval ovanpå sidan man var på.
+  if (/^#\/ny\/?(\?|$)/.test(location.hash)) {
+    history.replaceState(null, '', prevHash && !/^#\/ny/.test(prevHash) ? prevHash : '#/idag');
+    import('./snabbval.js').then(m => m.openQuick()); return true;
+  }
   const k = /^#\/koppla\?(.*)$/.exec(location.hash);
   if (k) {
     try { const list = JSON.parse(decodeURIComponent(escape(atob(new URLSearchParams(k[1]).get('d') || '')))); if (Array.isArray(list) && list.length && list.every(x => x.id && x.url)) { localStorage.setItem('kc_sources', JSON.stringify(list)); history.replaceState(null, '', '#/idag'); location.reload(); return true; } } catch {}
