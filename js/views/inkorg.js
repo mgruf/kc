@@ -46,13 +46,13 @@ export async function setDue(id, due) {
 }
 
 const FILTERS = [
-  { key: 'alla', label: 'Allt', icon: 'inbox' },
-  { key: 'meddelanden', label: 'Meddelanden', icon: 'chat' },
-  { key: 'inbjudningar', label: 'Inbjudningar', icon: 'calendar' },
-  { key: 'uppgifter', label: 'Uppgifter', icon: 'check' },
-  { key: 'mejl', label: 'Mejl', icon: 'mail' },
-  { key: 'anteckningar', label: 'Anteckningar', icon: 'note' },
-  { key: 'sparat', label: 'Sparat', icon: 'book' },
+  { key: 'alla', label: 'Allt', icon: 'inbox', col: '#6E6E78' },
+  { key: 'meddelanden', label: 'Meddelanden', icon: 'chat', col: '#30A46C' },
+  { key: 'inbjudningar', label: 'Inbjudningar', icon: 'calendar', col: '#FF5B45' },
+  { key: 'uppgifter', label: 'Uppgifter', icon: 'check', col: '#2F6BFF' },
+  { key: 'mejl', label: 'Mejl', icon: 'mail', col: '#00A3C4' },
+  { key: 'anteckningar', label: 'Anteckningar', icon: 'note', col: '#FFB800' },
+  { key: 'sparat', label: 'Sparat', icon: 'book', col: '#FF2D78' },
 ];
 let OPEN = '';   // uppgiften vars sorteringsknappar visas
 
@@ -163,7 +163,7 @@ export function render(el, args = []) {
     .sort((a, b) => (f === 'alla' ? (!count[a]) - (!count[b]) : 0));
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
-    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}"><span class="ik2-tk">${icon(x.icon, 14)}${x.label}</span><b class="num">${count[x.key]}</b></a>`).join('')}</nav>
+    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}" style="--rc:${x.col}"><span class="tpdt-ic">${icon(x.icon, 15)}</span><b class="num">${count[x.key]}</b><span class="ik2-tk">${x.label}</span></a>`).join('')}</nav>
     ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">Vänster släng · höger arkivera · upp uppgift</span></button>` : ''}
     <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
   bindInbox(el, ms);

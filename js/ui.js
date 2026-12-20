@@ -131,7 +131,9 @@ const DIALOGS = `
 </dialog>
 <dialog id="setupDlg" class="sheet">
   <form id="setupForm">
-    <h2>Koppla KC</h2>
+    <h2>Inställningar</h2>
+    <div id="setupLook"></div>
+    <div class="v3-lab">Koppla KC</div>
     <p class="hint">Adress och nyckel till Apps Script-webbappen. Sparas bara i den här webbläsaren. Den privata källan är valfri.</p>
     <label class="lbl">Jobb</label>
     <input id="setupUrl" placeholder="https://script.google.com/macros/s/…/exec" required>
@@ -855,6 +857,7 @@ export function openSetup() {
     $('#setupAppleOn').checked = store.get('apple', true) !== false;
     native('status').then(r => { $('#setupAppleHint').textContent = `Kalender: ${r.calendar} · Påminnelser: ${r.reminders} · Kontakter: ${r.contacts}. Bara iCloud-kalendrar och -kontakter visas här; Bigster kommer från Google. Påminnelselistor som speglar en Google Tasks-lista visas en gång.`; }).catch(() => {});
   }
+  import('./utseende.js').then(m => { const b = $('#setupLook'); b.innerHTML = m.lookHtml(); if (!b.dataset.bound) { b.dataset.bound = '1'; m.bindLook(b); } });
   closeAll(); d.showModal();
 }
 function bindSetup() {

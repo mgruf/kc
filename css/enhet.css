@@ -10,14 +10,12 @@
   --emb-h: 0 0 0 1px rgba(0, 0, 0, .06), 0 6px 18px -8px rgba(0, 0, 0, .14);
   --field: #FFFFFF;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where(.dark) {
     --bg: #0E0E10; --canvas: #0E0E10; --tile: #1A1A1D;
     --emb: 0 0 0 1px rgba(255, 255, 255, .055);
     --emb-h: 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 20px -10px rgba(0, 0, 0, .6);
     --field: #1A1A1D;
   }
-}
 
 /* ---------- marken: hela appen ligger på samma grå yta ---------- */
 html, body { background: var(--canvas); }
@@ -169,13 +167,11 @@ html, body { background: var(--canvas); }
 [data-bt][data-tint="dimma"]:not(.bt-hero), .bt-sw[data-tint="dimma"] { background: color-mix(in srgb, #CBD8E4 58%, var(--tile)) !important; }
 [data-bt][data-tint="rosa"]:not(.bt-hero), .bt-sw[data-tint="rosa"] { background: color-mix(in srgb, #E8CFCB 55%, var(--tile)) !important; }
 [data-bt][data-tint="lila"]:not(.bt-hero), .bt-sw[data-tint="lila"] { background: color-mix(in srgb, #D9D2E8 58%, var(--tile)) !important; }
-@media (prefers-color-scheme: dark) {
-  [data-bt][data-tint="sand"]:not(.bt-hero), .bt-sw[data-tint="sand"] { background: color-mix(in srgb, #8C7550 22%, var(--tile)) !important; }
-  [data-bt][data-tint="salvia"]:not(.bt-hero), .bt-sw[data-tint="salvia"] { background: color-mix(in srgb, #5E7A59 24%, var(--tile)) !important; }
-  [data-bt][data-tint="dimma"]:not(.bt-hero), .bt-sw[data-tint="dimma"] { background: color-mix(in srgb, #56708A 24%, var(--tile)) !important; }
-  [data-bt][data-tint="rosa"]:not(.bt-hero), .bt-sw[data-tint="rosa"] { background: color-mix(in srgb, #8A5A55 22%, var(--tile)) !important; }
-  [data-bt][data-tint="lila"]:not(.bt-hero), .bt-sw[data-tint="lila"] { background: color-mix(in srgb, #6D6190 24%, var(--tile)) !important; }
-}
+:where(.dark) [data-bt][data-tint="sand"]:not(.bt-hero), :where(.dark) .bt-sw[data-tint="sand"] { background: color-mix(in srgb, #8C7550 22%, var(--tile)) !important; }
+:where(.dark) [data-bt][data-tint="salvia"]:not(.bt-hero), :where(.dark) .bt-sw[data-tint="salvia"] { background: color-mix(in srgb, #5E7A59 24%, var(--tile)) !important; }
+:where(.dark) [data-bt][data-tint="dimma"]:not(.bt-hero), :where(.dark) .bt-sw[data-tint="dimma"] { background: color-mix(in srgb, #56708A 24%, var(--tile)) !important; }
+:where(.dark) [data-bt][data-tint="rosa"]:not(.bt-hero), :where(.dark) .bt-sw[data-tint="rosa"] { background: color-mix(in srgb, #8A5A55 22%, var(--tile)) !important; }
+:where(.dark) [data-bt][data-tint="lila"]:not(.bt-hero), :where(.dark) .bt-sw[data-tint="lila"] { background: color-mix(in srgb, #6D6190 24%, var(--tile)) !important; }
 .oc-ritual { display: flex; gap: 8px; align-items: center; }
 .oc-ritual .btn { display: inline-flex; align-items: center; gap: 6px; }
 .bt-editbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px 12px 18px; border-radius: var(--tile-r-sm); background: var(--ink); color: var(--canvas); font-size: 14px; position: sticky; top: calc(var(--barh, 0px) + 8px); z-index: 30; }
@@ -426,7 +422,7 @@ html, body { background: var(--canvas); }
 .kne-doc p:empty::before { content: "\200b"; }
 .kne-doc a { color: var(--kn-y); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kn-y) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
 .kne-doc a.kc-wl { text-decoration: none; background: var(--kn-ys); color: #8a5d00; padding: 0 5px; border-radius: 5px; }
-@media (prefers-color-scheme: dark) { .kne-doc a.kc-wl, .kn-row button.on { color: #F2C14E; } }
+:where(.dark) .kne-doc a.kc-wl, :where(.dark) .kn-row button.on { color: #F2C14E; }
 .kne-doc ul, .kne-doc ol { padding-left: 1.6em; }
 .kne-doc li { margin: .12em 0; }
 .kne-doc li > ul, .kne-doc li > ol { margin: .1em 0 0; }
@@ -467,7 +463,7 @@ html, body { background: var(--canvas); }
 .kd-col i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .kd-col button.on { background: none; } .kd-col button.on i { box-shadow: 0 0 0 2px var(--tile), 0 0 0 3.5px var(--c); }
 .kd-tray .kd-done { width: auto; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--kn-y); }
-@media (prefers-color-scheme: dark) { .kd-col button[data-color="#1C1C1E"] i { background: #F2F2F2; } }
+:where(.dark) .kd-col button[data-color="#1C1C1E"] i { background: #F2F2F2; }
 
 .kne-wiki { position: fixed; z-index: 200; min-width: 220px; max-width: 320px; background: var(--tile); border-radius: 12px; padding: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 14px 34px -12px rgba(0,0,0,.3); display: flex; flex-direction: column; }
 .kne-wiki button { border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
