@@ -6,20 +6,28 @@ import { buildPeople, nameKey, phoneKey } from './person.js';
 
 const lc = e => String(e || '').trim().toLowerCase();
 const isApple = c => String(c.id || '').startsWith('apple:');
-const missing = (from, to, key) => (from || []).filter(v => key(v) && !(to || []).some(w => key(w) === key(v)));
+/** Det som finns i from men inte i to. Samma värde två gånger tas en gång. own(k) = false hoppar över värden som hör till någon annan. */
+const missing = (from, to, key, own = () => true) => { const seen = new Set((to || []).map(key)); return (from || []).filter(v => { const k = key(v); if (!k || seen.has(k) || !own(k)) return false; seen.add(k); return true; }); };
 
 /** cards = alla kort (Google och iCloud). */
 export function syncPlan(cards, opts = {}) {
   const plan = { toGoogle: [], toApple: [], fill: [], conflicts: [], dupes: [], same: 0, people: 0 };
-  for (const p of buildPeople(cards, opts)) {
+  const people = buildPeople(cards, opts);
+  // Vem som har en adress eller ett nummer. Står en kollegas adress på någons kort ska den inte kopieras dit den inte hör hemma.
+  const owners = new Map();
+  people.forEach((p, i) => p.cards.forEach(c => [...(c.emails || []).map(e => 'e:' + lc(e)), ...(c.phones || []).map(t => 't:' + phoneKey(t))].forEach(k => { if (k.length > 2) (owners.get(k) || owners.set(k, new Set()).get(k)).add(i); })));
+  for (const [i, p] of people.entries()) {
     const g = p.cards.filter(c => !isApple(c)), a = p.cards.filter(isApple);
     plan.people++;
     if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length }); continue; }
-    if (!g.length) { plan.toGoogle.push({ ...card(p), from: a[0].id }); continue; }
-    if (!a.length) { plan.toApple.push({ ...card(p), from: g[0].id }); continue; }
+    const ownE = e => owners.get('e:' + lc(e))?.size === 1, ownT = t => !phoneKey(t) || owners.get('t:' + phoneKey(t))?.size === 1;
+    const fresh = from => ({ ...card(p), emails: p.emails.filter(ownE), phones: p.phones.filter(ownT), from });
+    if (!g.length) { plan.toGoogle.push(fresh(a[0].id)); continue; }
+    if (!a.length) { plan.toApple.push(fresh(g[0].id)); continue; }
     const G = g[0], A = a[0];
-    const add = { google: { emails: missing(A.emails, G.emails, lc), phones: missing(A.phones, G.phones, phoneKey) },
-                  icloud: { emails: missing(G.emails, A.emails, lc), phones: missing(G.phones, A.phones, phoneKey) } };
+    const mine = pre => k => owners.get(pre + k)?.size === 1;
+    const add = { google: { emails: missing(A.emails, G.emails, lc, mine('e:')), phones: missing(A.phones, G.phones, phoneKey, mine('t:')) },
+                  icloud: { emails: missing(G.emails, A.emails, lc, mine('e:')), phones: missing(G.phones, A.phones, phoneKey, mine('t:')) } };
     const diff = [];
     for (const f of ['org', 'title']) {
       const x = String(G[f] || '').trim(), y = String(A[f] || '').trim();
