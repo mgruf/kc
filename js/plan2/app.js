@@ -26,7 +26,7 @@ const DEPT = { 'Utveckling': 'utv', 'Förproduktion': 'prep', 'Inspelning': 'sho
 const DEFAULT_SECTIONS = ['Utveckling', 'Förproduktion', 'Inspelning', 'Klipp', 'Ljud', 'Musik', 'Bild', 'Leverans'];
 const COLORS = [['', 'Avdelningens'], ['red', 'Röd'], ['orange', 'Orange'], ['yellow', 'Gul'], ['green', 'Grön'], ['teal', 'Turkos'], ['blue', 'Blå'], ['purple', 'Lila'], ['pink', 'Rosa'], ['grey', 'Grå']];
 const ZOOMS = [['day', 'Dag', 34], ['week', 'Vecka', 14], ['month', 'Månad', 5], ['quarter', 'Kvartal', 2]];
-const LANE = 26, ROWPAD = 6, SEC_H = 34, HEAD_H = 46;
+const LANE = 30, ROWPAD = 0, SEC_H = 34, HEAD_H = 46; // staplarna fyller rutan: ett spår = en radhöjd
 const colorCss = c => !c ? '' : c[0] === '#' ? c : c.startsWith('d:') ? `var(--d-${c.slice(2)})` : `var(--x-${c})`;
 
 // ---------- tillstånd ----------
@@ -199,14 +199,16 @@ function layout(p, s) {
       });
       const lanes = Math.max(1, ends.length);
       const h = lanes * LANE + ROWPAD * 2;
-      ts.forEach(t => { const q = pos[t.id]; q.y = y + ROWPAD + q.lane * LANE + 3; q.h = LANE - 6; });
+      ts.forEach(t => { const q = pos[t.id]; q.y = y + ROWPAD + q.lane * LANE; q.h = LANE - 1; });
       rows.push({ kind: 'row', id: r.id, y, h, section: sec, lanes });
       y += h;
     });
     rows.push({ kind: 'add', id: 'add:' + sec, y, h: 26, section: sec });
     y += 26;
   });
-  return { start, N, W: N * px, X, px, rows, pos, H: y };
+  let m0 = start; if (px < 20) while (toD(m0).getUTCDay() !== 1) m0 = addDays(m0, 1);
+  let sat = start; while (toD(sat).getUTCDay() !== 6) sat = addDays(sat, 1);
+  return { start, N, W: N * px, X, px, rows, pos, H: y, m0: X(m0), sat: X(sat) };
 }
 
 // ---------- ritning ----------
@@ -271,7 +273,7 @@ function renderGrid() {
     // första måndagen
     let s = L.start; while (toD(s).getUTCDay() !== 1) s = addDays(s, 1);
     if (px >= 20) {
-      for (let x0 = L.start; x0 < end; x0 = addDays(x0, 1)) { const dw = toD(x0).getUTCDay(); bot += `<div class="w d${dw === 0 || dw === 6 ? ' we' : ''}" style="left:${X(x0)}px;width:${px}px">${toD(x0).getUTCDate()}</div>`; }
+      for (let x0 = L.start; x0 < end; x0 = addDays(x0, 1)) { const dw = toD(x0).getUTCDay(); const hd = sched.cal.hol[x0]; bot += `<div class="w d${dw === 0 || dw === 6 ? ' we' : ''}${hd ? ' hd' : ''}"${hd ? ` title="${esc(hd)}"` : ''} style="left:${X(x0)}px;width:${px}px">${toD(x0).getUTCDate()}</div>`; }
     } else {
       for (; s < end; s = addDays(s, 7)) if (px * 7 >= 22) bot += `<div class="w" style="left:${X(s)}px;width:${7 * px}px">v${isoWeek(s)}</div>`;
     }
@@ -285,7 +287,10 @@ function renderGrid() {
   }
   // röda dagar och uppehåll
   const C = sched.cal;
-  if (px >= 4) Object.keys(C.hol).forEach(h => { if (h >= L.start && h < end && toD(h).getUTCDay() % 6 !== 0) bg += `<div class="hol" title="${esc(C.hol[h])}" style="left:${X(h)}px;width:${px}px"></div>`; });
+  // röda dagar på vardagar: färgade i rutnätet och som en röd ton ovanpå staplarna (ingen jobbar där)
+  let ov = '';
+  if (px >= 2) Object.keys(C.hol).forEach(h => { if (h >= L.start && h < end && toD(h).getUTCDay() % 6 !== 0) { bg += `<div class="hol" style="left:${X(h)}px;width:${Math.max(px, 2)}px"></div>`; ov += `<div class="hol" title="${esc(C.hol[h])}" style="left:${X(h)}px;width:${Math.max(px, 2)}px">${px >= 20 ? `<span>${esc(C.hol[h])}</span>` : ''}</div>`; } });
+  $('#ov').innerHTML = ov;
   (plan.settings.breaks || []).filter(b => b.on && b.from && b.to).forEach(b => { bg += `<div class="brk" title="${esc(b.name)}" style="left:${X(b.from)}px;width:${X(addDays(b.to, 1)) - X(b.from)}px"><span>${esc(b.name)}</span></div>`; });
   if (today >= L.start && today < end) bg += `<div class="today" style="left:${X(today) + px / 2}px"></div>`;
   $('#scale').innerHTML = `<div class="r1">${top}</div><div class="r2">${bot}</div>`;
@@ -336,6 +341,12 @@ function renderBars(Lx, anim, skip) {
     const tr = `translate(${x}px,${q.y}px)`;
     if (el._tr !== tr) { el.style.transform = tr; el._tr = tr; }
     const w = q.ms ? '' : q.w + 'px'; if (el._w !== w) { el.style.width = w; el._w = w; }
+    // rutnätet syns genom färgen, så att stapeln ser ut som ifyllda rutor
+    const gp = Lx.px >= 20 ? Lx.px : Lx.px >= 3 ? Lx.px * 7 : 0;
+    const go = gp ? (((Lx.m0 - q.x) % gp) + gp) % gp : 0;
+    // helgerna mörkare inne i stapeln (lördag–söndag), från veckozoom och inåt
+    const wp = Lx.px >= 8 ? Lx.px * 7 : 0; const wo = wp ? (((Lx.sat - q.x) % wp) + wp) % wp : 0;
+    const gk = gp + '|' + go + '|' + wp + '|' + wo; if (el._g !== gk) { el.style.setProperty('--gp', gp + 'px'); el.style.setProperty('--go', go + 'px'); el.style.setProperty('--wp', wp + 'px'); el.style.setProperty('--wo', wo + 'px'); el.style.setProperty('--wd', 2 * Lx.px + 'px'); el._g = gk; }
     const lb = label(t) + (t.locked ? '' : ''); if (el._lb !== lb) { el.firstChild.textContent = lb; el._lb = lb; }
     const d = sched.dates[t.id];
     const tip = `${label(t)}\n${isMs(t) ? fmt(d.start) : fmtS(d.start) + ' – ' + fmt(d.end) + (d.dur ? ` · ${d.dur} arbetsdagar` : '')}${t.note ? '\n' + t.note : ''}`;
@@ -483,7 +494,7 @@ function renameBar(id, fresh) {
   const t = taskById(id); const q = L.pos[id]; if (!t || !q) return;
   const inp = document.createElement('input'); inp.className = 'barname'; inp.value = t.name;
   const x = q.ms ? q.x + L.px / 2 + 10 : q.x;
-  inp.style.transform = `translate(${x}px,${q.y - 2}px)`; inp.style.width = Math.max(160, q.ms ? 0 : q.w) + 'px';
+  inp.style.transform = `translate(${x}px,${q.y}px)`; inp.style.width = Math.max(160, q.ms ? 0 : q.w) + 'px';
   $('#bars').appendChild(inp); inp.focus(); inp.select();
   let done = false;
   const fin = ok => {
@@ -582,7 +593,7 @@ function moveStep(e) {
     const a = dateAtX(Math.min(drag.x0, p.x)), b = dateAtX(Math.max(drag.x0, p.x));
     let g = $('#ghost'); g.hidden = false;
     const r = L.rows.find(x => x.id === drag.row);
-    g.style.transform = `translate(${L.X(a)}px,${r.y + ROWPAD + 3}px)`; g.style.width = Math.max(L.px, L.X(addDays(b, 1)) - L.X(a)) + 'px';
+    g.style.transform = `translate(${L.X(a)}px,${r.y + ROWPAD}px)`; g.style.width = Math.max(L.px, L.X(addDays(b, 1)) - L.X(a)) + 'px';
     drag.a = a; drag.b = b;
     tip(e, `Ny fas ${rangeText(sched, a, b, 'w5')}`);
   } else if (drag.kind === 'row') {

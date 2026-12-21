@@ -2,7 +2,7 @@
 :root {
   --bg: #FBF9F5; --surface: #FFFFFF; --surface-2: #F4F0E8; --ink: #1E1B16; --ink-2: #5E584E; --muted: #9C958A;
   --line: #EEE9DF; --line-2: #E3DDD1; --accent: #D5352B; --focus: #C96442; --sel: #1E1B16;
-  --weekend: rgba(60, 45, 20, .035); --holiday: rgba(213, 53, 43, .07); --brk: rgba(60, 45, 20, .06);
+  --weekend: rgba(60, 45, 20, .085); --holiday: rgba(213, 53, 43, .16); --brk: rgba(60, 45, 20, .06);
   --secband: rgba(60, 45, 20, .045); --grid: #E6E0D4; --grid-2: #EFEAE1; --grid-m: #D6CEBF; --hover: rgba(60, 45, 20, .04); --drop: rgba(201, 100, 66, .12);
   --shadow-1: 0 1px 2px rgba(60, 45, 20, .06), 0 4px 16px rgba(60, 45, 20, .05);
   --shadow-2: 0 2px 6px rgba(60, 45, 20, .08), 0 18px 48px rgba(60, 45, 20, .16);
@@ -17,7 +17,7 @@
 :root[data-theme="dark"] {
   --bg: #171614; --surface: #201F1C; --surface-2: #26241F; --ink: #EFECE6; --ink-2: #B5AFA5; --muted: #7E786E;
   --line: #2B2926; --line-2: #36332E; --accent: #FF6A5E; --focus: #E08A68; --sel: #EFECE6;
-  --weekend: rgba(255, 255, 255, .025); --holiday: rgba(255, 106, 94, .09); --brk: rgba(255, 255, 255, .05);
+  --weekend: rgba(255, 255, 255, .06); --holiday: rgba(255, 106, 94, .2); --brk: rgba(255, 255, 255, .05);
   --secband: rgba(255, 255, 255, .035); --grid: #34312C; --grid-2: #2A2825; --grid-m: #46423B; --hover: rgba(255, 255, 255, .04); --drop: rgba(224, 138, 104, .16);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 18px 48px rgba(0, 0, 0, .55);
   --d-lev: #6E737C; --d-utv: #6A7DA6; --x-grey: #7C838C;
@@ -27,7 +27,7 @@
   :root:not([data-theme="light"]) {
     --bg: #171614; --surface: #201F1C; --surface-2: #26241F; --ink: #EFECE6; --ink-2: #B5AFA5; --muted: #7E786E;
     --line: #2B2926; --line-2: #36332E; --accent: #FF6A5E; --focus: #E08A68; --sel: #EFECE6;
-    --weekend: rgba(255, 255, 255, .025); --holiday: rgba(255, 106, 94, .09); --brk: rgba(255, 255, 255, .05);
+    --weekend: rgba(255, 255, 255, .06); --holiday: rgba(255, 106, 94, .2); --brk: rgba(255, 255, 255, .05);
     --secband: rgba(255, 255, 255, .035); --grid: #34312C; --grid-2: #2A2825; --grid-m: #46423B; --hover: rgba(255, 255, 255, .04); --drop: rgba(224, 138, 104, .16);
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 18px 48px rgba(0, 0, 0, .55);
     --d-lev: #6E737C; --d-utv: #6A7DA6; --x-grey: #7C838C;
@@ -75,7 +75,8 @@ body.embedded h1 { font-size: 15px; font-weight: 650; }
 .scale .m { font-weight: 650; color: var(--ink); }
 .scale .w { color: var(--muted); font-size: 11px; padding-top: 5px; }
 .scale .w.d { text-align: center; padding: 5px 0 0; border-left-color: transparent; }
-.scale .w.d.we { color: var(--line-2); }
+.scale .w.d.we { color: var(--muted); background: var(--weekend); opacity: .9; }
+.scale .w.d.hd { color: var(--accent); background: var(--holiday); font-weight: 650; }
 .side { position: sticky; left: 0; z-index: 4; background: var(--surface); border-right: 1px solid var(--line); user-select: none; }
 .sr { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; font-size: 13px; }
 .sr.sec { font-weight: 650; font-size: 13px; cursor: pointer; background: var(--secband); border-top: 1px solid var(--grid-m); border-bottom: 1px solid var(--grid); }
@@ -108,6 +109,9 @@ body.embedded h1 { font-size: 15px; font-weight: 650; }
 .bg .vl.dy { background: var(--grid-2); }
 .bg .we { background: var(--weekend); }
 .bg .hol { background: var(--holiday); }
+.ov { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.ov .hol { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(213, 53, 43, .22) 0 3px, rgba(213, 53, 43, .08) 3px 6px); border-left: 1px solid rgba(213, 53, 43, .45); border-right: 1px solid rgba(213, 53, 43, .45); }
+.ov .hol span { position: sticky; top: calc(var(--head-h) + 6px); display: block; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; font-weight: 650; color: var(--accent); padding: 8px 0; margin: 0 auto; white-space: nowrap; }
 .bg .brk { background: repeating-linear-gradient(135deg, var(--brk) 0 6px, transparent 6px 12px); }
 .bg .brk span { position: sticky; top: calc(var(--head-h) + 4px); display: inline-block; font-size: 10.5px; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
 .bg .today { width: 2px; margin-left: -1px; background: var(--accent); opacity: .85; z-index: 1; }
@@ -120,37 +124,38 @@ body.embedded h1 { font-size: 15px; font-weight: 650; }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
 
 /* ---- staplar ---- */
-.bar { position: absolute; left: 0; top: 0; height: 20px; border-radius: 5px; background: var(--c); color: #fff; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: grab; will-change: transform; box-shadow: 0 1px 1px rgba(0, 0, 0, .08); }
+.bar { position: absolute; left: 0; top: 0; height: 29px; border-radius: 0; background: var(--c); background-image: repeating-linear-gradient(to right, transparent 0 calc(var(--gp, 0px) - 1px), rgba(255, 255, 255, .2) calc(var(--gp, 0px) - 1px) var(--gp, 0px)), repeating-linear-gradient(to right, rgba(0, 0, 0, .2) 0 var(--wd, 0px), transparent var(--wd, 0px) var(--wp, 0px)); background-position: var(--go, 0) 0, var(--wo, 0) 0; color: #fff; font-size: 12.5px; font-weight: 600; line-height: 29px; white-space: nowrap; cursor: grab; will-change: transform; }
 .bars.anim .bar { transition: transform .18s cubic-bezier(.2, .7, .3, 1), width .18s cubic-bezier(.2, .7, .3, 1); }
 .bars.anim .bar.lift { transition: none; }
 .bar .lb { display: block; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .bar.out .lb { position: absolute; left: 100%; top: 0; padding: 0 0 0 6px; color: var(--ink); overflow: visible; }
-.bar.light { background: color-mix(in srgb, var(--c) 28%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+.bar.light { background-color: color-mix(in srgb, var(--c) 28%, var(--surface)); color: var(--ink); }
 .bar.st-klar { opacity: .55; }
 .bar.st-klar .lb::before { content: "✓ "; }
-.bar.st-risk { box-shadow: 0 0 0 2px var(--accent); }
+.bar.st-risk { box-shadow: inset 0 0 0 2px var(--accent); }
 .bar.st-beslut .lb::before { content: "? "; }
 .bar.locked .lb::after { content: ""; display: inline-block; width: 10px; height: 11px; margin-left: 5px; vertical-align: -1px; background: currentColor; opacity: .7; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 11'%3E%3Cpath d='M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Crect x='1' y='5' width='8' height='6' rx='1.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 11'%3E%3Cpath d='M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Crect x='1' y='5' width='8' height='6' rx='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-.bar.warn-bad { box-shadow: 0 0 0 2px var(--accent); }
+.bar.warn-bad { box-shadow: inset 0 0 0 2px var(--accent); }
 .bar:hover { filter: brightness(1.06); }
-.bar.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sel); z-index: 2; }
+.bar.sel { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85), 0 0 0 2px var(--sel); z-index: 2; }
 .bar.lift { z-index: 3; box-shadow: var(--shadow-2); cursor: grabbing; }
 .bar .hd { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 1; }
 .bar .hl { left: -2px; } .bar .hr { right: -2px; }
-.bar:hover .hd::after, .bar.sel .hd::after { content: ""; position: absolute; top: 5px; bottom: 5px; left: 3px; width: 2px; border-radius: 1px; background: rgba(255, 255, 255, .7); }
+.bar:hover .hd::after, .bar.sel .hd::after { content: ""; position: absolute; top: 8px; bottom: 8px; left: 3px; width: 2px; border-radius: 1px; background: rgba(255, 255, 255, .7); }
 .bar.out .hd::after { background: rgba(255, 255, 255, .5); }
-.bar.sum { opacity: .55; pointer-events: none; height: 14px; }
+.bar.sum { opacity: .55; pointer-events: none; height: 14px !important; background-image: none !important; }
 .bar.sum .lb { display: none; }
 .bar.ms { width: 0 !important; background: none; box-shadow: none; color: var(--ink); }
-.bar.ms::before { content: ""; position: absolute; left: -8px; top: 2px; width: 15px; height: 15px; background: var(--c); transform: rotate(45deg); border-radius: 2.5px; box-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
+.bar.ms.warn-bad, .bar.ms.st-risk { box-shadow: none; }
+.bar.ms::before { content: ""; position: absolute; left: -8px; top: 7px; width: 15px; height: 15px; background: var(--c); transform: rotate(45deg); border-radius: 2.5px; box-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
 .bar.ms .lb { position: absolute; left: 12px; top: 0; padding: 0; overflow: visible; color: var(--ink); }
 .bar.ms .hd { display: none; }
 .bar.ms.sel { box-shadow: none; }
 .bar.ms.sel::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sel); }
 .bar.ms.lift::before { box-shadow: var(--shadow-2); }
 .bar.ms.warn-bad::before { box-shadow: 0 0 0 2px var(--accent); }
-.ghost { position: absolute; left: 0; top: 0; height: 20px; border-radius: 5px; background: color-mix(in srgb, var(--focus) 22%, transparent); border: 1.5px dashed var(--focus); pointer-events: none; }
-input.barname { position: absolute; left: 0; top: 0; height: 24px; z-index: 10; font: 600 12px var(--f); padding: 0 7px; border-radius: 6px; border: 1.5px solid var(--focus); background: var(--surface); color: var(--ink); outline: none; box-shadow: var(--shadow-2); }
+.ghost { position: absolute; left: 0; top: 0; height: 29px; border-radius: 0; background: color-mix(in srgb, var(--focus) 22%, transparent); border: 1.5px dashed var(--focus); pointer-events: none; }
+input.barname { position: absolute; left: 0; top: 0; height: 29px; z-index: 10; font: 600 12px var(--f); padding: 0 7px; border-radius: 6px; border: 1.5px solid var(--focus); background: var(--surface); color: var(--ink); outline: none; box-shadow: var(--shadow-2); }
 
 /* ---- panel för markerad fas ---- */
 .panel { position: fixed; right: 16px; top: 64px; width: 308px; max-height: calc(100% - 84px); overflow: auto; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow-2); padding: 12px 14px 14px; z-index: 20; font-size: 13px; }
