@@ -1,11 +1,11 @@
 /* KC – Planeraren (plan2.html). Lugn yta, färg bara från avdelningar/faser och rött för det som brinner. */
 :root {
-  --bg: #FBF9F5; --surface: #FFFFFF; --surface-2: #F4F0E8; --ink: #1E1B16; --ink-2: #5E584E; --muted: #9C958A;
-  --line: #EEE9DF; --line-2: #E3DDD1; --accent: #D5352B; --focus: #C96442; --sel: #1E1B16;
-  --weekend: rgba(60, 45, 20, .13); --holiday: rgba(213, 53, 43, .16); --brk: rgba(60, 45, 20, .06);
-  --secband: rgba(60, 45, 20, .045); --grid: #E6E0D4; --grid-2: #EFEAE1; --grid-m: #D6CEBF; --hover: rgba(60, 45, 20, .04); --drop: rgba(201, 100, 66, .12);
-  --shadow-1: 0 1px 2px rgba(60, 45, 20, .06), 0 4px 16px rgba(60, 45, 20, .05);
-  --shadow-2: 0 2px 6px rgba(60, 45, 20, .08), 0 18px 48px rgba(60, 45, 20, .16);
+  --bg: #F7F8FA; --surface: #FFFFFF; --surface-2: #F1F3F5; --ink: #1B1D21; --ink-2: #555A63; --muted: #8E939B;
+  --line: #E6E8EC; --line-2: #DADDE2; --accent: #D5352B; --focus: #3B6FD8; --sel: #1B1D21;
+  --weekend: rgba(30, 40, 60, .085); --holiday: rgba(213, 53, 43, .14); --brk: rgba(30, 40, 60, .05);
+  --secband: rgba(30, 40, 60, .035); --grid: #E3E6EA; --grid-2: #EEF0F3; --grid-m: #CDD1D7; --hover: rgba(30, 40, 60, .035); --drop: rgba(59, 111, 216, .1);
+  --shadow-1: 0 1px 2px rgba(20, 25, 35, .06), 0 4px 16px rgba(20, 25, 35, .05);
+  --shadow-2: 0 2px 6px rgba(20, 25, 35, .08), 0 18px 48px rgba(20, 25, 35, .16);
   --d-utv: #4F6185; --d-prep: #A86F12; --d-shoot: #B3191F; --d-klipp: #18736C; --d-ljud: #5D47A0;
   --d-musik: #9A4766; --d-bild: #2F7346; --d-lev: #303338; --d-ovr: #6B7280;
   --x-red: #B3191F; --x-orange: #C2581A; --x-yellow: #A88207; --x-green: #2F7346; --x-teal: #18736C;
