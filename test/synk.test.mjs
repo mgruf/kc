@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { syncPlan } from '../js/synk.js';
+import { syncPlan, syncSteps, runSync, fillText } from '../js/synk.js';
 
 const G = (id, name, emails = [], phones = [], o = {}) => ({ id: 'people/' + id, name, emails, phones, ...o });
 const A = (id, name, emails = [], phones = [], o = {}) => ({ id: 'apple:' + id, name, emails, phones, ...o });
@@ -12,16 +12,32 @@ test('kort som bara finns på ena sidan skulle skapas på den andra', () => {
 });
 test('saknade adresser, nummer och företag fylls i åt båda hållen', () => {
   const p = syncPlan([G(1, 'Anna Andersson', ['anna@jobb.se'], ['070-123 45 67'], { org: 'Bigster' }), A(1, 'Anna Andersson', ['anna@privat.se'], ['+46 70 123 45 67'])]);
-  assert.deepEqual(p.fill, [{ name: 'Anna Andersson', google: ['anna@privat.se'], icloud: ['anna@jobb.se', 'Bigster'] }]);
-  assert.equal(p.conflicts.length, 0);
+  assert.deepEqual(fillText(p.fill[0], 'google'), ['anna@privat.se']);
+  assert.deepEqual(fillText(p.fill[0], 'icloud'), ['anna@jobb.se', 'Bigster']);
 });
-test('olika roll på båda sidor är en fråga, inte en ändring', () => {
-  const p = syncPlan([G(1, 'Anna Andersson', ['a@x.se'], [], { title: 'VD' }), A(1, 'Anna Andersson', ['a@x.se'], [], { title: 'Producent' })]);
+test('olika uppgifter: inget fylls i för den personen', () => {
+  const p = syncPlan([G(1, 'Anna Andersson', ['a@x.se'], [], { title: 'VD' }), A(1, 'Anna Andersson', ['a@x.se', 'b@x.se'], [], { title: 'Producent' })]);
   assert.equal(p.conflicts[0].diff[0].field, 'title');
   assert.equal(p.fill.length, 0);
 });
-test('likadana kort räknas som klara, dubbletter rapporteras', () => {
-  const p = syncPlan([G(1, 'Anna Andersson', ['a@x.se']), A(1, 'Anna Andersson', ['a@x.se']), G(2, 'Bo Berg', ['b@x.se']), G(3, 'Bo Berg', ['b@y.se'])]);
+test('likadana kort räknas som klara, dubbletter rörs inte', () => {
+  const p = syncPlan([G(1, 'Anna Andersson', ['a@x.se']), A(1, 'Anna Andersson', ['a@x.se']), G(2, 'Bo Berg', ['b@x.se']), G(3, 'Bo Berg', ['b@y.se']), A(3, 'Bo Berg', [], ['0701234567'])]);
   assert.equal(p.same, 1);
-  assert.deepEqual(p.dupes, [{ name: 'Bo Berg', google: 2, icloud: 0 }]);
+  assert.deepEqual(p.dupes, [{ name: 'Bo Berg', google: 2, icloud: 1 }]);
+  assert.equal(syncSteps(p).length, 0);
+});
+test('stegen behåller allt Google-kortet redan har och lägger till det nya', () => {
+  const p = syncPlan([G(1, 'Anna Andersson', ['anna@jobb.se'], [], { notes: 'viktig', title: 'VD' }), A(1, 'Anna Andersson', ['anna@privat.se'], ['0701234567'])]);
+  const s = syncSteps(p);
+  assert.deepEqual(s.map(x => x.where), ['Google', 'iCloud']);
+  assert.deepEqual(s[0].google, { id: 'people/1', name: 'Anna Andersson', notes: 'viktig', emails: ['anna@jobb.se', 'anna@privat.se'], phones: ['0701234567'], org: '', title: 'VD' });
+  assert.deepEqual(s[1].apple, { id: 'apple:1', emails: ['anna@jobb.se'], phones: [], title: 'VD' });
+});
+test('runSync skriver högst limit steg och stannar vid fel', async () => {
+  const steps = [1, 2, 3].map(i => ({ name: 'P' + i, google: { i } }));
+  const seen = [];
+  const r = await runSync(steps, 2, { google: async c => seen.push(c.i), apple: async () => {} });
+  assert.deepEqual(seen, [1, 2]); assert.equal(r.done.length, 2);
+  const r2 = await runSync(steps, 3, { google: async c => { if (c.i === 2) throw new Error('nej'); }, apple: async () => {} });
+  assert.equal(r2.done.length, 1); assert.match(r2.error, /P2: nej/);
 });
