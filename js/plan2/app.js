@@ -185,7 +185,8 @@ function layout(p, s) {
     const secTasks = p.tasks.filter(t => visible(t) && secRows.some(r => r.id === t.row));
     if (!secRows.length && !secTasks.length) return;
     const collapsed = ui.collapsed.includes(sec);
-    rows.push({ kind: 'sec', id: sec, y, h: SEC_H, section: sec, collapsed, count: secTasks.length });
+    let sa = null, sb = null; secTasks.forEach(t => { const d = s.dates[t.id]; if (!d) return; if (!sa || d.start < sa) sa = d.start; if (!sb || d.end > sb) sb = d.end; });
+    rows.push({ kind: 'sec', id: sec, y, h: SEC_H, section: sec, collapsed, count: secTasks.length, sa, sb });
     if (collapsed) {
       secTasks.forEach(t => { const d = s.dates[t.id]; if (d) pos[t.id] = { x: X(d.start), w: isMs(t) ? 0 : X(addDays(d.end, 1)) - X(d.start), y: y + 9, h: SEC_H - 18, hidden: true }; });
       y += SEC_H; return;
@@ -263,7 +264,10 @@ function renderGrid() {
   canvas.style.width = L.W + 'px'; canvas.style.height = Math.max(L.H, 200) + 'px';
   $('#scale').style.width = L.W + 'px';
   // radband (sektioner tonas, valda rader markeras) ritas varje gång, de är få
-  $('#bands').innerHTML = L.rows.map(r => `<div class="band ${r.kind}"${r.kind === 'row' ? ` data-row="${esc(r.id)}"` : ''} style="top:${r.y}px;height:${r.h}px"></div>`).join('');
+  // sektionsraden: ett block i sektionens färg från första start till sista slut i sektionen
+  const span = r => { if (r.kind !== 'sec' || !r.sa) return ''; const x = L.X(r.sa), w = Math.max(L.px, L.X(addDays(r.sb, 1)) - x);
+    return `<div class="secspan" title="${esc(r.id)}: ${fmt(r.sa)} – ${fmt(r.sb)}" style="left:${x}px;width:${w}px;--c:${secColor(r.id)}"><span>${esc(r.id)}</span></div>`; };
+  $('#bands').innerHTML = L.rows.map(r => `<div class="band ${r.kind}"${r.kind === 'row' ? ` data-row="${esc(r.id)}"` : ''} style="top:${r.y}px;height:${r.h}px">${span(r)}</div>`).join('');
   if (key === gridKey) return; gridKey = key;
   const px = L.px, X = L.X;
   // skala: månader överst, veckor eller dagar under

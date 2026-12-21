@@ -230,3 +230,7 @@ input.barname { position: absolute; left: 0; top: 0; height: 29px; z-index: 10; 
 .sw .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 .menu .sw .pick { width: 20px; height: 20px; }
 .bar.pale:not(.ms):not(.light) { color: #1B1D21; }
+/* sektionsblock: hela sektionens period i avdelningens färg */
+.bands .secspan { position: absolute; top: 4px; bottom: 4px; right: auto; background: color-mix(in srgb, var(--c) 88%, transparent); color: #fff; font-size: 12px; font-weight: 650; line-height: 24px; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.bands .secspan span { position: sticky; left: 0; padding: 0 8px; }
+.bar.sum:not(.ms) { visibility: hidden; } /* hopfälld sektion: blocket visar perioden */
