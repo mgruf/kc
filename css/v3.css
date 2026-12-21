@@ -632,6 +632,7 @@
 .pp { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
 .pp-side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100dvh - 120px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 20px; }
 .pp-side .tsearch { margin: 0 0 10px; width: 100%; }
+.pp-gsel { display: none; }
 .pp-navs { display: flex; flex-direction: column; gap: 1px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .pp-groups { display: flex; flex-direction: column; gap: 1px; }
 .pp-nav { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -672,10 +673,9 @@
 @media (max-width: 899px) {
   .pp { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .pp-side { position: static; max-height: none; overflow: visible; padding: 0; }
-  .pp-navs, .pp-groups { flex-direction: row; overflow-x: auto; gap: 6px; border: 0; margin: 0; padding: 0 0 6px; scrollbar-width: none; }
-  .pp-nav { flex: none; width: auto; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 6px 12px; }
-  .pp-nav span { overflow: visible; }
-  .pp-gh { padding: 4px 2px; }
+  .pp-navs, .pp-groups, .pp-gh, .pp-hint:not(.top) { display: none !important; }
+  .pp-gsel { display: block; width: 100%; font: inherit; font-size: 16px; font-weight: 600; padding: 10px 36px 10px 14px; border: 0; border-radius: 12px; color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; -webkit-appearance: none; appearance: none; }
+  .pp-side .tsearch { margin-bottom: 8px; }
   .pp-faces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .pp-face { flex: none; width: 92px; }
   .pp-faces.big .pp-face { width: 104px; }

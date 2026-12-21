@@ -1,6 +1,6 @@
 /* PERSONER – Google Kontakter som persondatabas, med allt KC vet om varje person. */
 import {
-  S, api, native, hasApple, emit, $, esc, toast, people, personByKey, personKeyOf, splitPerson, linkPerson, possibleOwner, contactOf, tasksFor, initials, firstName, loadContacts, notes, events, tagHtml, tagColor,
+  S, api, native, hasApple, pullPeople, emit, $, esc, toast, people, personByKey, personKeyOf, splitPerson, linkPerson, possibleOwner, contactOf, tasksFor, initials, firstName, loadContacts, notes, events, tagHtml, tagColor,
   personIn, projects, cleanTitle, claudeUrl, relTime, shortDate, ymd, todayStr, dayLabel,
 } from '../core.js';
 import { icon } from '../icons.js';
@@ -14,6 +14,7 @@ const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" styl
 
 export function render(el, args, view) {
   if (!S.contacts) loadContacts();
+  pullPeople();
   if (view === 'person' && args[0]) return page(el, decodeURIComponent(args[0]));
   if (args[0] === 'synk') return syncReport(el, Number(args[1]) || 10);
   list(el);
@@ -53,6 +54,8 @@ function list(el) {
     `<div class="pp">
       <aside class="pp-side">
         <input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök bland ${all.length} personer">
+        <select class="pp-gsel" data-gsel aria-label="Visa grupp">${[['', 'Alla personer', all.length], [':pins', 'Fästa', pinned.length], [':active', 'Aktuella just nu', active.length]].map(([v, t, n]) => `<option value="${esc(v)}" ${lab === v ? 'selected' : ''}>${t} (${n})</option>`).join('')}
+          ${groups.length ? `<optgroup label="Grupper">${groups.map(g => `<option value="${esc(g.l)}" ${lab === g.l ? 'selected' : ''}>${esc(g.l)} (${g.n})</option>`).join('')}</optgroup>` : ''}</select>
         <div class="pp-navs">${nav('', 'Alla personer', all.length)}${nav(':pins', 'Fästa', pinned.length)}${nav(':active', 'Aktuella just nu', active.length)}</div>
         ${groups.length ? `<div class="pp-gh"><span>Grupper</span><select data-gsort title="Sortera grupperna"><option value="size" ${gsort === 'size' ? 'selected' : ''}>Störst först</option><option value="az" ${gsort === 'az' ? 'selected' : ''}>A–Ö</option><option value="own" ${gsort === 'own' ? 'selected' : ''}>Egen ordning</option></select></div>
         ${gsort === 'own' ? '<div class="pp-hint">Dra grupperna i den ordning du vill.</div>' : ''}
@@ -70,6 +73,7 @@ function list(el) {
   const s = el.querySelector('[data-pq]');
   s.oninput = () => { setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const at = s.selectionStart; emit('render'); const n = el.querySelector('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 200); };
   el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl === lab && lab ? '' : b.dataset.pl); emit('render'); el.querySelector('.pp-main')?.scrollIntoView?.({ block: 'nearest' }); });
+  el.querySelector('[data-gsel]')?.addEventListener('change', e => { setPref('p_label', e.target.value); emit('render'); });
   el.querySelector('[data-gsort]')?.addEventListener('change', e => { setPref('p_gsort', e.target.value); if (e.target.value === 'own' && !pref('p_gorder', []).length) setPref('p_gorder', groups.map(g => g.l)); emit('render'); });
   el.querySelectorAll('[data-ppin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.ppin); emit('render'); });
   el.querySelector('[data-newperson]').onclick = () => editContact(null);

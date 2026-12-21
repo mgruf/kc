@@ -1,6 +1,6 @@
 /* KC – gemensamma byggstenar: rader, sektioner, redigerare för uppgifter och händelser, snabbinmatning. */
 import {
-  SET_SYNC_KEYS, pushSets, calPrefs, calPrefKey, setCalOrder, calColorOf, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
+  SET_SYNC_KEYS, pushSets, PEOPLE_SYNC_KEYS, pushPeople, calPrefs, calPrefKey, setCalOrder, calColorOf, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
@@ -893,7 +893,7 @@ export function seg(name, opts, cur) {
   return `<div class="seg small" data-segname="${esc(name)}">${opts.map(([v, l]) => `<button type="button" data-seg="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
 }
 export const pref = (k, d) => store.get('pref_' + k, d);
-export const setPref = (k, v) => { store.set('pref_' + k, v); if (SET_SYNC_KEYS.includes(k)) pushSets(); };
+export const setPref = (k, v) => { store.set('pref_' + k, v); if (SET_SYNC_KEYS.includes(k)) pushSets(); if (PEOPLE_SYNC_KEYS.includes(k)) pushPeople(); };
 
 
 /* ---------- Mallar för händelser (som Fantastical) ---------- */

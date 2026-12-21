@@ -363,6 +363,27 @@ export function pushSets() {
     if (sources().some(s => s.id === 'jobb')) api('setLayout', { tag: '_KSETS', layout }, true, 'jobb').catch(() => toast('Kunde inte synka kalender-seten'));
   }, 800);
 }
+/* Personer: fästa personer och gruppernas ordning följer med mellan Mac och iPhone (sparas som layout _PEOPLE i jobbskriptet). */
+export const PEOPLE_SYNC_KEYS = ['p_pins', 'p_gsort', 'p_gorder'];
+let _ppSeen = null, _ppTimer = null;
+export function pullPeople() {
+  const L = S.data?.layouts?._PEOPLE;
+  if (!L) { if (S.data?.generated && !_ppSeen && store.get('pref_p_pins', []).length) { _ppSeen = true; pushPeople(); } return; }
+  if (L === _ppSeen) return; _ppSeen = L;
+  if ((L.t || 0) <= store.get('pref_ppl_t', 0)) return;
+  PEOPLE_SYNC_KEYS.forEach(k => { if (L[k] !== undefined) store.set('pref_' + k, L[k]); });
+  store.set('pref_ppl_t', L.t);
+}
+export function pushPeople() {
+  clearTimeout(_ppTimer);
+  _ppTimer = setTimeout(() => {
+    const t = Date.now(), layout = { t };
+    PEOPLE_SYNC_KEYS.forEach(k => { const v = store.get('pref_' + k, undefined); if (v !== undefined) layout[k] = v; });
+    store.set('pref_ppl_t', t);
+    if (S.data) { (S.data.layouts ||= {})._PEOPLE = layout; _ppSeen = layout; }
+    if (sources().some(s => s.id === 'jobb')) api('setLayout', { tag: '_PEOPLE', layout }, true, 'jobb').catch(() => toast('Kunde inte synka fästa personer'));
+  }, 800);
+}
 export function setFilter(id) {
   const h = hiddenCals();
   if (id === 'jobb' || id === 'privat') return e => e.mode === id && !h.has(e.calId);
