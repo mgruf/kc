@@ -65,3 +65,12 @@ test('kort utan namn, adress och nummer skapas inte på andra sidan', () => {
   const p = syncPlan([G(1, '', [], []), G(2, 'Dagsljus', ['info@dagsljus.se'])]);
   assert.deepEqual(p.toApple.map(x => x.name), ['Dagsljus']);
 });
+test('valt värde skrivs till andra sidan', async () => {
+  const { resolveStep } = await import('../js/synk.js');
+  const p = syncPlan([G(1, 'Anna Andersson', ['anna@x.se'], [], { org: 'Bigster' }), A(1, 'Anna Andersson', ['anna@x.se'], [], { org: 'SVT' })]);
+  const c = p.conflicts[0];
+  const a = resolveStep(c, 'org', 'google');
+  assert.deepEqual(a.apple, { id: 'apple:1', set: { org: 'Bigster' } });
+  const g = resolveStep(c, 'org', 'icloud');
+  assert.equal(g.google.org, 'SVT'); assert.deepEqual(g.google.emails, ['anna@x.se']); assert.equal(g.google.id, 'people/1');
+});
