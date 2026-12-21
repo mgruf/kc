@@ -19,47 +19,70 @@ export function render(el, args, view) {
   list(el);
 }
 
-function list(el) {
-  const q = pref('p_q', ''), lab = pref('p_label', '');
-  let ps = people();
-  const labels = [...new Set(ps.flatMap(p => p.labels || []))].sort((a, b) => a.localeCompare(b, 'sv'));
-  if (lab) ps = ps.filter(p => (p.labels || []).includes(lab));
-  if (q) { const s = q.toLowerCase(); ps = ps.filter(p => [p.name, ...(p.emails || [p.email]), p.org, p.title, ...(p.phones || []), ...(p.labels || [])].join(' ').toLowerCase().includes(s)); }
-  const withTasks = new Set((S.data?.tasks || []).map(t => contactOf(t)?.email).filter(Boolean).map(personKeyOf));
-  const groups = {};
-  ps.forEach(p => { const L = (p.name || '?')[0].toUpperCase(); (groups[L] ||= []).push(p); });
-  const err = S.contacts?.error;
-  if (!q && !lab && !pref('p_all', false) && S.contacts && !err) return overview(el, people(), labels, withTasks);
-  el.innerHTML = head('Personer', S.contacts ? `${people().length} personer${S.contacts.list?.length ? ' · iCloud och Google' : ''}` : 'Hämtar kontakter…', `<a class="btn" href="#/personer/synk">Provkör synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
-    (err ? `<div class="notice">Kontakterna kunde inte hämtas (${esc(err)}). Lägg till tjänsten <b>People API</b> i Apps Script, kör setup och gör en ny version. Personer från uppgifternas kontaktrader visas ändå.</div>` : '') +
-    `<div class="toolbar"><button class="btn" data-pover>‹ Översikt</button><input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök namn, e-post, företag, roll…"></div>
-     ${labels.length ? `<div class="chips filters"><button class="chip ${!lab ? 'on' : ''}" data-pl="">Alla</button>${labels.map(l => `<button class="chip ${l === lab ? 'on' : ''}" data-pl="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}
-     <div class="plist">${Object.keys(groups).sort((a, b) => a.localeCompare(b, 'sv')).map(L => `<div class="pletter">${esc(L)}</div>` + groups[L].slice(0, 300).map(p => `
-       <a class="prow" href="#/person/${encodeURIComponent(p.key)}">${av(p)}<div class="main"><div class="title">${esc(p.name || p.email)}${withTasks.has(p.key) ? '<span class="dotmark" title="Har öppna uppgifter"></span>' : ''}</div>
-         <div class="sub">${[p.title, p.org].filter(Boolean).map(esc).join(', ') || esc(p.email || '')}${(p.labels || []).length ? `<span class="tags">${p.labels.slice(0, 4).map(l => `<span class="tag" style="--tc:${tagColor(l.split(' ')[0])}">${esc(l)}</span>`).join('')}</span>` : ''}</div></div></a>`).join('')).join('') || empty(S.contacts ? 'Inga personer matchar.' : 'Hämtar kontakter från Google …')}</div>`;
-  const s = el.querySelector('[data-pq]');
-  s.oninput = () => { setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-pq]'); n.focus(); n.setSelectionRange(p, p); }, 200); };
-  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); setPref('p_all', !b.dataset.pl); emit('render'); });
-  el.querySelector('[data-newperson]').onclick = () => editContact(null);
-  el.querySelector('[data-pover]')?.addEventListener('click', () => { setPref('p_q', ''); setPref('p_label', ''); setPref('p_all', false); emit('render'); });
-}
+/* Listan: grupper till vänster som filter, personer till höger. Fästa och aktuella överst. */
+const pins = () => pref('p_pins', []);
+const togglePin = key => { const a = pins(); setPref('p_pins', a.includes(key) ? a.filter(k => k !== key) : [...a, key]); };
+const pinBtn = p => `<button class="pp-pin${pins().includes(p.key) ? ' on' : ''}" data-ppin="${esc(p.key)}" title="${pins().includes(p.key) ? 'Lossa' : 'Fäst överst'}" aria-label="Fäst">${icon('pin', 14)}</button>`;
+const card = (p, withTasks) => `<a class="pp-card" href="#/person/${encodeURIComponent(p.key)}">${av(p, 52)}<div class="main"><div class="title">${esc(p.name || p.email)}${withTasks.has(p.key) ? '<span class="dotmark" title="Har öppna uppgifter"></span>' : ''}</div>
+  <div class="sub">${[p.title, p.org].filter(Boolean).map(esc).join(', ') || esc(p.email || (p.phones || [])[0] || '')}</div></div>${pinBtn(p)}</a>`;
+const face = (p, size, sub) => `<a class="pp-face" href="#/person/${encodeURIComponent(p.key)}">${av(p, size)}<b>${esc(p.name || p.email)}</b>${sub ? `<small>${sub}</small>` : ''}${pinBtn(p)}</a>`;
 
-const stack = ps => { const w = ps.filter(p => p.photo).concat(ps.filter(p => !p.photo)).slice(0, 5); return `<span class="pstack">${w.map(p => av(p, 30)).join('')}</span>`; };
-function overview(el, all, labels, withTasks) {
+function list(el) {
+  const all = people(), q = pref('p_q', ''), lab = pref('p_label', ''), gsort = pref('p_gsort', 'size');
+  const err = S.contacts?.error;
   const cnt = {}; (S.data?.tasks || []).forEach(t => { const c = contactOf(t); if (c) { const k = personKeyOf(c.email); cnt[k] = (cnt[k] || 0) + 1; } });
-  const active = all.filter(p => cnt[p.key]).sort((a, b) => cnt[b.key] - cnt[a.key]).slice(0, 12);
-  const groups = labels.map(l => ({ l, ps: all.filter(p => (p.labels || []).includes(l)) })).filter(g => g.ps.length).sort((a, b) => b.ps.length - a.ps.length);
-  el.innerHTML = head('Personer', `${all.length} personer · iCloud och Google`, `<a class="btn" href="#/personer/synk">Provkör synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
-    `<input class="tsearch wide nsearch" data-pq placeholder="Sök bland ${all.length} personer – namn, e-post, företag, roll …">
-    ${active.length ? `<div class="os-sec"><h3>Aktuella just nu</h3><span class="oc-s">har öppna uppgifter</span></div>
-      <div class="pfaces">${active.map(p => `<a class="pface" href="#/person/${encodeURIComponent(p.key)}">${av(p, 56)}<b>${esc(p.name || p.email)}</b><small>${cnt[p.key]} ${cnt[p.key] === 1 ? 'uppgift' : 'uppgifter'}</small></a>`).join('')}</div>` : ''}
-    <div class="os-sec"><h3>${groups.length ? "Grupper" : "Alla personer"}</h3><button class="lnk" data-pall>Alla ${all.length} personer</button></div>
-    <div class="pgroups">${groups.map(g => `<button class="pgroup" data-pl="${esc(g.l)}" style="--tc:${tagColor(g.l.split(' ')[0])}"><b>${esc(g.l)}</b><small>${g.ps.length} ${g.ps.length === 1 ? 'person' : 'personer'}</small>${stack(g.ps)}</button>`).join('')}</div>`;
-  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl); emit('render'); });
-  el.querySelector('[data-pall]').onclick = () => { setPref('p_all', true); emit('render'); };
-  el.querySelector('[data-newperson]').onclick = () => editContact(null);
+  const withTasks = new Set(Object.keys(cnt));
+  const pinned = pins().map(k => all.find(p => p.key === k)).filter(Boolean);
+  const active = all.filter(p => cnt[p.key]).sort((a, b) => cnt[b.key] - cnt[a.key]);
+  const labels = [...new Set(all.flatMap(p => p.labels || []))];
+  const size = l => all.filter(p => (p.labels || []).includes(l)).length;
+  const own = pref('p_gorder', []);
+  const groups = labels.map(l => ({ l, n: size(l) })).filter(g => g.n).sort(
+    gsort === 'az' ? (a, b) => a.l.localeCompare(b.l, 'sv')
+    : gsort === 'own' ? (a, b) => ((own.indexOf(a.l) + 1 || 1e4) - (own.indexOf(b.l) + 1 || 1e4)) || a.l.localeCompare(b.l, 'sv')
+    : (a, b) => b.n - a.n);
+  let ps = lab === ':pins' ? pinned : lab === ':active' ? active : lab ? all.filter(p => (p.labels || []).includes(lab)) : all;
+  if (q) { const s = q.toLowerCase(); ps = ps.filter(p => [p.name, ...(p.emails || [p.email]), p.org, p.title, ...(p.phones || []), ...(p.labels || [])].join(' ').toLowerCase().includes(s)); }
+  const home = !q && !lab;
+  const sorted = lab === ':pins' || lab === ':active' ? ps : [...ps].sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'sv'));
+  const letters = {}; if (!(lab === ':pins' || lab === ':active') && sorted.length > 60) sorted.forEach(p => { const L = String(p.name || p.email || '?')[0].toUpperCase(); (letters[L] ||= []).push(p); });
+  const nav = (id, name, n, extra = '') => `<button class="pp-nav${lab === id ? ' on' : ''}" data-pl="${esc(id)}" ${extra}>${name}<small>${n}</small></button>`;
+  const title = lab === ':pins' ? 'Fästa' : lab === ':active' ? 'Aktuella just nu' : lab || (q ? 'Sökträffar' : 'Alla personer');
+  el.innerHTML = head('Personer', S.contacts ? `${all.length} personer · iCloud och Google` : 'Hämtar kontakter…', `<a class="btn" href="#/personer/synk">Synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
+    (err ? `<div class="notice">Kontakterna kunde inte hämtas (${esc(err)}). Personer från uppgifternas kontaktrader visas ändå.</div>` : '') +
+    `<div class="pp">
+      <aside class="pp-side">
+        <input class="tsearch wide" data-pq value="${esc(q)}" placeholder="Sök bland ${all.length} personer">
+        <div class="pp-navs">${nav('', 'Alla personer', all.length)}${nav(':pins', 'Fästa', pinned.length)}${nav(':active', 'Aktuella just nu', active.length)}</div>
+        ${groups.length ? `<div class="pp-gh"><span>Grupper</span><select data-gsort title="Sortera grupperna"><option value="size" ${gsort === 'size' ? 'selected' : ''}>Störst först</option><option value="az" ${gsort === 'az' ? 'selected' : ''}>A–Ö</option><option value="own" ${gsort === 'own' ? 'selected' : ''}>Egen ordning</option></select></div>
+        ${gsort === 'own' ? '<div class="pp-hint">Dra grupperna i den ordning du vill.</div>' : ''}
+        <div class="pp-groups">${groups.map(g => nav(g.l, `<i style="--tc:${tagColor(g.l.split(' ')[0])}"></i><span>${esc(g.l)}</span>`, g.n, gsort === 'own' ? `draggable="true" data-gdrag="${esc(g.l)}"` : '')).join('')}</div>` : ''}
+      </aside>
+      <section class="pp-main">
+        ${home && pinned.length ? `<div class="os-sec"><h3>Fästa</h3></div><div class="pp-faces big">${pinned.map(p => face(p, 84, esc(p.title || p.org || ''))).join('')}</div>` : ''}
+        ${home && !pinned.length && S.contacts ? `<div class="pp-hint top">Fäst de du jobbar mest med med nålen på deras kort, så hamnar de här överst.</div>` : ''}
+        ${home && active.length ? `<div class="os-sec"><h3>Aktuella just nu</h3><span class="oc-s">har öppna uppgifter</span></div><div class="pp-faces">${active.slice(0, 16).map(p => face(p, 64, `${cnt[p.key]} ${cnt[p.key] === 1 ? 'uppgift' : 'uppgifter'}`)).join('')}</div>` : ''}
+        <div class="os-sec"><h3>${esc(title)}</h3><span class="oc-s">${ps.length} ${ps.length === 1 ? 'person' : 'personer'}</span></div>
+        ${Object.keys(letters).length ? Object.keys(letters).sort((a, b) => a.localeCompare(b, 'sv')).map(L => `<div class="pp-letter">${esc(L)}</div><div class="pp-grid">${letters[L].map(p => card(p, withTasks)).join('')}</div>`).join('')
+          : ps.length ? `<div class="pp-grid">${sorted.map(p => card(p, withTasks)).join('')}</div>` : empty(S.contacts ? (lab === ':pins' ? 'Inga fästa personer än.' : 'Inga personer matchar.') : 'Hämtar kontakter …')}
+      </section>
+    </div>`;
   const s = el.querySelector('[data-pq]');
-  s.oninput = () => { if (!s.value.trim()) return; setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { emit('render'); const n = document.querySelector('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); };
+  s.oninput = () => { setPref('p_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const at = s.selectionStart; emit('render'); const n = el.querySelector('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 200); };
+  el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { setPref('p_label', b.dataset.pl === lab && lab ? '' : b.dataset.pl); emit('render'); el.querySelector('.pp-main')?.scrollIntoView?.({ block: 'nearest' }); });
+  el.querySelector('[data-gsort]')?.addEventListener('change', e => { setPref('p_gsort', e.target.value); if (e.target.value === 'own' && !pref('p_gorder', []).length) setPref('p_gorder', groups.map(g => g.l)); emit('render'); });
+  el.querySelectorAll('[data-ppin]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.ppin); emit('render'); });
+  el.querySelector('[data-newperson]').onclick = () => editContact(null);
+  // Egen ordning: dra en grupp och släpp den på en annan.
+  let dragged = null;
+  el.querySelectorAll('[data-gdrag]').forEach(b => {
+    b.ondragstart = e => { dragged = b.dataset.gdrag; e.dataTransfer.effectAllowed = 'move'; b.classList.add('dragging'); };
+    b.ondragend = () => b.classList.remove('dragging');
+    b.ondragover = e => { e.preventDefault(); b.classList.add('over'); };
+    b.ondragleave = () => b.classList.remove('over');
+    b.ondrop = e => { e.preventDefault(); const to = b.dataset.gdrag; if (!dragged || dragged === to) return;
+      const order = groups.map(g => g.l).filter(l => l !== dragged); order.splice(order.indexOf(to), 0, dragged); setPref('p_gorder', order); emit('render'); };
+  });
 }
 
 function page(el, key) {
@@ -84,7 +107,7 @@ function page(el, key) {
   el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>
     <header class="phero2">${av(p, 76)}
       <div class="ph-main"><h1>${esc(p.name || p.email)}</h1>${p.title || p.org ? `<div class="ph-role">${[p.title, p.org].filter(Boolean).map(esc).join(', ')}</div>` : ''}
-        <div class="ph-acts">${mails[0] ? `<a class="qb" href="mailto:${esc(mails[0])}">${icon('mail', 14)}Mejla</a>` : ''}${phones[0] ? `<a class="qb" href="tel:${esc(phones[0].replace(/\s/g, ''))}">Ring</a><a class="qb" href="sms:${esc(phones[0].replace(/\s/g, ''))}">Sms</a>` : ''}<button class="qb solid" data-ptask>${icon('plus', 14)}Uppgift</button><a class="qb" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">${icon('spark', 14)}Fråga Claude</a>${p.id ? '<button class="qb" data-edit>Redigera</button>' : '<button class="qb" data-save>Spara som kontakt</button>'}${p.cards?.length > 1 ? '<button class="qb" data-split title="Visa korten som olika personer">Dela upp</button>' : ''}${owner ? `<button class="qb" data-link>Hör till ${esc(owner.name)}</button>` : ''}</div>
+        <div class="ph-acts">${mails[0] ? `<a class="qb" href="mailto:${esc(mails[0])}">${icon('mail', 14)}Mejla</a>` : ''}${phones[0] ? `<a class="qb" href="tel:${esc(phones[0].replace(/\s/g, ''))}">Ring</a><a class="qb" href="sms:${esc(phones[0].replace(/\s/g, ''))}">Sms</a>` : ''}<button class="qb" data-ppagepin>${icon('pin', 14)}${pins().includes(p.key) ? 'Lossa' : 'Fäst'}</button><button class="qb solid" data-ptask>${icon('plus', 14)}Uppgift</button><a class="qb" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">${icon('spark', 14)}Fråga Claude</a>${p.id ? '<button class="qb" data-edit>Redigera</button>' : '<button class="qb" data-save>Spara som kontakt</button>'}${p.cards?.length > 1 ? '<button class="qb" data-split title="Visa korten som olika personer">Dela upp</button>' : ''}${owner ? `<button class="qb" data-link>Hör till ${esc(owner.name)}</button>` : ''}</div>
       </div>
       <dl class="ph-info">${mails.map((e, i) => `<div><dt>${i ? '' : 'E-post'}</dt><dd><a href="mailto:${esc(e)}">${esc(e)}</a></dd></div>`).join('')}${phones.map((t, i) => `<div><dt>${i ? '' : 'Telefon'}</dt><dd><a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a></dd></div>`).join('')}</dl>
     </header>
@@ -103,6 +126,7 @@ function page(el, key) {
       ${p.email ? section('pmail', 'Mejl', null, `<div data-mailbox='${esc(JSON.stringify({ emails: (p.emails || [p.email]).filter(Boolean) }))}'><p class="empty">Hämtar mejl…</p></div>`) : ''}
       ${relatedHtml('person', p.email || p.key, p.name)}
     </div></div>`;
+  el.querySelector('[data-ppagepin]').onclick = () => { togglePin(p.key); emit('render'); };
   el.querySelector('[data-ptask]').onclick = () => openTask(null, { contact: { name: p.name, email: p.email } });
   el.querySelector('[data-edit]')?.addEventListener('click', () => editContact(p.card || p));
   el.querySelector('[data-split]')?.addEventListener('click', () => splitPerson(p));
