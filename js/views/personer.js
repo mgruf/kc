@@ -1,6 +1,6 @@
 /* PERSONER – Google Kontakter som persondatabas, med allt KC vet om varje person. */
 import {
-  S, api, native, emit, $, esc, toast, people, personByKey, personKeyOf, splitPerson, linkPerson, possibleOwner, contactOf, tasksFor, initials, firstName, loadContacts, notes, events, tagHtml, tagColor,
+  S, api, native, hasApple, emit, $, esc, toast, people, personByKey, personKeyOf, splitPerson, linkPerson, possibleOwner, contactOf, tasksFor, initials, firstName, loadContacts, notes, events, tagHtml, tagColor,
   personIn, projects, cleanTitle, claudeUrl, relTime, shortDate, ymd, todayStr, dayLabel,
 } from '../core.js';
 import { icon } from '../icons.js';
@@ -299,9 +299,42 @@ function syncReport(el, max = 10) {
 function writeBox(steps, max = 10, skipped = []) {
   const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]').slice(-30).reverse();
   const k = Math.min(max, 10, steps.length);   // #/personer/synk/5 visar och skriver färre
-  return `<div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
+  return `<div class="sub" style="margin-top:10px">Daglig synk i KC på Macen lägger till nya kort, adresser och nummer en gång om dagen. Senast: ${esc(localStorage.getItem('kc_synkAuto') || 'inte än')}.</div>
+    <div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
     <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div><button class="btn" data-synkskip="${esc(stepKey(s))}" title="Hoppa över den här ändringen">Hoppa över</button></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
     ${k ? `<button class="btn solid" data-synkgo="${k}" style="margin:10px 0">Skriv de ${k} ändringarna</button>` : ''}
     ${skipped.length ? `<div class="sub" style="margin-top:6px">${skipped.length} överhoppade: ${esc(skipped.map(s => s.name).join(', '))}</div><button class="btn" data-synkretry style="margin:6px 0">Försök igen med de ${skipped.length} överhoppade</button>` : ''}
     ${log.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">Logg (${log.length} senaste)</summary><div class="plist" style="margin-top:8px">${log.map(e => `<div class="prow"><div class="main"><div class="title">${!e.ok ? '✕' : String(e.error || '').startsWith('hoppades') ? '–' : '✓'} <b>${esc(e.name)}</b></div><div class="sub">${esc(e.where)}: ${esc(e.what)} · ${esc(e.t.slice(0, 16).replace('T', ' '))}${e.error ? ' · ' + esc(e.error) : ''}</div></div></div>`).join('')}</div></details>` : ''}`;
+}
+
+/** Daglig synk: körs en gång per dag i KC-appen på Macen. Bara tillägg (nya kort, adresser, nummer, tomt företag och tom roll).
+ *  Olika uppgifter och dubbletter lämnas till synksidan. Fler än AUTO_MAX ändringar skrivs inte automatiskt, då får Mathias titta först. */
+const AUTO_MAX = 30;
+let autoRunning = false;
+export async function autoSync() {
+  const mac = /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
+  if (autoRunning || syncBusy || !mac || !hasApple() || localStorage.getItem('kc_synkAutoOff') === '1') return;
+  if (localStorage.getItem('kc_synkAuto') === todayStr()) return;
+  autoRunning = true;
+  try {
+    const c = await loadContacts(true);
+    const list = c?.list || [], nA = list.filter(x => String(x.id || '').startsWith('apple:')).length, nG = list.length - nA;
+    if (c?.error || !nA || !nG) return;   // halv lista: försök igen senare
+    const p = syncPlan(list, { splits: JSON.parse(localStorage.getItem('kc_personSplits') || '[]'), links: JSON.parse(localStorage.getItem('kc_personLinks') || '{}') });
+    const skip = new Set(JSON.parse(localStorage.getItem('kc_synkSkip') || '[]'));
+    const steps = syncSteps(p).filter(s => !skip.has(stepKey(s)));
+    localStorage.setItem('kc_synkAuto', todayStr());
+    if (!steps.length) return;
+    if (steps.length > AUTO_MAX) { toast(`Kontaktsynken har ${steps.length} ändringar, fler än vanligt. Titta på Personer › Provkör synk.`); return; }
+    syncBusy = steps.length;
+    const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]');
+    let r;
+    try {
+      r = await runSync(steps, steps.length, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
+        e => log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what + ' (daglig synk)', ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }));
+    } finally { syncBusy = 0; }
+    localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
+    toast(r.error ? `Kontaktsynken stannade: ${r.error}` : `Kontaktsynken: ${r.done.length} ${r.done.length === 1 ? 'ändring' : 'ändringar'} i iCloud och Google`);
+    syncFresh = 0; loadContacts(true);
+  } catch {} finally { autoRunning = false; }
 }
