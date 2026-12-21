@@ -43,7 +43,7 @@ export function syncPlan(cards, opts = {}) {
     if (nameKey(G.name) && nameKey(A.name) && nameKey(G.name) !== nameKey(A.name)) diff.push({ field: 'name', google: G.name, icloud: A.name });
     const has = x => x.emails.length || x.phones.length || x.org || x.title;
     // Olika uppgifter: hela personen väntar på Mathias, inget fylls i under tiden.
-    if (diff.length) { plan.conflicts.push({ name: p.name, diff }); continue; }
+    if (diff.length) { plan.conflicts.push({ name: p.name, diff, google: G, icloud: A }); continue; }
     if (has(add.google) || has(add.icloud)) plan.fill.push({ name: p.name, google: G, icloud: A, add });
     else plan.same++;
   }
@@ -83,3 +83,12 @@ export async function runSync(steps, limit, io, log = () => {}) {
 
 /** Nyckel för ett steg, så att kort som inte går att ändra kan hoppas över nästa gång. */
 export const stepKey = s => (s.where || '') + ':' + ((s.apple && s.apple.id) || (s.google && s.google.id) || s.name);
+
+/** Mathias har valt vilken uppgift som gäller: side är sidan vars värde behålls, och det skrivs till den andra. */
+export function resolveStep(c, field, side) {
+  const d = c.diff.find(x => x.field === field); if (!d) return null;
+  const value = d[side], label = { name: 'namn', org: 'företag', title: 'titel' }[field] || field;
+  if (side === 'google') return { name: c.name, where: 'iCloud', what: `${label} blir "${value}"`, apple: { id: c.icloud.id, set: { [field]: value } } };
+  const G = c.google;
+  return { name: c.name, where: 'Google', what: `${label} blir "${value}"`, google: { id: G.id, name: G.name, notes: G.notes || '', emails: G.emails || [], phones: G.phones || [], org: G.org || '', title: G.title || '', [field]: value } };
+}
