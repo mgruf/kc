@@ -140,7 +140,7 @@ export function demoPlan() {
       { id: 'hp', name: 'Hard prep', group: 'Förproduktion', row: 'r4', dur: 35, deps: [{ id: 'sp', type: 'FS', lag: 0 }] },
       { id: 'cast', name: 'Casting', group: 'Förproduktion', row: 'r5', dur: 25, color: 'purple', deps: [{ id: 'sp', type: 'SS', lag: 5 }] },
       { id: 'loc', name: 'Location scout', group: 'Förproduktion', row: 'r6', dur: 20, color: 'orange', deps: [{ id: 'sp', type: 'SS', lag: 10 }] },
-      { id: 'ins', name: 'Inspelning 69 dagar', group: 'Inspelning', row: 'r7', dur: 69, cal: 's4', deps: [{ id: 'hp', type: 'FS', lag: 0 }] },
+      { id: 'ins', name: 'Inspelning 69 dagar', group: 'Inspelning', row: 'r7', dur: 69, deps: [{ id: 'hp', type: 'FS', lag: 0 }] },
       { id: 'k1', name: 'Klipp F1', group: 'Klipp', row: 'r8', film: 1, dur: 45, deps: [{ id: 'ins', type: 'SS', lag: 20 }] },
       { id: 'pl1', name: 'Picture lock F1', group: 'Klipp', row: 'r8', film: 1, type: 'milestone', ms: true, deps: [{ id: 'k1', type: 'FS', lag: 0 }] },
       { id: 'k2', name: 'Klipp F2', group: 'Klipp', row: 'r9', film: 2, dur: 45, deps: [{ id: 'k1', type: 'SS', lag: 20 }] },

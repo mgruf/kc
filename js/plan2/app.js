@@ -424,7 +424,7 @@ function renderPanel() {
   p.hidden = false; panelFor = t.id;
   p.innerHTML = `<header><i style="background:${barColor(t)}"></i><input class="pname" data-f="name" value="${esc(t.name)}" aria-label="Namn"><button class="x" type="button" data-act="close" aria-label="Stäng">×</button></header>
     <div class="two"><div class="fld"><label>${ms ? 'Datum' : 'Start'}</label><input type="date" data-f="start" value="${d.start || ''}"></div>${ms ? '' : `<div class="fld"><label>Slut</label><input type="date" data-f="end" value="${d.end || ''}"></div>`}</div>
-    ${ms ? '' : `<div class="fld inl"><label>Arbetsdagar</label><input type="number" min="1" data-f="dur" value="${d.dur || t.dur || ''}"><span class="hint">${(d.cal || '').startsWith('s4') ? 'mån–tors' : 'mån–fre'}</span></div>`}
+    ${ms ? '' : `<div class="fld inl"><label>Arbetsdagar</label><input type="number" min="1" data-f="dur" value="${d.dur || t.dur || ''}"><select data-f="cal" aria-label="Arbetsvecka"><option value="w5"${t.cal === 's4' ? '' : ' selected'}>Mån–fre (5 d)</option><option value="s4"${t.cal === 's4' ? ' selected' : ''}>Mån–tors (4 d)</option></select></div>`}
     <div class="fld"><label>Färg</label>${swatches(t.color || '')}</div>
     <div class="two"><div class="fld"><label>Rad</label><select data-f="row">${plan.rows.map(r => `<option value="${esc(r.id)}"${r.id === t.row ? ' selected' : ''}>${esc(r.section)} · ${esc(r.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Status</label><select data-f="status"><option value="">Ingen</option>${Object.entries(STATUS_LABEL).map(([k, v]) => `<option value="${k}"${t.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div></div>
@@ -457,6 +457,7 @@ function onPanelInput(e) {
     else if (f === 'end') setDates(t, sched.dates[t.id].start, v);
     else if (f === 'dur') { const n = Math.max(1, parseInt(v, 10) || 1); if (t.type === 'fixed' || FREE()) { const d = sched.dates[t.id]; setDates(t, d.start, sched.cal.endOf(d.start, n, d.cal || calKey(t))); } else { if (t.hours) delete t.hours, delete t.crew; t.dur = n; } }
     else if (f === 'row') { const r = rowById(v); if (r) { t.row = v; t.group = r.section; } }
+    else if (f === 'cal') { if (v === 's4') t.cal = 's4'; else delete t.cal; }
     else if (f === 'status') { if (v) t.status = v; else delete t.status; }
   };
   if (before) { undoStack.push(before); redoStack.length = 0; apply(); changed(); }

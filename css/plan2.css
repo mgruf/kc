@@ -185,6 +185,7 @@ input.barname { position: absolute; left: 0; top: 0; height: 29px; z-index: 10; 
 .fld input:focus, .fld select:focus, .fld textarea:focus { outline: none; border-color: var(--focus); background: var(--surface); }
 .fld textarea { resize: vertical; }
 .fld.inl { display: flex; align-items: center; gap: 8px; } .fld.inl label { margin: 0; width: 84px; } .fld.inl input { width: 80px; }
+.fld.inl select { flex: 1; min-width: 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hint { color: var(--muted); font-size: 12px; }
 .sw { display: flex; flex-wrap: wrap; gap: 6px; }
