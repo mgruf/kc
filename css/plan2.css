@@ -223,3 +223,10 @@ input.barname { position: absolute; left: 0; top: 0; height: 29px; z-index: 10; 
 .menu .sw button, .menu .sw button:hover { display: inline-block; width: 20px; height: 20px; padding: 0; border-radius: 7px; background: var(--c); }
 .menu .sw button[data-color=""] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .menu .sw button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); }
+
+/* egen färg: färgväljaren ligger sist i färgraden */
+.sw .pick { position: relative; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line-2); background: conic-gradient(#e5484d, #f5a524, #e9d94a, #46a758, #12a594, #3b6fd8, #8e4ec6, #d6409f, #e5484d); cursor: pointer; display: inline-grid; place-items: center; }
+.sw .pick span { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 11px; line-height: 12px; text-align: center; font-weight: 700; }
+.sw .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+.menu .sw .pick { width: 20px; height: 20px; }
+.bar.pale:not(.ms):not(.light) { color: #1B1D21; }

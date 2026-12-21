@@ -63,6 +63,8 @@ function secColor(g) {
   if (s && s.color) return colorCss(s.color);
   return DEPT[g] ? `var(--d-${DEPT[g]})` : 'var(--d-ovr)';
 }
+// ljusa egna färger får mörk text
+const isPale = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return false; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 0.299 * r + 0.587 * g + 0.114 * b > 165; };
 const barColor = t => t.color ? colorCss(t.color) : secColor(t.group);
 const taskById = id => plan.tasks.find(t => t.id === id);
 const rowById = id => plan.rows.find(r => r.id === id);
@@ -377,7 +379,7 @@ function renderBars(Lx, anim, skip) {
     seen.add(t.id);
     let el = els.get(t.id);
     if (!el) { el = document.createElement('div'); el.dataset.id = t.id; el.innerHTML = '<span class="lb"></span><span class="hd hl"></span><span class="hd hr"></span>'; layer.appendChild(el); els.set(t.id, el); }
-    const cls = 'bar' + (q.ms ? ' ms' : '') + (q.out ? ' out' : '') + (q.hidden ? ' sum' : '') + (sel.has(t.id) ? ' sel' : '') + (t.locked ? ' locked' : '') + (t.light ? ' light' : '') + (t.status ? ' st-' + t.status : '') + (sched.dates[t.id] && sched.dates[t.id].lock ? ' warn-' + sched.dates[t.id].lock : '');
+    const cls = 'bar' + (q.ms ? ' ms' : '') + (q.out ? ' out' : '') + (q.hidden ? ' sum' : '') + (sel.has(t.id) ? ' sel' : '') + (t.locked ? ' locked' : '') + (t.light ? ' light' : '') + (isPale(t.color) ? ' pale' : '') + (t.status ? ' st-' + t.status : '') + (sched.dates[t.id] && sched.dates[t.id].lock ? ' warn-' + sched.dates[t.id].lock : '');
     if (el.className !== cls) el.className = cls;
     const c = barColor(t); if (el._c !== c) { el.style.setProperty('--c', c); el._c = c; }
     if (skip && skip.has(t.id)) return;
@@ -437,9 +439,21 @@ function renderPanel() {
     </div>
     <footer><button class="btn" type="button" data-act="dup">Duplicera</button><button class="btn danger" type="button" data-act="del">Ta bort</button></footer>`;
 }
-const swatches = cur => `<span class="sw">${COLORS.map(([k, n]) => `<button type="button" data-color="${k}" title="${n}" aria-pressed="${cur === k}" style="--c:${k ? colorCss(k) : 'var(--line)'}">${k ? '' : '∅'}</button>`).join('')}</span>`;
+// egna färger: de senast valda sparas per enhet och visas efter standardfärgerna
+const ownColors = () => { const used = new Set(plan ? plan.tasks.map(t => t.color).filter(c => c && c[0] === '#') : []); (store('colors') || []).forEach(c => used.add(c)); return [...used].slice(0, 8); };
+const swatches = cur => {
+  const own = ownColors(); if (cur && cur[0] === '#' && !own.includes(cur)) own.unshift(cur);
+  const hex = cur && cur[0] === '#' ? cur : '#3B6FD8';
+  return `<span class="sw">${COLORS.map(([k, n]) => `<button type="button" data-color="${k}" title="${n}" aria-pressed="${cur === k}" style="--c:${k ? colorCss(k) : 'var(--line)'}">${k ? '' : '∅'}</button>`).join('')}${own.map(c => `<button type="button" data-color="${c}" title="Egen färg ${c}" aria-pressed="${cur === c}" style="--c:${c}"></button>`).join('')}<label class="pick" title="Egen färg"><input type="color" data-pick="1" value="${hex}" aria-label="Välj egen färg"><span>+</span></label></span>`;
+};
+function pickColor(v) {
+  if (!/^#[0-9a-f]{6}$/i.test(v)) return; v = v.toUpperCase();
+  store('colors', [v, ...(store('colors') || []).filter(c => c !== v)].slice(0, 8));
+  commit(() => [...sel].forEach(id => { const t = taskById(id); if (t) t.color = v; }));
+}
 
 function onPanelInput(e) {
+  if (e.target.dataset.pick) { if (e.type === 'change') pickColor(e.target.value); return; }
   const f = e.target.dataset.f; if (!f) return;
   const t = taskById(panelFor); if (!t) return;
   const v = e.target.value;
@@ -880,6 +894,7 @@ function wire() {
   $('#btnUndo').addEventListener('click', undo); $('#btnRedo').addEventListener('click', redo);
   $('#btnNew').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showNew({ clientX: r.left, clientY: r.bottom + 6 }); });
   $('#btnMore').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showMore({ clientX: r.right - 260, clientY: r.bottom + 6 }); });
+  $('#menu').addEventListener('change', e => { if (e.target.dataset.pick) { pickColor(e.target.value); hideMenu(); } });
   $('#menu').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.x) { onExtra(b.dataset.x); hideMenu(); return; } onMenu(e); });
   $('#panel').addEventListener('input', onPanelInput); $('#panel').addEventListener('change', onPanelInput); $('#panel').addEventListener('click', onPanelClick);
   $('#status').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !draftOffer) return; if (b.dataset.act === 'draft-use') { const p = normalize(clone(draftOffer.plan)); draftOffer = null; commit(() => { plan.tasks = p.tasks; plan.rows = p.rows; plan.sections = p.sections; plan.settings = p.settings; }, 'Återställt. Sparar till arket…'); } else { draftOffer = null; draft.clear(KC.tag); renderStatus(); } });
