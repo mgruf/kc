@@ -304,9 +304,10 @@ parseRoute();
 merge();
 render();
 weather();
-refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); loadContacts(); });   // kontakterna hämtas efter första datat så att de inte bromsar starten
+refresh().then(() => { weather(); try { loadWaiting().then(() => syncWaitingTasks()).catch(() => {}); } catch {} emit('render'); loadContacts().then(() => setTimeout(() => personer.autoSync(), 60e3)); });   // kontakterna hämtas efter första datat så att de inte bromsar starten
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => loadWaiting().then(() => syncWaitingTasks())).catch(() => {}); weather(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
+setInterval(() => personer.autoSync(), 60 * 60e3);   // daglig kontaktsynk, körs högst en gång per dag
 // Ny version: på iPhone (hemskärms-app) finns ingen ladda om-knapp, så KC letar efter uppdatering när appen öppnas
 // och laddar om sig själv en gång när den nya versionen tagit över – men aldrig mitt i att man skriver.
 if ('serviceWorker' in navigator) {
