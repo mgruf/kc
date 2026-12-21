@@ -55,3 +55,9 @@ test('runSync hoppar över kort som inte går att ändra och fortsätter', async
   assert.equal(r.done.length, 2); assert.equal(r.error, undefined);
   assert.equal(logged[1].skipped, 'anteckning');
 });
+test('kort med samma namn på båda sidor och inget annat gemensamt skapas inte igen', () => {
+  const p = syncPlan([G(1, 'Polisen', [], []), A(1, 'Polisen', [], []), G(2, 'Dagsljus', ['info@dagsljus.se'])]);
+  assert.deepEqual(p.toApple.map(x => x.name), ['Dagsljus']);
+  assert.equal(p.toGoogle.length, 0);
+  assert.equal(p.same, 1);
+});
