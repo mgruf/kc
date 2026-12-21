@@ -37,7 +37,7 @@ export function parseRule(str) {
   const r = { f: null, n: 1, days: [], mday: null, nth: null, wday: null, until: null, count: null };
   // Slut
   s = s.replace(/[·,]?\s*tills?\s+(\d{4}-\d{2}-\d{2})/, (m, d) => { r.until = d; return ''; })
-       .replace(/[·,]?\s*(\d+)\s+gånger?\s*(till|kvar)?/, (m, n) => { r.count = +n; return ''; }).trim();
+       .replace(/[·,]?\s*(\d+)\s+gång(?:er)?\s*(till|kvar)?/, (m, n) => { r.count = +n; return ''; }).trim();
   s = LEGACY[s] || s;
   let m = /^(varje|var|varannan|vartannat|varannat)\s*(?:(\d+)\s*:?\s*(?:a|e)?\s*)?(dag|dagar|vecka|veckor|månad|månader|år)\b\s*(.*)$/.exec(s);
   if (!m) return null;
