@@ -28,6 +28,12 @@ const card = (p, withTasks) => `<a class="pp-card" href="#/person/${encodeURICom
   <div class="sub">${[p.title, p.org].filter(Boolean).map(esc).join(', ') || esc(p.email || (p.phones || [])[0] || '')}</div></div>${pinBtn(p)}</a>`;
 const face = (p, size, sub) => `<a class="pp-face" href="#/person/${encodeURIComponent(p.key)}">${av(p, size)}<b>${esc(p.name || p.email)}</b>${sub ? `<small>${sub}</small>` : ''}${pinBtn(p)}</a>`;
 
+/** Sorteringsnyckel på efternamn: sista ordet (utan parentes), sedan resten. "Efternamn, Förnamn" stöds. Ettordsnamn och företag sorteras på hela namnet. */
+const lastKey = p => {
+  const n = String(p.name || p.email || '').replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (n.includes(',')) { const [l, f] = n.split(/,(.*)/s); return (l.trim() + ' ' + (f || '').trim()).toLowerCase(); }
+  const w = n.split(' '); return (w.length > 1 ? w[w.length - 1] + ' ' + w.slice(0, -1).join(' ') : n).toLowerCase();
+};
 function list(el) {
   const all = people(), q = pref('p_q', ''), lab = pref('p_label', ''), gsort = pref('p_gsort', 'size');
   const err = S.contacts?.error;
@@ -45,8 +51,8 @@ function list(el) {
   let ps = lab === ':pins' ? pinned : lab === ':active' ? active : lab ? all.filter(p => (p.labels || []).includes(lab)) : all;
   if (q) { const s = q.toLowerCase(); ps = ps.filter(p => [p.name, ...(p.emails || [p.email]), p.org, p.title, ...(p.phones || []), ...(p.labels || [])].join(' ').toLowerCase().includes(s)); }
   const home = !q && !lab;
-  const sorted = lab === ':pins' || lab === ':active' ? ps : [...ps].sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'sv'));
-  const letters = {}; if (!(lab === ':pins' || lab === ':active') && sorted.length > 60) sorted.forEach(p => { const L = String(p.name || p.email || '?')[0].toUpperCase(); (letters[L] ||= []).push(p); });
+  const sorted = lab === ':pins' || lab === ':active' ? ps : [...ps].sort((a, b) => lastKey(a).localeCompare(lastKey(b), 'sv'));
+  const letters = {}; if (!(lab === ':pins' || lab === ':active') && sorted.length > 60) sorted.forEach(p => { const L = (lastKey(p)[0] || '?').toUpperCase(); (letters[L] ||= []).push(p); });
   const nav = (id, name, n, extra = '') => `<button class="pp-nav${lab === id ? ' on' : ''}" data-pl="${esc(id)}" ${extra}>${name}<small>${n}</small></button>`;
   const title = lab === ':pins' ? 'Fästa' : lab === ':active' ? 'Aktuella just nu' : lab || (q ? 'Sökträffar' : 'Alla personer');
   el.innerHTML = head('Personer', S.contacts ? `${all.length} personer · iCloud och Google` : 'Hämtar kontakter…', `<a class="btn" href="#/personer/synk">Synk</a><button class="btn solid" data-newperson>+ Ny kontakt</button>`) +
