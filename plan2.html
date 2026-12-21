@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planeraren · KC</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/plan2.css">
+</head>
+<body>
+<header class="top">
+  <div class="ident">
+    <h1 id="title">Produktionsplan</h1>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+  <div class="tools">
+    <span class="seg" id="films" hidden aria-label="Film"></span>
+    <span class="seg" id="zoom" aria-label="Skala"></span>
+    <button class="btn" id="btnToday" type="button" title="Scrolla till idag (T)">Idag</button>
+    <span class="pair">
+      <button class="btn icon" id="btnUndo" type="button" title="Ångra (⌘Z)" aria-label="Ångra"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h8a4.5 4.5 0 0 1 0 9h-2"/></svg></button>
+      <button class="btn icon" id="btnRedo" type="button" title="Gör om (⇧⌘Z)" aria-label="Gör om"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5 4 4-4 4M16 9H8a4.5 4.5 0 0 0 0 9h2"/></svg></button>
+    </span>
+    <button class="btn primary" id="btnNew" type="button" aria-haspopup="menu">+ Ny</button>
+    <button class="btn icon" id="btnMore" type="button" aria-haspopup="menu" title="Mer" aria-label="Mer"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15.5" cy="10" r="1.4"/></svg></button>
+  </div>
+</header>
+
+<main class="sc" id="sc">
+  <div class="corner"><span>Rad</span><span class="hint">Dra i en rad för att lägga till · <span id="kbdMod">⌘</span>scroll zoomar</span></div>
+  <div class="scale" id="scale"></div>
+  <div class="side" id="side"></div>
+  <div class="canvas" id="canvas">
+    <div class="bg" id="bg"></div>
+    <div class="bands" id="bands"></div>
+    <div class="bars" id="bars"><div class="ghost" id="ghost" hidden></div></div>
+  </div>
+  <div class="dropline" id="dropline" hidden></div>
+</main>
+
+<aside class="panel" id="panel" hidden></aside>
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="js/plan2/app.js"></script>
+</body>
+</html>

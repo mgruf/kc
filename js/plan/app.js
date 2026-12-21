@@ -3161,6 +3161,8 @@ mcp = kcMcp; downloads = kcDownloads; whoName = 'KC';
 if (KC.pf) view = 'pf'; else view = 'plan';
 cur = { id: '', tag: KC.tag, name: KC.tag || 'Produktionsplan' };
 wireTheme(); wireRules(); wire(); wirePortfolio(); wireExtras(); wireSave(); render(); setView(view);
+$('#btnV2').addEventListener('click', () => { localStorage.setItem('kc_plan2.use', '1'); location.href = 'plan2.html' + location.search + (KC.tag ? '#' + encodeURIComponent(KC.tag) : ''); });
+$('#btnV2').hidden = !KC.tag;
 function kcSaved(ok) { try { parent.postMessage({ kcPlan: ok ? 'saved' : 'unsaved', tag: cur.tag }, location.origin); } catch (e) {} }
 (async () => {
   $('#btnAi').hidden = true;   // assistenten (claude.ai sample) finns inte i KC

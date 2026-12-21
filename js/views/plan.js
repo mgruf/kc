@@ -7,6 +7,8 @@ import { head } from '../ui.js';
 
 const planProjects = () => cfgProjects().filter(p => (p.planSheetUrl || (p.phases || []).length) && !isArchived(p.tag));
 const nameOf = tag => (cfgProject(tag) || {}).name || tag.replace(/^#/, '');
+// Ett projekts plan öppnas i den nya Planeraren (plan2.html) om man senast valde den; Alla projekt finns bara i plan.html.
+const planPage = tag => tag && localStorage.getItem('kc_plan2.use') === '1' ? 'plan2.html' : 'plan.html';
 
 // ---------- vyn ----------
 export function render(el, args) {
@@ -19,7 +21,7 @@ export function render(el, args) {
   const title = tag ? `Produktionsplan · ${esc(nameOf(tag))}` : 'Produktionsplan';
   const act = c?.planSheetUrl ? `<a class="v-plan-link" href="${esc(c.planSheetUrl)}" target="_blank" rel="noopener">Öppna arket</a>` : '';
   el.innerHTML = `<div class="v-plan-host">${head(title, '', act)}<div class="v-plan-tabs"></div>
-    <iframe class="v-plan-frame" data-key="${esc(key)}" title="${esc(title)}" src="plan.html?src=${encodeURIComponent(src)}#${encodeURIComponent(tag || 'pf')}"></iframe></div>`;
+    <iframe class="v-plan-frame" data-key="${esc(key)}" title="${esc(title)}" src="${planPage(tag)}?src=${encodeURIComponent(src)}#${encodeURIComponent(tag || 'pf')}"></iframe></div>`;
   el.querySelector('.v-plan-tabs').replaceWith(tabsEl(tag));
   // Planytan tar fokus när den laddats och drar då sidan nedåt – håll sidan överst om ingen har scrollat själv.
   const t0 = Date.now(), fr = el.querySelector('iframe.v-plan-frame');
@@ -36,7 +38,7 @@ export function embedPlan(box, tag) {
   }
   const key = 'emb/' + tag;
   const f = box.querySelector('iframe.v-plan-frame'); if (f && f.dataset.key === key) return;
-  box.innerHTML = `<div class="v-plan v-plan-emb"><iframe class="v-plan-frame" data-key="${esc(key)}" title="Produktionsplan" src="plan.html?src=${encodeURIComponent(src)}#${encodeURIComponent(tag)}"></iframe></div>`;
+  box.innerHTML = `<div class="v-plan v-plan-emb"><iframe class="v-plan-frame" data-key="${esc(key)}" title="Produktionsplan" src="${planPage(tag)}?src=${encodeURIComponent(src)}#${encodeURIComponent(tag)}"></iframe></div>`;
 }
 
 function tabsEl(tag) {
