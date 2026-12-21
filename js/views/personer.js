@@ -117,9 +117,19 @@ function page(el, key) {
   el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>
     <header class="phero2">${av(p, 76)}
       <div class="ph-main"><h1>${esc(p.name || p.email)}</h1>${p.title || p.org ? `<div class="ph-role">${[p.title, p.org].filter(Boolean).map(esc).join(', ')}</div>` : ''}
-        <div class="ph-acts">${mails[0] ? `<a class="qb" href="mailto:${esc(mails[0])}">${icon('mail', 14)}Mejla</a>` : ''}${phones[0] ? `<a class="qb" href="tel:${esc(phones[0].replace(/\s/g, ''))}">Ring</a><a class="qb" href="sms:${esc(phones[0].replace(/\s/g, ''))}">Sms</a>` : ''}<button class="qb" data-ppagepin>${icon('pin', 14)}${pins().includes(p.key) ? 'Lossa' : 'Fäst'}</button><button class="qb solid" data-ptask>${icon('plus', 14)}Uppgift</button><a class="qb" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">${icon('spark', 14)}Fråga Claude</a>${p.id ? '<button class="qb" data-edit>Redigera</button>' : '<button class="qb" data-save>Spara som kontakt</button>'}${p.cards?.length > 1 ? '<button class="qb" data-split title="Visa korten som olika personer">Dela upp</button>' : ''}${owner ? `<button class="qb" data-link>Hör till ${esc(owner.name)}</button>` : ''}</div>
-      </div>
-      <dl class="ph-info">${mails.map((e, i) => `<div><dt>${i ? '' : 'E-post'}</dt><dd><a href="mailto:${esc(e)}">${esc(e)}</a></dd></div>`).join('')}${phones.map((t, i) => `<div><dt>${i ? '' : 'Telefon'}</dt><dd><a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a></dd></div>`).join('')}</dl>
+        </div>
+<dl class="ph-info">${mails.map((e, i) => `<div><dt>${i ? '' : 'E-post'}</dt><dd><a href="mailto:${esc(e)}">${esc(e)}</a></dd></div>`).join('')}${phones.map((t, i) => `<div><dt>${i ? '' : 'Telefon'}</dt><dd><a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a></dd></div>`).join('')}</dl>
+      <div class="ph-acts pact-row">${[
+          mails[0] && `<a class="pact" style="--ac:var(--pa-blue)" href="mailto:${esc(mails[0])}">${icon('mail', 20)}<span>Mejla</span></a>`,
+          phones[0] && `<a class="pact" style="--ac:var(--pa-green)" href="tel:${esc(phones[0].replace(/\s/g, ''))}">${icon('phone', 20)}<span>Ring</span></a>`,
+          phones[0] && `<a class="pact" style="--ac:var(--pa-teal)" href="sms:${esc(phones[0].replace(/\s/g, ''))}">${icon('sms', 20)}<span>Sms</span></a>`,
+          `<button class="pact" style="--ac:var(--pa-yellow)" data-ptask>${icon('check', 20)}<span>Uppgift</span></button>`,
+          `<button class="pact${pins().includes(p.key) ? ' on' : ''}" style="--ac:var(--pa-orange)" data-ppagepin>${icon('pin', 20)}<span>${pins().includes(p.key) ? 'Lossa' : 'Fäst'}</span></button>`,
+          `<a class="pact" style="--ac:var(--pa-coral)" href="${claudeUrl(`Person: ${p.name} <${p.email}>${p.org ? ', ' + p.org : ''}\nÖppna uppgifter:\n` + ts.map(t => '- ' + t.title).join('\n'))}" target="_blank" rel="noopener">${icon('spark', 20)}<span>Claude</span></a>`,
+          p.id ? `<button class="pact" style="--ac:var(--pa-gray)" data-edit>${icon('edit', 20)}<span>Redigera</span></button>` : `<button class="pact" style="--ac:var(--pa-gray)" data-save>${icon('plus', 20)}<span>Spara</span></button>`,
+          p.cards?.length > 1 && `<button class="pact" style="--ac:var(--pa-purple)" data-split title="Visa korten som olika personer">${icon('split', 20)}<span>Dela upp</span></button>`,
+          owner && `<button class="pact" style="--ac:var(--pa-purple)" data-link title="Hör till ${esc(owner.name)}">${icon('merge', 20)}<span>Hör till</span></button>`,
+        ].filter(Boolean).join('')}</div>
     </header>
     <div class="ph-labels">${labs.filter(l => !l.sys).map(l => `<span class="plab" ${l.tag ? `style="--tc:${tagColor(l.tag.toUpperCase())}"` : ''}>${l.tag ? '<i></i>' : ''}${esc(l.txt.replace(/^#/, ''))}${p.id ? `<button data-unlabel="${esc(l.raw)}" title="Ta bort etiketten" aria-label="Ta bort">×</button>` : ''}</span>`).join('')}${p.id ? `<button class="plab add" data-addlabel>+ Etikett eller roll</button>` : ''}</div>
     <div class="ph-stats">${stat('Öppna uppgifter', ts.length)}${stat('Väntar på svar', wait.length, wait[0] ? esc(cleanTitle(wait[0].title)).slice(0, 40) : '')}${stat('Nästa möte', nextEv ? esc(dayLabel(nextEv.allDay ? nextEv.start : ymd(new Date(nextEv.start)))) : '–', nextEv ? esc(cleanTitle(nextEv.title)).slice(0, 40) : '')}${stat('Anteckningar', ns.length)}</div>
