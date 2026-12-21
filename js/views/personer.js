@@ -14,7 +14,7 @@ const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" styl
 export function render(el, args, view) {
   if (!S.contacts) loadContacts();
   if (view === 'person' && args[0]) return page(el, decodeURIComponent(args[0]));
-  if (args[0] === 'synk') return syncReport(el);
+  if (args[0] === 'synk') return syncReport(el, Number(args[1]) || 10);
   list(el);
 }
 
@@ -162,7 +162,7 @@ export function context(args) {
 
 /* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
 let syncFresh = 0;
-function syncReport(el) {
+function syncReport(el, max = 10) {
   // Hämta alltid om när sidan öppnas, så att siffrorna bygger på alla kort och inte en gammal eller halv lista.
   if (Date.now() - syncFresh > 5 * 60e3) {
     syncFresh = Date.now();
@@ -192,7 +192,7 @@ function syncReport(el) {
        <li>${n(p.fill.length, 'person', 'personer')} skulle få adresser, nummer eller företag ifyllda.</li>
        <li>${n(p.conflicts.length, 'person har', 'personer har')} olika uppgifter på de två ställena. Där frågar synken dig.</li>
        <li>${n(p.dupes.length, 'person har', 'personer har')} flera kort på samma ställe. De rör synken inte.</li>
-     </ul>` + writeBox(steps) +
+     </ul>` + writeBox(steps, max) +
     det('Olika uppgifter, du väljer', p.conflicts, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.diff.map(d => `<div class="sub">${F[d.field]}: Google "${esc(d.google)}", iCloud "${esc(d.icloud)}"</div>`).join('')}</div></div>`) +
     det('Fylls i', p.fill, x => { const g = fillText(x, 'google'), a = fillText(x, 'icloud'); return `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${g.length ? `<div class="sub">till Google: ${esc(g.join(', '))}</div>` : ''}${a.length ? `<div class="sub">till iCloud: ${esc(a.join(', '))}</div>` : ''}</div></div>`; }) +
     det('Bara i iCloud, läggs till i Google', p.toGoogle, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
@@ -213,9 +213,9 @@ function syncReport(el) {
 }
 
 /** Nästa steg synken skulle ta, och knappen som skriver dem. Loggen visar vad som redan skrivits. */
-function writeBox(steps) {
+function writeBox(steps, max = 10) {
   const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]').slice(-30).reverse();
-  const k = Math.min(10, steps.length);
+  const k = Math.min(max, 10, steps.length);   // #/personer/synk/5 visar och skriver färre
   return `<div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
     <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
     ${k ? `<button class="btn solid" data-synkgo="${k}" style="margin:10px 0">Skriv de ${k} ändringarna</button>` : ''}
