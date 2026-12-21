@@ -92,3 +92,17 @@ export function resolveStep(c, field, side) {
   const G = c.google;
   return { name: c.name, where: 'Google', what: `${label} blir "${value}"`, google: { id: G.id, name: G.name, notes: G.notes || '', emails: G.emails || [], phones: G.phones || [], org: G.org || '', title: G.title || '', [field]: value } };
 }
+
+/** Flera val för samma person blir ett steg per sida, så att ett senare steg inte skriver tillbaka ett gammalt värde. */
+export function resolveSteps(conflicts, picks) {
+  const out = new Map();
+  for (const [k, side] of picks) {
+    const [i, field] = k.split('|'), c = conflicts.find(x => x.google.id === i); if (!c) continue;   // i = Google-kortets id, stabilt om listan ändras
+    const s = resolveStep(c, field, side); if (!s) continue;
+    const key = s.where + ':' + i, prev = out.get(key);
+    if (!prev) { out.set(key, s); continue; }
+    if (s.google) Object.assign(prev.google, { [field]: s.google[field] }); else Object.assign(prev.apple.set, s.apple.set);
+    prev.what += ', ' + s.what;
+  }
+  return [...out.values()];
+}

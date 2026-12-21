@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
-import { syncPlan, syncSteps, runSync, fillText, stepKey, resolveStep } from '../synk.js';
+import { syncPlan, syncSteps, runSync, fillText, stepKey, resolveSteps } from '../synk.js';
 
 const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;--tc:${tagColor('person:' + String(p.email || p.name || '').toLowerCase())}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
 
@@ -162,6 +162,7 @@ export function context(args) {
 
 /* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
 let syncFresh = 0, syncBusy = 0;
+const syncPicks = new Map();   // 'i|fält' -> 'google' | 'icloud', valen Mathias gjort men inte skrivit än
 function syncReport(el, max = 10) {
   // Medan synken skriver får sidan inte ritas om med en ny knapp: då kan samma omgång startas två gånger.
   if (syncBusy) { el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>` + head('Provkör synk', `Skriver ${syncBusy} ändringar … Vänta tills det är klart.`); return; }
@@ -196,9 +197,10 @@ function syncReport(el, max = 10) {
        <li>${n(p.conflicts.length, 'person har', 'personer har')} olika uppgifter på de två ställena. Där frågar synken dig.</li>
        <li>${n(p.dupes.length, 'person har', 'personer har')} flera kort på samma ställe. De rör synken inte.</li>
      </ul>` + writeBox(steps, max, skipped) +
-    det('Olika uppgifter, du väljer', p.conflicts, (x, i) => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.diff.map(d => `<div class="sub" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${F[d.field]}:
-      <button class="btn" data-synkpick="${i}|${d.field}|google" title="Behåll Googles och skriv det till iCloud">Google: ${esc(d.google)}</button>
-      <button class="btn" data-synkpick="${i}|${d.field}|icloud" title="Behåll iClouds och skriv det till Google">iCloud: ${esc(d.icloud)}</button></div>`).join('')}</div></div>`) +
+    det('Olika uppgifter, du väljer', p.conflicts, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.diff.map(d => `<div class="sub" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${F[d.field]}:
+      <button class="btn${syncPicks.get(x.google.id + '|' + d.field) === 'google' ? ' solid' : ''}" data-synkpick="${esc(x.google.id)}|${d.field}|google" title="Behåll Googles och skriv det till iCloud">Google: ${esc(d.google)}</button>
+      <button class="btn${syncPicks.get(x.google.id + '|' + d.field) === 'icloud' ? ' solid' : ''}" data-synkpick="${esc(x.google.id)}|${d.field}|icloud" title="Behåll iClouds och skriv det till Google">iCloud: ${esc(d.icloud)}</button></div>`).join('')}</div></div>`) +
+    (p.conflicts.length ? `<button class="btn solid" data-synkpicks style="margin:0 0 10px">Skriv mina val</button><div class="sub">Tryck på det värde som ska gälla för varje skillnad, så många du vill. Inget skrivs förrän du trycker på knappen.</div>` : '') +
     det('Fylls i', p.fill, x => { const g = fillText(x, 'google'), a = fillText(x, 'icloud'); return `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${g.length ? `<div class="sub">till Google: ${esc(g.join(', '))}</div>` : ''}${a.length ? `<div class="sub">till iCloud: ${esc(a.join(', '))}</div>` : ''}</div></div>`; }) +
     det('Bara i iCloud, läggs till i Google', p.toGoogle, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
     det('Bara i Google, läggs till i iCloud', p.toApple, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
@@ -223,22 +225,30 @@ function syncReport(el, max = 10) {
     if (syncBusy) return;
     skip.add(b.dataset.synkskip); localStorage.setItem('kc_synkSkip', JSON.stringify([...skip])); emit('render');
   });
-  el.querySelectorAll('[data-synkpick]').forEach(b => b.onclick = async () => {
-    if (syncBusy) return;
-    const [i, field, side] = b.dataset.synkpick.split('|'), c = p.conflicts[Number(i)], s = c && resolveStep(c, field, side);
-    if (!s) return;
-    const other = side === 'google' ? 'iCloud' : 'Google', old = c.diff.find(d => d.field === field)[side === 'google' ? 'icloud' : 'google'];
-    if (!confirm(`${c.name}: ${F[field].toLowerCase()} blir "${c.diff.find(d => d.field === field)[side]}" även i ${other}. Det skriver över "${old}". Fortsätta?`)) return;
-    syncBusy = 1; b.textContent = 'Skriver …';
-    const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]');
-    let r;
-    try { r = await runSync([s], 1, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
-      e => log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }));
+  const pickBtn = el.querySelector('[data-synkpicks]');
+  const showPicks = () => { if (pickBtn) { pickBtn.textContent = `Skriv mina ${syncPicks.size} val`; pickBtn.disabled = !syncPicks.size; } };
+  el.querySelectorAll('[data-synkpick]').forEach(b => b.onclick = () => {
+    const [i, field, side] = b.dataset.synkpick.split('|'), k = i + '|' + field;
+    syncPicks.get(k) === side ? syncPicks.delete(k) : syncPicks.set(k, side);
+    el.querySelectorAll(`[data-synkpick^="${k}|"]`).forEach(x => x.classList.toggle('solid', syncPicks.get(k) === x.dataset.synkpick.split('|')[2]));
+    showPicks();
+  });
+  showPicks();
+  if (pickBtn) pickBtn.onclick = async () => {
+    const list = resolveSteps(p.conflicts, syncPicks);
+    if (syncBusy || !list.length) return;
+    if (!confirm(`Skriva ${syncPicks.size} val? Det valda värdet skriver över det andra på den andra sidan.`)) return;
+    syncBusy = list.length; pickBtn.disabled = true; pickBtn.textContent = 'Skriver …';
+    const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]'), failed = [];
+    try {
+      for (const s of list) await runSync([s], 1, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
+        e => { log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }); if (!e.ok) failed.push(e.name); });
     } finally { syncBusy = 0; }
     localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
-    toast(r.error ? `Gick inte: ${r.error}` : `${c.name} uppdaterad i ${other}`);
+    syncPicks.clear();
+    toast(failed.length ? `${list.length - failed.length} skrivna, gick inte för ${failed.join(', ')}` : `${list.length} kort uppdaterade`);
     syncFresh = 0; emit('render');
-  });
+  };
   const go = el.querySelector('[data-synkgo]'); if (go) go.onclick = run(go, steps.slice(0, Number(go.dataset.synkgo)));
   const again = el.querySelector('[data-synkretry]'); if (again) again.onclick = run(again, skipped);
 }
