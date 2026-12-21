@@ -22,7 +22,7 @@ export function syncPlan(cards, opts = {}) {
   for (const [i, p] of people.entries()) {
     const g = p.cards.filter(c => !isApple(c)), a = p.cards.filter(isApple);
     plan.people++;
-    if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length }); continue; }
+    if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length, cards: p.cards }); continue; }
     const ownE = e => owners.get('e:' + lc(e))?.size === 1, ownT = t => !phoneKey(t) || owners.get('t:' + phoneKey(t))?.size === 1;
     const fresh = from => ({ ...card(p), emails: p.emails.filter(ownE), phones: p.phones.filter(ownT), from });
     // Ett kort utan eget namn, adress eller nummer går inte att känna igen efteråt och skulle skapas igen varje gång.
@@ -105,4 +105,16 @@ export function resolveSteps(conflicts, picks) {
     prev.what += ', ' + s.what;
   }
   return [...out.values()];
+}
+
+/** Samma person: dubbletterna på varje sida slås ihop till kortet med mest uppgifter. */
+export function mergeSteps(d) {
+  const size = c => (c.emails || []).length + (c.phones || []).length + (c.org ? 1 : 0) + (c.title ? 1 : 0) + (c.notes ? 1 : 0);
+  const out = [];
+  for (const [where, side] of [['Google', d.cards.filter(c => !isApple(c))], ['iCloud', d.cards.filter(isApple)]]) {
+    if (side.length < 2) continue;
+    const keep = [...side].sort((a, b) => size(b) - size(a))[0];
+    out.push({ name: d.name, where, what: `slår ihop ${side.length} kort`, merge: { keep: keep.id, remove: side.filter(c => c !== keep).map(c => c.id) } });
+  }
+  return out;
 }

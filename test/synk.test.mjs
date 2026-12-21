@@ -23,7 +23,7 @@ test('olika uppgifter: inget fylls i för den personen', () => {
 test('likadana kort räknas som klara, dubbletter rörs inte', () => {
   const p = syncPlan([G(1, 'Anna Andersson', ['a@x.se']), A(1, 'Anna Andersson', ['a@x.se']), G(2, 'Bo Berg', ['b@x.se']), G(3, 'Bo Berg', ['b@y.se']), A(3, 'Bo Berg', [], ['0701234567'])]);
   assert.equal(p.same, 1);
-  assert.deepEqual(p.dupes, [{ name: 'Bo Berg', google: 2, icloud: 1 }]);
+  assert.deepEqual(p.dupes.map(({ cards, ...d }) => d), [{ name: 'Bo Berg', google: 2, icloud: 1 }]);
   assert.equal(syncSteps(p).length, 0);
 });
 test('stegen behåller allt Google-kortet redan har och lägger till det nya', () => {
@@ -81,4 +81,11 @@ test('flera val för samma person blir ett steg per sida', async () => {
   assert.equal(s.length, 1); assert.equal(s[0].google.org, 'SVT'); assert.equal(s[0].google.title, 'Regissör');
   const t = resolveSteps(p.conflicts, new Map([['people/1|org', 'google'], ['people/1|title', 'google']]));
   assert.deepEqual(t[0].apple.set, { org: 'Bigster', title: 'Producent' });
+});
+test('dubbletter slås ihop till kortet med mest uppgifter, per sida', async () => {
+  const { mergeSteps } = await import('../js/synk.js');
+  const p = syncPlan([G(1, 'Anna Andersson', ['anna@x.se']), G(2, 'Anna Andersson', ['anna@x.se', 'anna@y.se'], ['0701234567']), A(1, 'Anna Andersson', ['anna@x.se'])]);
+  const s = mergeSteps(p.dupes[0]);
+  assert.equal(s.length, 1); assert.equal(s[0].where, 'Google');
+  assert.deepEqual(s[0].merge, { keep: 'people/2', remove: ['people/1'] });
 });

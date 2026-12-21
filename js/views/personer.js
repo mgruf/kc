@@ -7,7 +7,8 @@ import { icon } from '../icons.js';
 import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
-import { syncPlan, syncSteps, runSync, fillText, stepKey, resolveSteps } from '../synk.js';
+import { syncPlan, syncSteps, runSync, fillText, stepKey, resolveSteps, mergeSteps } from '../synk.js';
+import { nameKey as synkNameKey } from '../person.js';
 
 const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;--tc:${tagColor('person:' + String(p.email || p.name || '').toLowerCase())}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
 
@@ -162,7 +163,8 @@ export function context(args) {
 
 /* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
 let syncFresh = 0, syncBusy = 0;
-const syncPicks = new Map();   // 'i|fält' -> 'google' | 'icloud', valen Mathias gjort men inte skrivit än
+const syncPicks = new Map(), syncDupes = new Map();   // dubbletter: kortens id -> 'same' | 'diff'
+const dupeKey = d => d.cards.map(c => c.id).sort().join(',');   // 'i|fält' -> 'google' | 'icloud', valen Mathias gjort men inte skrivit än
 function syncReport(el, max = 10) {
   // Medan synken skriver får sidan inte ritas om med en ny knapp: då kan samma omgång startas två gånger.
   if (syncBusy) { el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>` + head('Provkör synk', `Skriver ${syncBusy} ändringar … Vänta tills det är klart.`); return; }
@@ -184,7 +186,7 @@ function syncReport(el, max = 10) {
   const all = syncSteps(p), steps = all.filter(s => !skip.has(stepKey(s))), skipped = all.filter(s => skip.has(stepKey(s)));
   const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const who = x => `<b>${esc(x.name || x.emails?.[0] || '?')}</b>`;
-  const det = (title, rows, f) => rows.length ? `<details class="synkdet" style="margin:14px 0" ${title.startsWith('Olika') ? 'open' : ''}><summary style="cursor:pointer;font-weight:600">${title} (${rows.length})</summary><div class="plist" style="margin-top:8px">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
+  const det = (title, rows, f) => rows.length ? `<details class="synkdet" style="margin:14px 0" ${/^(Olika|Flera)/.test(title) ? 'open' : ''}><summary style="cursor:pointer;font-weight:600">${title} (${rows.length})</summary><div class="plist" style="margin-top:8px">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
   const sub = x => esc([...(x.emails || []), ...(x.phones || []), x.org].filter(Boolean).join(' · '));
   const F = { name: 'namn', org: 'företag', title: 'roll' };
   el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort · ${n(p.people, 'person', 'personer')} · inget har ändrats`) +
@@ -204,7 +206,14 @@ function syncReport(el, max = 10) {
     det('Fylls i', p.fill, x => { const g = fillText(x, 'google'), a = fillText(x, 'icloud'); return `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${g.length ? `<div class="sub">till Google: ${esc(g.join(', '))}</div>` : ''}${a.length ? `<div class="sub">till iCloud: ${esc(a.join(', '))}</div>` : ''}</div></div>`; }) +
     det('Bara i iCloud, läggs till i Google', p.toGoogle, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
     det('Bara i Google, läggs till i iCloud', p.toApple, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
-    det('Flera kort på samma ställe', p.dupes, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${x.google} i Google, ${x.icloud} i iCloud</div></div></div>`);
+    (p.dupes.length ? `<button class="btn solid" data-synkdupes style="margin:14px 0 4px">Skriv mina val</button><div class="sub">Kort med samma namn eller samma adress. Tryck "Samma person" så slås korten ihop till ett, eller "Olika personer" så håller KC isär dem. Inget händer förrän du trycker på knappen.</div>` : '') +
+    det('Flera kort på samma ställe', p.dupes, x => { const k = dupeKey(x), v = syncDupes.get(k); return `<div class="prow" style="display:block"><div class="title">${who(x)}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0">${x.cards.map(c => `<div style="flex:1 1 220px;border:1px solid var(--line, rgba(128,128,128,.3));border-radius:8px;padding:8px">
+        <div class="sub"><b>${String(c.id).startsWith('apple:') ? 'iCloud' : 'Google'}</b> · ${esc(c.name || '(utan namn)')}</div>
+        ${[...(c.emails || []), ...(c.phones || [])].map(v => `<div class="sub">${esc(v)}</div>`).join('')}
+        ${c.org || c.title ? `<div class="sub">${esc([c.title, c.org].filter(Boolean).join(', '))}</div>` : ''}
+        ${c.notes ? `<div class="sub" style="font-style:italic">${esc(String(c.notes).slice(0, 120))}${String(c.notes).length > 120 ? ' …' : ''}</div>` : ''}</div>`).join('')}</div>
+      <div style="display:flex;gap:6px"><button class="btn${v === 'same' ? ' solid' : ''}" data-synkdupe="${esc(k)}|same">Samma person</button><button class="btn${v === 'diff' ? ' solid' : ''}" data-synkdupe="${esc(k)}|diff">Olika personer</button></div></div>`; });
   const run = (go, list) => async () => {
     const k = list.length;
     if (syncBusy || !confirm(`Skriva ${k} ändringar i dina kontakter? Synken lägger bara till, den tar inte bort något.`)) return;
@@ -247,6 +256,39 @@ function syncReport(el, max = 10) {
     localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
     syncPicks.clear();
     toast(failed.length ? `${list.length - failed.length} skrivna, gick inte för ${failed.join(', ')}` : `${list.length} kort uppdaterade`);
+    syncFresh = 0; emit('render');
+  };
+  const dupBtn = el.querySelector('[data-synkdupes]');
+  const showDupes = () => { if (dupBtn) { dupBtn.textContent = `Skriv mina ${syncDupes.size} val`; dupBtn.disabled = !syncDupes.size; } };
+  el.querySelectorAll('[data-synkdupe]').forEach(b => b.onclick = () => {
+    const [k, v] = b.dataset.synkdupe.split('|');
+    syncDupes.get(k) === v ? syncDupes.delete(k) : syncDupes.set(k, v);
+    el.querySelectorAll('[data-synkdupe]').forEach(x => { const [k2, v2] = x.dataset.synkdupe.split('|'); if (k2 === k) x.classList.toggle('solid', syncDupes.get(k) === v2); });
+    showDupes();
+  });
+  showDupes();
+  if (dupBtn) dupBtn.onclick = async () => {
+    if (syncBusy || !syncDupes.size) return;
+    const chosen = p.dupes.filter(d => syncDupes.has(dupeKey(d)));
+    const same = chosen.filter(d => syncDupes.get(dupeKey(d)) === 'same'), diff = chosen.filter(d => syncDupes.get(dupeKey(d)) === 'diff');
+    if (!confirm(`${same.length} slås ihop till ett kort var, ${diff.length} hålls isär. När kort slås ihop tas de extra korten bort, men deras adresser, nummer och anteckningar flyttas till kortet som blir kvar. Fortsätta?`)) return;
+    // Olika personer: KC slutar para ihop dem på namnet. Sparas bara i KC.
+    const splits = new Set(JSON.parse(localStorage.getItem('kc_personSplits') || '[]'));
+    diff.forEach(d => d.cards.forEach(c => { const n = synkNameKey(c.name); if (n.includes(' ')) splits.add(n); }));
+    localStorage.setItem('kc_personSplits', JSON.stringify([...splits]));
+    const steps = same.flatMap(mergeSteps);
+    syncBusy = steps.length || 1; dupBtn.disabled = true; dupBtn.textContent = 'Skriver …';
+    const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]'), failed = [];
+    try {
+      for (const s of steps) {
+        try { const r = s.where === 'Google' ? await api('mergeContacts', s.merge, true) : await native('mergeContacts', s.merge); if (r && r.error) throw new Error(r.error);
+          log.push({ t: new Date().toISOString(), name: s.name, where: s.where, what: s.what, ok: true }); }
+        catch (e) { failed.push(s.name); log.push({ t: new Date().toISOString(), name: s.name, where: s.where, what: s.what, ok: false, error: String(e.message || e) }); }
+      }
+    } finally { syncBusy = 0; }
+    localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
+    syncDupes.clear();
+    toast(failed.length ? `${steps.length - failed.length} ihopslagna, gick inte för ${failed.join(', ')}` : `${steps.length} ihopslagna, ${diff.length} hålls isär`);
     syncFresh = 0; emit('render');
   };
   const go = el.querySelector('[data-synkgo]'); if (go) go.onclick = run(go, steps.slice(0, Number(go.dataset.synkgo)));
