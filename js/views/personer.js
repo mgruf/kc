@@ -217,6 +217,10 @@ function syncReport(el, max = 10) {
     toast(r.error ? `Stannade efter ${r.done.length}: ${r.error}` : `${r.done.length} ändringar skrivna`);
     syncFresh = 0; emit('render');
   };
+  el.querySelectorAll('[data-synkskip]').forEach(b => b.onclick = () => {
+    if (syncBusy) return;
+    skip.add(b.dataset.synkskip); localStorage.setItem('kc_synkSkip', JSON.stringify([...skip])); emit('render');
+  });
   const go = el.querySelector('[data-synkgo]'); if (go) go.onclick = run(go, steps.slice(0, Number(go.dataset.synkgo)));
   const again = el.querySelector('[data-synkretry]'); if (again) again.onclick = run(again, skipped);
 }
@@ -226,7 +230,7 @@ function writeBox(steps, max = 10, skipped = []) {
   const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]').slice(-30).reverse();
   const k = Math.min(max, 10, steps.length);   // #/personer/synk/5 visar och skriver färre
   return `<div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
-    <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
+    <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div><button class="btn" data-synkskip="${esc(stepKey(s))}" title="Hoppa över den här ändringen">Hoppa över</button></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
     ${k ? `<button class="btn solid" data-synkgo="${k}" style="margin:10px 0">Skriv de ${k} ändringarna</button>` : ''}
     ${skipped.length ? `<div class="sub" style="margin-top:6px">${skipped.length} överhoppade: ${esc(skipped.map(s => s.name).join(', '))}</div><button class="btn" data-synkretry style="margin:6px 0">Försök igen med de ${skipped.length} överhoppade</button>` : ''}
     ${log.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">Logg (${log.length} senaste)</summary><div class="plist" style="margin-top:8px">${log.map(e => `<div class="prow"><div class="main"><div class="title">${!e.ok ? '✕' : String(e.error || '').startsWith('hoppades') ? '–' : '✓'} <b>${esc(e.name)}</b></div><div class="sub">${esc(e.where)}: ${esc(e.what)} · ${esc(e.t.slice(0, 16).replace('T', ' '))}${e.error ? ' · ' + esc(e.error) : ''}</div></div></div>`).join('')}</div></details>` : ''}`;
