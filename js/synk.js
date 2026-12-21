@@ -25,6 +25,9 @@ export function syncPlan(cards, opts = {}) {
     if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length }); continue; }
     const ownE = e => owners.get('e:' + lc(e))?.size === 1, ownT = t => !phoneKey(t) || owners.get('t:' + phoneKey(t))?.size === 1;
     const fresh = from => ({ ...card(p), emails: p.emails.filter(ownE), phones: p.phones.filter(ownT), from });
+    // Ett kort utan eget namn, adress eller nummer går inte att känna igen efteråt och skulle skapas igen varje gång.
+    const blank = c => !nameKey(c.name) && !(c.emails || []).some(ownE) && !(c.phones || []).some(t => phoneKey(t) && ownT(t));
+    if (p.cards.length === 1 && blank(p.cards[0])) { plan.same++; continue; }
     if (!g.length) { if (googleNames.has(nameKey(a[0].name))) plan.same++; else plan.toGoogle.push(fresh(a[0].id)); continue; }
     if (!a.length) { if (!appleNames.has(nameKey(g[0].name))) plan.toApple.push(fresh(g[0].id)); continue; }
     const G = g[0], A = a[0];
