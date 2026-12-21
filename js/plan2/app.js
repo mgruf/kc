@@ -251,7 +251,7 @@ function renderGrid() {
   canvas.style.width = L.W + 'px'; canvas.style.height = Math.max(L.H, 200) + 'px';
   $('#scale').style.width = L.W + 'px';
   // radband (sektioner tonas, valda rader markeras) ritas varje gång, de är få
-  $('#bands').innerHTML = L.rows.map(r => r.kind === 'sec' ? `<div class="band sec" style="top:${r.y}px;height:${r.h}px"></div>` : r.kind === 'row' ? `<div class="band row" data-row="${esc(r.id)}" style="top:${r.y}px;height:${r.h}px"></div>` : '').join('');
+  $('#bands').innerHTML = L.rows.map(r => `<div class="band ${r.kind}"${r.kind === 'row' ? ` data-row="${esc(r.id)}"` : ''} style="top:${r.y}px;height:${r.h}px"></div>`).join('');
   if (key === gridKey) return; gridKey = key;
   const px = L.px, X = L.X;
   // skala: månader överst, veckor eller dagar under
@@ -275,7 +275,13 @@ function renderGrid() {
     } else {
       for (; s < end; s = addDays(s, 7)) if (px * 7 >= 22) bot += `<div class="w" style="left:${X(s)}px;width:${7 * px}px">v${isoWeek(s)}</div>`;
     }
-    if (px >= 8) for (let s2 = L.start; s2 < end; s2 = addDays(s2, 1)) { const dw = toD(s2).getUTCDay(); if (dw === 6) bg += `<div class="we" style="left:${X(s2)}px;width:${2 * px}px"></div>`; if (px >= 20 && dw === 1) bg += `<div class="vl wk" style="left:${X(s2)}px"></div>`; }
+    // rutnät hela vägen ner: en linje per vecka (per dag i dagsläget), helger tonade
+    for (let s2 = L.start; s2 < end; s2 = addDays(s2, 1)) {
+      const dw = toD(s2).getUTCDay();
+      if (px >= 8 && dw === 6) bg += `<div class="we" style="left:${X(s2)}px;width:${2 * px}px"></div>`;
+      if (dw === 1 && px >= 3 && toD(s2).getUTCDate() !== 1) bg += `<div class="vl wk" style="left:${X(s2)}px"></div>`;
+      else if (px >= 20 && toD(s2).getUTCDate() !== 1) bg += `<div class="vl dy" style="left:${X(s2)}px"></div>`;
+    }
   }
   // röda dagar och uppehåll
   const C = sched.cal;
@@ -301,6 +307,17 @@ function renderSide() {
 }
 
 /** Placera staplarna. Bara ändrade egenskaper skrivs till DOM. skip = id:n som följer muspekaren. */
+// Namnet i en stapel som börjar till vänster om fönstret flyttas in, så att det alltid syns.
+let stickT = 0;
+function stickLabels() {
+  if (!L) return;
+  const left = sc().scrollLeft;
+  els.forEach((el, id) => {
+    const q = L.pos[id]; if (!q || q.ms || q.out) { if (el._pl) { el.firstChild.style.paddingLeft = ''; el._pl = 0; } return; }
+    const pl = q.x < left && q.x + q.w > left + 60 ? Math.min(left - q.x, q.w - 60) + 8 : 0;
+    if (pl !== (el._pl || 0)) { el.firstChild.style.paddingLeft = pl ? pl + 'px' : ''; el._pl = pl; }
+  });
+}
 function renderBars(Lx, anim, skip) {
   const layer = $('#bars');
   layer.classList.toggle('anim', !!anim);
@@ -325,6 +342,7 @@ function renderBars(Lx, anim, skip) {
     if (el.title !== tip) el.title = tip;
   });
   els.forEach((el, id) => { if (!seen.has(id)) { el.remove(); els.delete(id); } });
+  if (!skip) stickLabels();
 }
 
 // ---------- panel för markerad fas ----------
@@ -785,6 +803,7 @@ function wire() {
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', () => cancelDrag());
   s.addEventListener('contextmenu', onContext);
+  s.addEventListener('scroll', () => { if (stickT) return; stickT = requestAnimationFrame(() => { stickT = 0; stickLabels(); }); }, { passive: true });
   s.addEventListener('dblclick', e => {
     const bar = e.target.closest('#bars .bar');
     if (bar) { renameBar(bar.dataset.id); return; }
