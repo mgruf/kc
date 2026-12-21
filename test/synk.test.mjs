@@ -61,3 +61,7 @@ test('kort med samma namn på båda sidor och inget annat gemensamt skapas inte 
   assert.equal(p.toGoogle.length, 0);
   assert.equal(p.same, 1);
 });
+test('kort utan namn, adress och nummer skapas inte på andra sidan', () => {
+  const p = syncPlan([G(1, '', [], []), G(2, 'Dagsljus', ['info@dagsljus.se'])]);
+  assert.deepEqual(p.toApple.map(x => x.name), ['Dagsljus']);
+});
