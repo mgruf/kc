@@ -161,8 +161,10 @@ export function context(args) {
 }
 
 /* Provkörning av synken iCloud ⇄ Google. Läser bara, ändrar inga kontakter. */
-let syncFresh = 0;
+let syncFresh = 0, syncBusy = 0;
 function syncReport(el, max = 10) {
+  // Medan synken skriver får sidan inte ritas om med en ny knapp: då kan samma omgång startas två gånger.
+  if (syncBusy) { el.innerHTML = `<div class="crumb"><a href="#/personer">Personer</a></div>` + head('Provkör synk', `Skriver ${syncBusy} ändringar … Vänta tills det är klart.`); return; }
   // Hämta alltid om när sidan öppnas, så att siffrorna bygger på alla kort och inte en gammal eller halv lista.
   if (Date.now() - syncFresh > 5 * 60e3) {
     syncFresh = Date.now();
@@ -201,12 +203,15 @@ function syncReport(el, max = 10) {
     det('Flera kort på samma ställe', p.dupes, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${x.google} i Google, ${x.icloud} i iCloud</div></div></div>`);
   const run = (go, list) => async () => {
     const k = list.length;
-    if (!confirm(`Skriva ${k} ändringar i dina kontakter? Synken lägger bara till, den tar inte bort något.`)) return;
+    if (syncBusy || !confirm(`Skriva ${k} ändringar i dina kontakter? Synken lägger bara till, den tar inte bort något.`)) return;
+    syncBusy = k;
     list.forEach(s => skip.delete(stepKey(s)));
     go.disabled = true; go.textContent = 'Skriver …';
     const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]');
-    const r = await runSync(list, k, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
+    let r;
+    try { r = await runSync(list, k, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
       e => { log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }); if (e.skipped) skip.add(stepKey(e)); });
+    } finally { syncBusy = 0; }
     localStorage.setItem('kc_synkSkip', JSON.stringify([...skip]));
     localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
     toast(r.error ? `Stannade efter ${r.done.length}: ${r.error}` : `${r.done.length} ändringar skrivna`);
