@@ -167,7 +167,14 @@ function layout(p, s) {
   lo = addDays(lo, -45); hi = addDays(hi, 120);
   const d0 = toD(lo); const start = toS(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)));
   const N = days(start, hi);
-  const X = d => days(start, d) * px;
+  // Dölj helger: lördag och söndag får ingen bredd. off[i] = antal synliga dagar före dag i.
+  const hw = !!ui.hideWe, dw0 = toD(start).getUTCDay();
+  const off = new Array(N + 2), vis = [];
+  for (let i = 0, k = 0; i <= N + 1; i++) { off[i] = k; const w = (dw0 + i) % 7; if (!hw || (w !== 0 && w !== 6)) { k++; vis.push(i); } }
+  const X = d => { const i = days(start, d); return (i < 0 ? i : i > N + 1 ? off[N + 1] + (i - N - 1) : off[i]) * px; };
+  const at = x => { const k = Math.max(0, Math.min(vis.length - 1, Math.floor(x / px))); return addDays(start, vis[k]); };
+  // flytta ett datum k synliga dagar (en helgdag räknas från måndagen efter)
+  const shift = (d, k) => { const i = days(start, d); const j = i < 0 || i > N ? null : off[i]; if (j == null || !k) return addDays(d, k); const t = Math.max(0, Math.min(vis.length - 1, j + k)); return addDays(start, vis[t]); };
   const rows = [], pos = {};
   let y = 0;
   const secs = sections(p);
@@ -208,7 +215,7 @@ function layout(p, s) {
   });
   let m0 = start; if (px < 20) while (toD(m0).getUTCDay() !== 1) m0 = addDays(m0, 1);
   let sat = start; while (toD(sat).getUTCDay() !== 6) sat = addDays(sat, 1);
-  return { start, N, W: N * px, X, px, rows, pos, H: y, m0: X(m0), sat: X(sat) };
+  return { start, N, W: off[N] * px, X, at, shift, hw, px, rows, pos, H: y, m0: X(m0), sat: X(sat) };
 }
 
 // ---------- ritning ----------
@@ -229,6 +236,7 @@ function renderTop() {
   const fh = ['all'].concat(films).map(f => `<button type="button" data-film="${f}" aria-pressed="${String(ui.film) === String(f)}">${f === 'all' ? 'Alla' : 'F' + f}</button>`).join('');
   if (fw.innerHTML !== fh) fw.innerHTML = fh;
   document.querySelectorAll('#zoom button').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.px - ui.px) < .01)));
+  $('#btnWe').setAttribute('aria-pressed', String(!!ui.hideWe)); $('#btnWe').textContent = ui.hideWe ? 'Visa helger' : 'Dölj helger';
   $('#btnUndo').disabled = !undoStack.length; $('#btnRedo').disabled = !redoStack.length;
   renderStatus();
 }
@@ -248,7 +256,7 @@ function renderStatus() {
 const nowHMFrom = t => { const n = new Date(t); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
 
 function renderGrid() {
-  const key = [L.start, L.N, L.px, L.H, (plan.settings.breaks || []).map(b => b.from + b.to + b.on).join()].join('|');
+  const key = [L.start, L.N, L.px, L.H, L.hw, (plan.settings.breaks || []).map(b => b.from + b.to + b.on).join()].join('|');
   const canvas = $('#canvas');
   canvas.style.width = L.W + 'px'; canvas.style.height = Math.max(L.H, 200) + 'px';
   $('#scale').style.width = L.W + 'px';
@@ -265,7 +273,7 @@ function renderGrid() {
     const next = toS(new Date(Date.UTC(y, m + 1, 1)));
     const x = X(d), w = X(next) - x;
     if (yearMode) { if (m === 0 || d === L.start) { const ny = toS(new Date(Date.UTC(y + 1, 0, 1))); top += `<div class="m" style="left:${x}px;width:${X(ny) - x}px">${y}</div>`; } bot += `<div class="w" style="left:${x}px;width:${w}px">${MON[m]}</div>`; }
-    else top += `<div class="m" style="left:${x}px;width:${w}px">${MON[m]} ${y}</div>`;
+    else if (w > 0) top += `<div class="m" style="left:${x}px;width:${w}px">${MON[m]} ${y}</div>`;
     bg += `<div class="vl${m === 0 ? ' yr' : ''}" style="left:${x}px"></div>`;
     d = next;
   }
@@ -273,15 +281,17 @@ function renderGrid() {
     // första måndagen
     let s = L.start; while (toD(s).getUTCDay() !== 1) s = addDays(s, 1);
     if (px >= 20) {
-      for (let x0 = L.start; x0 < end; x0 = addDays(x0, 1)) { const dw = toD(x0).getUTCDay(); const hd = sched.cal.hol[x0]; bot += `<div class="w d${dw === 0 || dw === 6 ? ' we' : ''}${hd ? ' hd' : ''}"${hd ? ` title="${esc(hd)}"` : ''} style="left:${X(x0)}px;width:${px}px">${toD(x0).getUTCDate()}</div>`; }
+      for (let x0 = L.start; x0 < end; x0 = addDays(x0, 1)) { const dw = toD(x0).getUTCDay(); if (L.hw && (dw === 0 || dw === 6)) continue; const hd = sched.cal.hol[x0]; bot += `<div class="w d${dw === 0 || dw === 6 ? ' we' : ''}${hd ? ' hd' : ''}"${hd ? ` title="${esc(hd)}"` : ''} style="left:${X(x0)}px;width:${px}px">${toD(x0).getUTCDate()}</div>`; }
     } else {
-      for (; s < end; s = addDays(s, 7)) if (px * 7 >= 22) bot += `<div class="w" style="left:${X(s)}px;width:${7 * px}px">v${isoWeek(s)}</div>`;
+      for (; s < end; s = addDays(s, 7)) if (X(addDays(s, 7)) - X(s) >= 22) bot += `<div class="w" style="left:${X(s)}px;width:${X(addDays(s, 7)) - X(s)}px">v${isoWeek(s)}</div>`;
     }
     // rutnät hela vägen ner: en linje per vecka (per dag i dagsläget), helger tonade
     for (let s2 = L.start; s2 < end; s2 = addDays(s2, 1)) {
       const dw = toD(s2).getUTCDay();
-      if (px >= 8 && dw === 6) bg += `<div class="we" style="left:${X(s2)}px;width:${2 * px}px"></div>`;
-      if (dw === 1 && px >= 3 && toD(s2).getUTCDate() !== 1) bg += `<div class="vl wk" style="left:${X(s2)}px"></div>`;
+      if (px >= 6 && dw === 6 && !L.hw) bg += `<div class="we" style="left:${X(s2)}px;width:${2 * px}px"></div>`;
+      if (L.hw && (dw === 0 || dw === 6)) continue;
+      if (dw === 1 && L.hw && px >= 3) bg += `<div class="vl wkj" style="left:${X(s2)}px" title="Helg dold"></div>`;
+      else if (dw === 1 && px >= 3 && toD(s2).getUTCDate() !== 1) bg += `<div class="vl wk" style="left:${X(s2)}px"></div>`;
       else if (px >= 20 && toD(s2).getUTCDate() !== 1) bg += `<div class="vl dy" style="left:${X(s2)}px"></div>`;
     }
   }
@@ -342,11 +352,11 @@ function renderBars(Lx, anim, skip) {
     if (el._tr !== tr) { el.style.transform = tr; el._tr = tr; }
     const w = q.ms ? '' : q.w + 'px'; if (el._w !== w) { el.style.width = w; el._w = w; }
     // rutnätet syns genom färgen, så att stapeln ser ut som ifyllda rutor
-    const gp = Lx.px >= 20 ? Lx.px : Lx.px >= 3 ? Lx.px * 7 : 0;
+    const gp = Lx.px >= 20 ? Lx.px : Lx.px >= 3 ? Lx.px * (Lx.hw ? 5 : 7) : 0;
     const go = gp ? (((Lx.m0 - q.x) % gp) + gp) % gp : 0;
     // helgerna mörkare inne i stapeln (lördag–söndag), från veckozoom och inåt
-    const wp = Lx.px >= 8 ? Lx.px * 7 : 0; const wo = wp ? (((Lx.sat - q.x) % wp) + wp) % wp : 0;
-    const gk = gp + '|' + go + '|' + wp + '|' + wo; if (el._g !== gk) { el.style.setProperty('--gp', gp + 'px'); el.style.setProperty('--go', go + 'px'); el.style.setProperty('--wp', wp + 'px'); el.style.setProperty('--wo', wo + 'px'); el.style.setProperty('--wd', 2 * Lx.px + 'px'); el._g = gk; }
+    const wp = Lx.px >= 6 && !Lx.hw ? Lx.px * 7 : 0; const wo = wp ? (((Lx.sat - q.x) % wp) + wp) % wp : 0;
+    const gk = gp + '|' + go + '|' + wp + '|' + wo; if (el._g !== gk) { el.style.setProperty('--gp', gp + 'px'); el.style.setProperty('--go', go + 'px'); el.style.setProperty('--wp', wp + 'px'); el.style.setProperty('--wo', wo + 'px'); el.style.setProperty('--wd', (wp ? 2 * Lx.px : 0) + 'px'); el._g = gk; }
     const lb = label(t) + (t.locked ? '' : ''); if (el._lb !== lb) { el.firstChild.textContent = lb; el._lb = lb; }
     const d = sched.dates[t.id];
     const tip = `${label(t)}\n${isMs(t) ? fmt(d.start) : fmtS(d.start) + ' – ' + fmt(d.end) + (d.dur ? ` · ${d.dur} arbetsdagar` : '')}${t.note ? '\n' + t.note : ''}`;
@@ -511,7 +521,7 @@ function renameBar(id, fresh) {
 const sc = () => $('#sc');
 function pointToLayer(e) { const r = $('#bars').getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function rowAtY(y) { return L.rows.find(r => r.kind === 'row' && y >= r.y && y < r.y + r.h); }
-function dateAtX(x) { return addDays(L.start, Math.floor(x / L.px)); }
+function dateAtX(x) { return L.at(x); }
 function tip(e, text) { const t = $('#tip'); t.hidden = false; t.textContent = text; const w = t.offsetWidth; t.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - w - 8)}px,${e.clientY + 18}px)`; }
 function hideTip() { $('#tip').hidden = true; }
 function rangeText(s, a, b, cal) { return a === b ? fmt(a) : `${fmtS(a)} – ${fmt(b)} · ${workdays(s, a, b, cal)} arbetsdagar`; }
@@ -559,7 +569,8 @@ function moveStep(e) {
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 5) return;
     if (!drag.moved) { drag.moved = true; document.body.classList.add('dragging'); drag.ids.forEach(id => els.get(id) && els.get(id).classList.add('lift')); }
-    const dd = Math.round(dx / L.px);
+    const r0 = sched.dates[drag.id]; const base = drag.mode === 'end' ? r0.end : r0.start;
+    const dd = days(base, L.shift(base, Math.round(dx / L.px)));
     // byte av rad: bara en fas i taget
     let target = null;
     if (drag.mode === 'move' && drag.ids.length === 1 && Math.abs(dy) > 12) { const r = rowAtY(p.y); if (r && r.id !== drag.row) target = r.id; }
@@ -650,12 +661,10 @@ function setZoom(px, anchorClientX) {
   px = Math.max(1, Math.min(48, px));
   const s = sc(); const nw = $('#side').offsetWidth;
   const ax = anchorClientX == null ? s.clientWidth / 2 : anchorClientX - s.getBoundingClientRect().left - nw;
-  const dayAt = (s.scrollLeft + ax) / ui.px;
+  const xa = s.scrollLeft + ax; const dAt = L.at(xa); const frac = (xa % ui.px) / ui.px;
   ui.px = px; store('ui', ui);
-  const startBefore = L && L.start;
   render();
-  const shift = startBefore ? days(startBefore, L.start) : 0;
-  s.scrollLeft = (dayAt - shift) * px - ax;
+  s.scrollLeft = L.X(dAt) + frac * px - ax;
 }
 function scrollToDate(d, smooth) {
   const s = sc(); const nw = $('#side').offsetWidth;
@@ -832,6 +841,7 @@ function wire() {
   $('#zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setZoom(+b.dataset.px); });
   $('#films').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.film = b.dataset.film; store('ui', ui); sel.clear(); render(); });
   $('#btnToday').addEventListener('click', () => scrollToDate(today, true));
+  $('#btnWe').addEventListener('click', () => { const s0 = sc(); const nw = $('#side').offsetWidth; const d = L.at(s0.scrollLeft + (s0.clientWidth - nw) / 2); ui.hideWe = !ui.hideWe; store('ui', ui); gridKey = ''; render(); s0.scrollLeft = L.X(d) - (s0.clientWidth - nw) / 2; });
   $('#btnUndo').addEventListener('click', undo); $('#btnRedo').addEventListener('click', redo);
   $('#btnNew').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showNew({ clientX: r.left, clientY: r.bottom + 6 }); });
   $('#btnMore').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showMore({ clientX: r.right - 260, clientY: r.bottom + 6 }); });
