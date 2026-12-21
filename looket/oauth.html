@@ -66,12 +66,13 @@
   </section>
 
   <section id="step-consent" hidden>
-    <h1><span id="client-name">AI:n</span> vill komma åt din garderob</h1>
+    <h1><span id="client-name">AI:n</span> vill komma åt din garderob<span id="kc-title" hidden> och dina uppgifter i KC</span></h1>
     <p id="who"></p>
     <ul class="perm">
       <li>Se dina plagg, bilder, stilprofil och önskelista</li>
       <li>Spara outfits, anteckningar och önskningar</li>
       <li>Spara det den vet om dig under "Om mig", när du säger ja</li>
+      <li id="kc-perm" hidden>Läsa, skapa, ändra och klarmarkera dina uppgifter i KC</li>
       <li class="no">Den kan inte radera något</li>
     </ul>
     <button class="primary" id="approve" type="button">Godkänn</button>
@@ -104,6 +105,12 @@
     try { data = await res.json(); } catch {}
     if (!res.ok) throw new Error((data && (data.error_description || data.msg || data.message || data.error)) || "Fel " + res.status);
     return data;
+  }
+
+  // Ägaren till KC når även sina uppgifter med samma inloggning. Det ska synas innan man godkänner.
+  async function showKc() {
+    const kc = await call("/functions/v1/kc-mcp/access").catch(() => null);
+    $("kc-title").hidden = $("kc-perm").hidden = !(kc && kc.tasks);
   }
 
   async function finish(url, title, text) {
@@ -148,6 +155,7 @@
       $("client-name").textContent = (details.client && (details.client.name || details.client.client_name)) || "AI:n";
       const who = data.name || data.email;
       $("who").textContent = who ? "Inloggad som " + who + "." : "Du är inloggad med ditt Looket-konto.";
+      await showKc();
       show("step-consent");
     } catch (err) {
       $("code-err").textContent = err.message;
@@ -164,7 +172,7 @@
         method: "POST",
         body: JSON.stringify({ action }),
       });
-      if (action === "approve") await finish(data.redirect_url, "Klart", "Looket är kopplat. Du skickas tillbaka till din AI.");
+      if (action === "approve") await finish(data.redirect_url, "Klart", "Kopplingen är klar. Du skickas tillbaka till din AI.");
       else await finish(data.redirect_url, "Nekat", "Ingen koppling gjordes.");
     } catch (err) {
       $("consent-err").textContent = err.message;
