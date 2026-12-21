@@ -74,3 +74,11 @@ test('valt värde skrivs till andra sidan', async () => {
   const g = resolveStep(c, 'org', 'icloud');
   assert.equal(g.google.org, 'SVT'); assert.deepEqual(g.google.emails, ['anna@x.se']); assert.equal(g.google.id, 'people/1');
 });
+test('flera val för samma person blir ett steg per sida', async () => {
+  const { resolveSteps } = await import('../js/synk.js');
+  const p = syncPlan([G(1, 'Anna Andersson', ['anna@x.se'], [], { org: 'Bigster', title: 'Producent' }), A(1, 'Anna Andersson', ['anna@x.se'], [], { org: 'SVT', title: 'Regissör' })]);
+  const s = resolveSteps(p.conflicts, new Map([['people/1|org', 'icloud'], ['people/1|title', 'icloud']]));
+  assert.equal(s.length, 1); assert.equal(s[0].google.org, 'SVT'); assert.equal(s[0].google.title, 'Regissör');
+  const t = resolveSteps(p.conflicts, new Map([['people/1|org', 'google'], ['people/1|title', 'google']]));
+  assert.deepEqual(t[0].apple.set, { org: 'Bigster', title: 'Producent' });
+});
