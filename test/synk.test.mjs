@@ -41,3 +41,10 @@ test('runSync skriver högst limit steg och stannar vid fel', async () => {
   const r2 = await runSync(steps, 3, { google: async c => { if (c.i === 2) throw new Error('nej'); }, apple: async () => {} });
   assert.equal(r2.done.length, 1); assert.match(r2.error, /P2: nej/);
 });
+test('kollegors adresser på ett kort kopieras inte, och samma adress tas en gång', () => {
+  const p = syncPlan([
+    G(1, 'Alex Jönsson', ['alex@b.se', 'amanda@b.se', 'eget@b.se', 'Eget@b.se']), A(1, 'Alex Jönsson', ['alex@b.se']),
+    G(2, 'Amanda Ek', ['amanda@b.se']), A(2, 'Amanda Ek', ['amanda@b.se']),
+  ]);
+  assert.deepEqual(fillText(p.fill[0], 'icloud'), ['eget@b.se']);
+});
