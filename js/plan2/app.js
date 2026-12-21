@@ -308,13 +308,47 @@ function renderGrid() {
 }
 function isoWeek(s) { const d = toD(s); const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const n = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - n + 3); const f = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - f) / DAY - 3 + ((f.getUTCDay() + 6) % 7)) / 7); }
 
+// ---------- kolumner bredvid radnamnet: start, slut, arbetsdagar, veckor ----------
+const COLS = [['start', 'Start', 74], ['end', 'Slut', 74], ['days', 'Dagar', 50], ['weeks', 'Veckor', 54]];
+const narrow = () => matchMedia('(max-width: 760px)').matches;
+// på mobilen får bara dagar och veckor plats bredvid radnamnet
+const colsOn = () => COLS.filter(c => (ui.cols || ['start', 'end', 'days', 'weeks']).includes(c[0]) && !(narrow() && (c[0] === 'start' || c[0] === 'end')));
+const colsPicked = k => (ui.cols || ['start', 'end', 'days', 'weeks']).includes(k);
+const nameW = () => (narrow() ? 120 : 200);
+/** Spännvidd för en grupp faser: första start, sista slut, arbetsdagar där någon fas pågår (fasens egen kalender: mån–fre, inspelning mån–tors; utan röda dagar och uppehåll). */
+function spanOf(ts) {
+  let a = null, b = null, s4 = true; const set = new Set();
+  ts.forEach(t => { const d = sched.dates[t.id]; if (!d) return; if (!a || d.start < a) a = d.start; if (!b || d.end > b) b = d.end;
+    if (isMs(t)) return; if ((t.cal || 'w5') !== 's4') s4 = false; const ck = calKey(t); let x = toD(d.start).getTime(); const e = toD(d.end).getTime();
+    for (let g = 0; x <= e && g < 2000; g++, x += DAY) { const k = toS(new Date(x)); if (sched.cal.isWork(k, ck)) set.add(k); } });
+  return a ? { a, b, n: set.size, wd: s4 && set.size ? 4 : 5 } : null;
+}
+const fmtCell = s => { const d = toD(s); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; };
+const wk = (n, per = 5) => { const v = Math.round(n / per * 10) / 10; return String(v).replace('.', ','); };
+function colCells(ts) {
+  const cs = colsOn(); if (!cs.length) return '';
+  const sp = spanOf(ts);
+  return `<span class="cols">${cs.map(([k, , w]) => { let v = '';
+    if (sp) v = k === 'start' ? fmtCell(sp.a) : k === 'end' ? (sp.b === sp.a ? '' : fmtCell(sp.b)) : k === 'days' ? (sp.n || '') : (sp.n ? wk(sp.n, sp.wd) : '');
+    return `<span class="c c-${k}" style="width:${w}px">${v}</span>`; }).join('')}</span>`;
+}
+function sideWidth() { return nameW() + colsOn().reduce((a, c) => a + c[2], 0) + (colsOn().length ? 8 : 0); }
+matchMedia('(max-width: 760px)').addEventListener('change', () => { if (plan) render(); });
+function renderCorner() {
+  const cs = colsOn();
+  const h = `<div class="ch"><span class="nmh">Rad</span>${cs.length ? `<span class="cols">${cs.map(([k, n, w]) => `<span class="c" style="width:${w}px">${n}</span>`).join('')}</span>` : ''}</div>`;
+  const c = $('#corner'); if (c.innerHTML !== h) c.innerHTML = h;
+  const w = sideWidth() + 'px'; if (document.documentElement.style.getPropertyValue('--side-w') !== w) document.documentElement.style.setProperty('--side-w', w);
+}
 function renderSide() {
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#side input')) return;
+  renderCorner();
+  const secTasks = sec => plan.tasks.filter(t => visible(t) && (rowById(t.row) || {}).section === sec);
   const h = L.rows.map(r => {
-    if (r.kind === 'sec') return `<div class="sr sec${r.collapsed ? ' coll' : ''}" data-sec="${esc(r.id)}" style="top:${r.y}px;height:${r.h}px"><button class="tw" type="button" data-act="toggle" aria-label="Fäll ihop eller ut"></button><i style="background:${secColor(r.id)}"></i><span class="nm">${esc(r.id)}</span><span class="ct">${r.count || ''}</span></div>`;
+    if (r.kind === 'sec') return `<div class="sr sec${r.collapsed ? ' coll' : ''}" data-sec="${esc(r.id)}" style="top:${r.y}px;height:${r.h}px"><button class="tw" type="button" data-act="toggle" aria-label="Fäll ihop eller ut"></button><i style="background:${secColor(r.id)}"></i><span class="nm">${esc(r.id)}</span><span class="ct">${r.count || ''}</span>${colCells(secTasks(r.id))}</div>`;
     if (r.kind === 'add') return `<div class="sr add" data-sec="${esc(r.section)}" style="top:${r.y}px;height:${r.h}px"><button type="button" data-act="addrow">+ Ny rad</button></div>`;
     const row = rowById(r.id);
-    return `<div class="sr row${row.bold ? ' bold' : ''}" data-row="${esc(r.id)}" style="top:${r.y}px;height:${r.h}px"><span class="grip" title="Dra för att flytta raden" aria-hidden="true"></span><span class="nm" title="Dubbelklicka för att byta namn">${esc(row.name)}</span></div>`;
+    return `<div class="sr row${row.bold ? ' bold' : ''}" data-row="${esc(r.id)}" style="top:${r.y}px;height:${r.h}px"><span class="grip" title="Dra för att flytta raden" aria-hidden="true"></span><span class="nm" title="Dubbelklicka för att byta namn">${esc(row.name)}</span>${colCells(plan.tasks.filter(t => t.row === r.id && visible(t)))}</div>`;
   }).join('');
   const side = $('#side');
   side.style.height = Math.max(L.H, 200) + 'px';
@@ -863,11 +897,13 @@ function showNew(e) {
   showMenu(e, [{ html: '<button type="button" data-x="newtask">Ny fas<kbd>dra i en rad</kbd></button>' }, { html: '<button type="button" data-x="newms">Ny milstolpe</button>' }, { html: '<button type="button" data-x="newrow">Ny rad</button>' }, { html: '<button type="button" data-x="newsec">Ny sektion</button>' }]);
 }
 function showMore(e) {
+  showMore._e = e;
   const theme = store('theme') || localStorage.getItem('kc_plan.theme') || '"auto"';
   showMenu(e, [
     mode === 'sheet' ? { html: '<button type="button" data-x="reload">Hämta om från arket</button>' } : null,
     raw && mode === 'sheet' ? { html: '<button type="button" data-x="sheet">Öppna arket i Google Sheets</button>' } : null,
     { html: '<button type="button" data-x="old">Gamla vyn <kbd>resurser, mallar, budget, export</kbd></button>' }, '-',
+    { html: `<div class="mlabel">Kolumner</div><div class="mrow chips">${COLS.map(([k, n]) => `<button type="button" data-x="col:${k}" aria-pressed="${colsPicked(k)}">${n}</button>`).join('')}</div>` }, '-',
     { html: `<div class="mrow seg" role="group" aria-label="Utseende">${[['auto', 'Auto'], ['light', 'Ljust'], ['dark', 'Mörkt']].map(([k, n]) => `<button type="button" data-x="theme:${k}" aria-pressed="${JSON.parse(theme) === k}">${n}</button>`).join('')}</div>` }, '-',
     { html: `<div class="mhelp"><b>Snabbt</b><br>Dra i en tom rad: ny fas · Dubbelklick: byt namn · Dra i kanten: längd · ${MOD}scroll eller nyp: zooma · T: idag · Pilar: knuffa · ${MOD}D: duplicera · ${MOD}Z: ångra</div>` },
   ].filter(Boolean));
@@ -877,6 +913,7 @@ function onExtra(x) {
   if (x === 'reload') { if (dirty) { toast('Du har osparade ändringar. De sparas först.'); save(); return; } load(true); }
   else if (x === 'sheet') { const u = sheetUrl || ((lsGetSnap() || {}).url); if (u) window.open(u, '_blank', 'noopener'); else toast('Hittar inte arkets adress.'); }
   else if (x === 'old') { localStorage.setItem('kc_plan2.use', '0'); location.href = 'plan.html' + location.search + location.hash; }
+  else if (x.startsWith('col:')) { const k = x.slice(4); const on = COLS.map(c => c[0]).filter(colsPicked); ui.cols = on.includes(k) ? on.filter(c => c !== k) : on.concat(k); store('ui', ui); render(); setTimeout(() => showMore(showMore._e), 0); return; }
   else if (x.startsWith('theme:')) { const v = x.slice(6); localStorage.setItem('kc_plan.theme', JSON.stringify(v)); applyTheme(v); }
   else if (x === 'newtask' || x === 'newms') {
     const t0 = taskById([...sel][0]); const rid = (t0 && t0.row) || (plan.rows[0] || {}).id || addRow(null, null, false);
@@ -895,7 +932,7 @@ function applyTheme(v) { const r = document.documentElement; if (v === 'light' |
   if (window.parent !== window) document.body.classList.add('embedded');
   localStorage.setItem('kc_plan2.use', '1');
   $('#zoom').innerHTML = ZOOMS.map(([k, n, px]) => `<button type="button" data-px="${px}">${n}</button>`).join('');
-  $('#kbdMod').textContent = MOD;
+  // (radhuvudet ritas av renderCorner)
   wire();
   load(false).then(() => { const s = lsGetSnap(); if (s && s.url) sheetUrl = s.url; });
 })();
