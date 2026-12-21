@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { taskRow, eventRow, noteRow, section, empty, head, pref, setPref, openTask } from '../ui.js';
 import { personProjects } from './team.js';
 import { relatedHtml } from '../kopplat.js';
-import { syncPlan, syncSteps, runSync, fillText } from '../synk.js';
+import { syncPlan, syncSteps, runSync, fillText, stepKey } from '../synk.js';
 
 const av = (p, size = 36) => `<span class="avatar ${p.photo ? '' : 'tint'}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;--tc:${tagColor('person:' + String(p.email || p.name || '').toLowerCase())}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}</span>`;
 
@@ -177,7 +177,8 @@ function syncReport(el, max = 10) {
   if (!S.contacts) { el.innerHTML = back + head('Provkör synk', 'Hämtar kontakter…'); return; }
   if (!nA || !nG) { el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort`) + `<div class="notice">${!nA ? 'Inga iCloud-kontakter nådde KC. Synken går bara i KC-appen på Macen, med Kontakter påslaget under Källor och åtkomst till Kontakter.' : 'Inga Google-kontakter nådde KC.'}</div>`; return; }
   const p = syncPlan(list, { splits: JSON.parse(localStorage.getItem('kc_personSplits') || '[]'), links: JSON.parse(localStorage.getItem('kc_personLinks') || '{}') });
-  const steps = syncSteps(p);
+  const skip = new Set(JSON.parse(localStorage.getItem('kc_synkSkip') || '[]'));
+  const steps = syncSteps(p).filter(s => !skip.has(stepKey(s)));
   const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const who = x => `<b>${esc(x.name || x.emails?.[0] || '?')}</b>`;
   const det = (title, rows, f) => rows.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">${title} (${rows.length})</summary><div class="plist" style="margin-top:8px">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
@@ -205,7 +206,8 @@ function syncReport(el, max = 10) {
     go.disabled = true; go.textContent = 'Skriver …';
     const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]');
     const r = await runSync(steps, k, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
-      e => log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error }));
+      e => { log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }); if (e.skipped) skip.add(stepKey(e)); });
+    localStorage.setItem('kc_synkSkip', JSON.stringify([...skip]));
     localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
     toast(r.error ? `Stannade efter ${r.done.length}: ${r.error}` : `${r.done.length} ändringar skrivna`);
     syncFresh = 0; emit('render');
@@ -219,5 +221,5 @@ function writeBox(steps, max = 10) {
   return `<div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
     <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
     ${k ? `<button class="btn solid" data-synkgo="${k}" style="margin:10px 0">Skriv de ${k} ändringarna</button>` : ''}
-    ${log.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">Logg (${log.length} senaste)</summary><div class="plist" style="margin-top:8px">${log.map(e => `<div class="prow"><div class="main"><div class="title">${e.ok ? '✓' : '✕'} <b>${esc(e.name)}</b></div><div class="sub">${esc(e.where)}: ${esc(e.what)} · ${esc(e.t.slice(0, 16).replace('T', ' '))}${e.error ? ' · ' + esc(e.error) : ''}</div></div></div>`).join('')}</div></details>` : ''}`;
+    ${log.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">Logg (${log.length} senaste)</summary><div class="plist" style="margin-top:8px">${log.map(e => `<div class="prow"><div class="main"><div class="title">${!e.ok ? '✕' : String(e.error || '').startsWith('hoppades') ? '–' : '✓'} <b>${esc(e.name)}</b></div><div class="sub">${esc(e.where)}: ${esc(e.what)} · ${esc(e.t.slice(0, 16).replace('T', ' '))}${e.error ? ' · ' + esc(e.error) : ''}</div></div></div>`).join('')}</div></details>` : ''}`;
 }

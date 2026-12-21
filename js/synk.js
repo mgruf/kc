@@ -65,8 +65,15 @@ export function syncSteps(plan) {
 export async function runSync(steps, limit, io, log = () => {}) {
   const done = [];
   for (const s of steps.slice(0, limit)) {
-    try { s.google ? await io.google(s.google) : await io.apple(s.apple); done.push(s); log({ ...s, ok: true }); }
+    try {
+      const r = s.google ? await io.google(s.google) : await io.apple(s.apple);
+      if (r && r.skipped) { log({ ...s, ok: true, skipped: r.skipped }); continue; }   // kortet går inte att ändra, gå vidare
+      done.push(s); log({ ...s, ok: true });
+    }
     catch (e) { log({ ...s, ok: false, error: String(e.message || e) }); return { done, error: `${s.name}: ${e.message || e}` }; }
   }
   return { done };
 }
+
+/** Nyckel för ett steg, så att kort som inte går att ändra kan hoppas över nästa gång. */
+export const stepKey = s => (s.where || '') + ':' + ((s.apple && s.apple.id) || (s.google && s.google.id) || s.name);
