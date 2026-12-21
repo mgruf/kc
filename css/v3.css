@@ -681,3 +681,18 @@
   .pp-faces.big .pp-face { width: 104px; }
   .pp-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
+
+/* ---------- Personsidan: knappar med ikon och färg (som i MailPro) ---------- */
+:root { --pa-blue: #2f6fe0; --pa-green: #1f9a55; --pa-teal: #11948e; --pa-yellow: #b98a00; --pa-orange: #d9622b; --pa-coral: #d4472f; --pa-purple: #7b4fd6; --pa-gray: #6b6b73; }
+html.dark { --pa-blue: #7fb2ff; --pa-green: #6fdc9a; --pa-teal: #3fd0c9; --pa-yellow: #f5c84c; --pa-orange: #ffb48a; --pa-coral: #ff8a75; --pa-purple: #c59bff; --pa-gray: #a1a1aa; }
+.phero2 > .ph-acts.pact-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.pact { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 74px; height: 62px; padding: 0; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-2); font: inherit; font-size: 11.5px; font-weight: 550; text-decoration: none; cursor: pointer; transition: background .15s; }
+.pact svg { color: var(--ac); }
+.pact:hover { background: color-mix(in srgb, var(--ac) 16%, transparent); color: var(--ink); }
+.pact.on { background: color-mix(in srgb, var(--ac) 20%, transparent); color: var(--ink); }
+.pact.on svg { fill: currentColor; }
+.pact span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+@media (max-width: 899px) {
+  .phero2 > .ph-acts.pact-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .pact { width: auto; height: 64px; }
+}
