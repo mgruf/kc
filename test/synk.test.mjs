@@ -48,3 +48,10 @@ test('kollegors adresser på ett kort kopieras inte, och samma adress tas en gå
   ]);
   assert.deepEqual(fillText(p.fill[0], 'icloud'), ['eget@b.se']);
 });
+test('runSync hoppar över kort som inte går att ändra och fortsätter', async () => {
+  const steps = [1, 2, 3].map(i => ({ name: 'P' + i, apple: { id: 'apple:' + i } }));
+  const logged = [];
+  const r = await runSync(steps, 3, { google: async () => {}, apple: async a => a.id === 'apple:2' ? { ok: true, skipped: 'anteckning' } : { ok: true } }, e => logged.push(e));
+  assert.equal(r.done.length, 2); assert.equal(r.error, undefined);
+  assert.equal(logged[1].skipped, 'anteckning');
+});
