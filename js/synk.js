@@ -16,14 +16,17 @@ export function syncPlan(cards, opts = {}) {
   // Vem som har en adress eller ett nummer. Står en kollegas adress på någons kort ska den inte kopieras dit den inte hör hemma.
   const owners = new Map();
   people.forEach((p, i) => p.cards.forEach(c => [...(c.emails || []).map(e => 'e:' + lc(e)), ...(c.phones || []).map(t => 't:' + phoneKey(t))].forEach(k => { if (k.length > 2) (owners.get(k) || owners.set(k, new Set()).get(k)).add(i); })));
+  // Kort med samma namn på båda sidor men inget gemensamt (t.ex. ett företag med bara namn) räknas som samma: skapa inget nytt kort.
+  const sideNames = side => new Set(people.filter(p => p.cards.length === 1 && isApple(p.cards[0]) === side).map(p => nameKey(p.cards[0].name)).filter(Boolean));
+  const appleNames = sideNames(true), googleNames = sideNames(false);
   for (const [i, p] of people.entries()) {
     const g = p.cards.filter(c => !isApple(c)), a = p.cards.filter(isApple);
     plan.people++;
     if (g.length > 1 || a.length > 1) { plan.dupes.push({ name: p.name, google: g.length, icloud: a.length }); continue; }
     const ownE = e => owners.get('e:' + lc(e))?.size === 1, ownT = t => !phoneKey(t) || owners.get('t:' + phoneKey(t))?.size === 1;
     const fresh = from => ({ ...card(p), emails: p.emails.filter(ownE), phones: p.phones.filter(ownT), from });
-    if (!g.length) { plan.toGoogle.push(fresh(a[0].id)); continue; }
-    if (!a.length) { plan.toApple.push(fresh(g[0].id)); continue; }
+    if (!g.length) { if (googleNames.has(nameKey(a[0].name))) plan.same++; else plan.toGoogle.push(fresh(a[0].id)); continue; }
+    if (!a.length) { if (!appleNames.has(nameKey(g[0].name))) plan.toApple.push(fresh(g[0].id)); continue; }
     const G = g[0], A = a[0];
     const mine = pre => k => owners.get(pre + k)?.size === 1;
     const add = { google: { emails: missing(A.emails, G.emails, lc, mine('e:')), phones: missing(A.phones, G.phones, phoneKey, mine('t:')) },
