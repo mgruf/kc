@@ -178,7 +178,7 @@ function syncReport(el, max = 10) {
   if (!nA || !nG) { el.innerHTML = back + head('Provkör synk', `${nG} Google-kort · ${nA} iCloud-kort`) + `<div class="notice">${!nA ? 'Inga iCloud-kontakter nådde KC. Synken går bara i KC-appen på Macen, med Kontakter påslaget under Källor och åtkomst till Kontakter.' : 'Inga Google-kontakter nådde KC.'}</div>`; return; }
   const p = syncPlan(list, { splits: JSON.parse(localStorage.getItem('kc_personSplits') || '[]'), links: JSON.parse(localStorage.getItem('kc_personLinks') || '{}') });
   const skip = new Set(JSON.parse(localStorage.getItem('kc_synkSkip') || '[]'));
-  const steps = syncSteps(p).filter(s => !skip.has(stepKey(s)));
+  const all = syncSteps(p), steps = all.filter(s => !skip.has(stepKey(s))), skipped = all.filter(s => skip.has(stepKey(s)));
   const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const who = x => `<b>${esc(x.name || x.emails?.[0] || '?')}</b>`;
   const det = (title, rows, f) => rows.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">${title} (${rows.length})</summary><div class="plist" style="margin-top:8px">${rows.slice(0, 500).map(f).join('')}</div></details>` : '';
@@ -193,33 +193,36 @@ function syncReport(el, max = 10) {
        <li>${n(p.fill.length, 'person', 'personer')} skulle få adresser, nummer eller företag ifyllda.</li>
        <li>${n(p.conflicts.length, 'person har', 'personer har')} olika uppgifter på de två ställena. Där frågar synken dig.</li>
        <li>${n(p.dupes.length, 'person har', 'personer har')} flera kort på samma ställe. De rör synken inte.</li>
-     </ul>` + writeBox(steps, max) +
+     </ul>` + writeBox(steps, max, skipped) +
     det('Olika uppgifter, du väljer', p.conflicts, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${x.diff.map(d => `<div class="sub">${F[d.field]}: Google "${esc(d.google)}", iCloud "${esc(d.icloud)}"</div>`).join('')}</div></div>`) +
     det('Fylls i', p.fill, x => { const g = fillText(x, 'google'), a = fillText(x, 'icloud'); return `<div class="prow"><div class="main"><div class="title">${who(x)}</div>${g.length ? `<div class="sub">till Google: ${esc(g.join(', '))}</div>` : ''}${a.length ? `<div class="sub">till iCloud: ${esc(a.join(', '))}</div>` : ''}</div></div>`; }) +
     det('Bara i iCloud, läggs till i Google', p.toGoogle, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
     det('Bara i Google, läggs till i iCloud', p.toApple, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${sub(x)}</div></div></div>`) +
     det('Flera kort på samma ställe', p.dupes, x => `<div class="prow"><div class="main"><div class="title">${who(x)}</div><div class="sub">${x.google} i Google, ${x.icloud} i iCloud</div></div></div>`);
-  const go = el.querySelector('[data-synkgo]');
-  if (go) go.onclick = async () => {
-    const k = Number(go.dataset.synkgo);
+  const run = (go, list) => async () => {
+    const k = list.length;
     if (!confirm(`Skriva ${k} ändringar i dina kontakter? Synken lägger bara till, den tar inte bort något.`)) return;
+    list.forEach(s => skip.delete(stepKey(s)));
     go.disabled = true; go.textContent = 'Skriver …';
     const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]');
-    const r = await runSync(steps, k, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
+    const r = await runSync(list, k, { google: contact => api('saveContact', { contact }, true), apple: params => native('syncContact', params) },
       e => { log.push({ t: new Date().toISOString(), name: e.name, where: e.where, what: e.what, ok: e.ok, error: e.error || (e.skipped ? 'hoppades över: ' + e.skipped : undefined) }); if (e.skipped) skip.add(stepKey(e)); });
     localStorage.setItem('kc_synkSkip', JSON.stringify([...skip]));
     localStorage.setItem('kc_synkLog', JSON.stringify(log.slice(-2000)));
     toast(r.error ? `Stannade efter ${r.done.length}: ${r.error}` : `${r.done.length} ändringar skrivna`);
     syncFresh = 0; emit('render');
   };
+  const go = el.querySelector('[data-synkgo]'); if (go) go.onclick = run(go, steps.slice(0, Number(go.dataset.synkgo)));
+  const again = el.querySelector('[data-synkretry]'); if (again) again.onclick = run(again, skipped);
 }
 
 /** Nästa steg synken skulle ta, och knappen som skriver dem. Loggen visar vad som redan skrivits. */
-function writeBox(steps, max = 10) {
+function writeBox(steps, max = 10, skipped = []) {
   const log = JSON.parse(localStorage.getItem('kc_synkLog') || '[]').slice(-30).reverse();
   const k = Math.min(max, 10, steps.length);   // #/personer/synk/5 visar och skriver färre
   return `<div class="os-sec" style="display:block;margin-top:18px"><h3>Nästa ${k} ändringar</h3></div>
     <div class="plist">${steps.slice(0, k).map(s => `<div class="prow"><div class="main"><div class="title"><b>${esc(s.name)}</b></div><div class="sub">${esc(s.where)}: ${esc(s.what)}</div></div></div>`).join('') || '<div class="sub">Inget att skriva.</div>'}</div>
     ${k ? `<button class="btn solid" data-synkgo="${k}" style="margin:10px 0">Skriv de ${k} ändringarna</button>` : ''}
+    ${skipped.length ? `<div class="sub" style="margin-top:6px">${skipped.length} överhoppade: ${esc(skipped.map(s => s.name).join(', '))}</div><button class="btn" data-synkretry style="margin:6px 0">Försök igen med de ${skipped.length} överhoppade</button>` : ''}
     ${log.length ? `<details class="synkdet" style="margin:14px 0"><summary style="cursor:pointer;font-weight:600">Logg (${log.length} senaste)</summary><div class="plist" style="margin-top:8px">${log.map(e => `<div class="prow"><div class="main"><div class="title">${!e.ok ? '✕' : String(e.error || '').startsWith('hoppades') ? '–' : '✓'} <b>${esc(e.name)}</b></div><div class="sub">${esc(e.where)}: ${esc(e.what)} · ${esc(e.t.slice(0, 16).replace('T', ' '))}${e.error ? ' · ' + esc(e.error) : ''}</div></div></div>`).join('')}</div></details>` : ''}`;
 }
