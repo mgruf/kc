@@ -234,3 +234,20 @@ input.barname { position: absolute; left: 0; top: 0; height: 29px; z-index: 10; 
 .bands .secspan { position: absolute; top: 4px; bottom: 4px; right: auto; background: color-mix(in srgb, var(--c) 88%, transparent); color: #fff; font-size: 12px; font-weight: 650; line-height: 24px; white-space: nowrap; overflow: hidden; pointer-events: none; }
 .bands .secspan span { position: sticky; left: 0; padding: 0 8px; }
 .bar.sum:not(.ms) { visibility: hidden; } /* hopfälld sektion: blocket visar perioden */
+
+/* ---- lägg som uppgift ---- */
+.uppg { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 16px; background: rgba(20, 25, 35, .28); }
+.uppg form { width: min(480px, 100%); max-height: 100%; overflow: auto; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow-2); padding: 14px 16px 16px; }
+.uppg header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }
+.uppg .x { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 4px; }
+.uppg .lead { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.uppg .lead .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.uppg .lead .btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.uppg .urow { display: flex; gap: 8px; margin: 6px 0; }
+.uppg input { font: 13.5px var(--f); color: var(--ink); background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; min-width: 0; }
+.uppg input[type="text"] { flex: 1; }
+.uppg input:focus { outline: none; border-color: var(--focus); background: var(--surface); }
+.uppg .hint { margin: 8px 0 0; }
+.uppg .uerr { color: var(--accent); }
+.uppg footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+@media (max-width: 760px) { .uppg input { font-size: 16px; } }

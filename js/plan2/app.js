@@ -5,6 +5,7 @@
    Samma planark och regelmotor som den gamla vyn (plan.html), som finns kvar för resurser, mallar och budget. */
 import { toD, toS, addDays, schedule, calKey, workdaysBetween, duplicateTasks, removeTasks, newRow, uniqueId, baseName, STATUS_LABEL } from '../plan-engine.js';
 import { KC, readPlan, savePlan, sheetVersion, draft, demoPlan, normalize } from './io.js';
+import { openTaskForm } from './uppgift.js';
 
 // ---------- små hjälpare ----------
 const $ = s => document.querySelector(s);
@@ -418,7 +419,7 @@ function renderPanel() {
     p.innerHTML = `<header><b>${ids.length} faser markerade</b><button class="x" type="button" data-act="close" aria-label="Stäng">×</button></header>
       <div class="fld"><label>Färg</label>${swatches('')}</div>
       <p class="hint">Dra någon av dem för att flytta alla. Piltangenterna flyttar en dag, med Shift en vecka.</p>
-      <footer><button class="btn" type="button" data-act="dup">Duplicera</button><button class="btn danger" type="button" data-act="del">Ta bort</button></footer>`;
+      <footer><button class="btn" type="button" data-act="task" title="Lägg som uppgift i din Inbox">+ Uppgift</button><button class="btn" type="button" data-act="dup">Duplicera</button><button class="btn danger" type="button" data-act="del">Ta bort</button></footer>`;
     return;
   }
   const t = taskById(ids[0]); if (!t) { p.hidden = true; return; }
@@ -441,7 +442,7 @@ function renderPanel() {
       ${waiters.length ? `<div><span>Följs av</span>${waiters.map(x => `<button class="link" data-goto="${esc(x.id)}">${esc(label(x))}</button>`).join(', ')}</div>` : ''}
       ${d.lock ? `<div class="warn"><span>Marginal</span>${d.slack < 0 ? `ligger ${-d.slack} arbetsdagar efter` : `bara ${d.slack} arbetsdagar`}</div>` : ''}
     </div>
-    <footer><button class="btn" type="button" data-act="dup">Duplicera</button><button class="btn danger" type="button" data-act="del">Ta bort</button></footer>`;
+    <footer><button class="btn" type="button" data-act="task" title="Lägg som uppgift i din Inbox">+ Uppgift</button><button class="btn" type="button" data-act="dup">Duplicera</button><button class="btn danger" type="button" data-act="del">Ta bort</button></footer>`;
 }
 // egna färger: de senast valda sparas per enhet och visas efter standardfärgerna
 const ownColors = () => { const used = new Set(plan ? plan.tasks.map(t => t.color).filter(c => c && c[0] === '#') : []); (store('colors') || []).forEach(c => used.add(c)); return [...used].slice(0, 8); };
@@ -491,6 +492,7 @@ function onPanelClick(e) {
   if (act === 'close') { sel.clear(); render(); }
   else if (act === 'del') delSel();
   else if (act === 'dup') dupSel();
+  else if (act === 'task') taskSel();
   else if (act === 'lock') commit(() => { t.locked = true; }, `${label(t)} är låst. Den flyttas inte när du drar.`);
   else if (act === 'unlock') commit(() => { delete t.locked; });
   else if (act === 'ms') commit(() => { const d = sched.dates[t.id]; t.ms = true; t.type = 'fixed'; t.start = t.end = d.end; delete t.dur; delete t.hours; delete t.fs; delete t.fe; });
@@ -515,6 +517,13 @@ function delSel() {
   const n = ids.length;
   commit(() => { removeTasks(plan, ids); }, `Tog bort ${n === 1 ? label(taskById(ids[0]) || { name: 'fasen' }) : n + ' faser'}. Ångra med ${MOD}Z.`);
   sel.clear(); render();
+}
+/** Markerade faser → uppgifter i din Inbox (Google Tasks). Planen ändras inte. */
+function taskSel() {
+  if (mode !== 'sheet') { toast(mode === 'demo' ? 'Det här är en exempelplan. Öppna ett projekt för att lägga uppgifter.' : 'Planen är inte hämtad från arket, så uppgiften kan inte läggas till nu.'); return; }
+  const items = [...sel].map(taskById).filter(Boolean).map(t => { const d = sched.dates[t.id] || {}; return { name: label(t), section: t.group || '', start: d.start, end: d.end }; })
+    .filter(x => x.start).sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+  if (items.length) openTaskForm(items, { today, toast });
 }
 function dupSel() {
   const ids = [...sel]; if (!ids.length) return;
@@ -742,7 +751,7 @@ function onContext(e) {
     const id = bar.dataset.id; if (!sel.has(id)) select([id]);
     const t = taskById(id);
     showMenu(e, [{ k: 'rename', label: 'Byt namn', kbd: '↩' }, { html: `<div class="mrow">${swatches(t.color || '')}</div>` }, '-',
-      { k: 'dup', label: 'Duplicera', kbd: MOD + 'D' }, isMs(t) ? null : { k: 'ms', label: 'Gör till milstolpe' }, t.locked ? { k: 'unlock', label: 'Lås upp' } : t.type === 'fixed' ? { k: 'lock', label: 'Lås som hållpunkt' } : null, '-',
+      { k: 'task', label: sel.size > 1 ? `Lägg ${sel.size} som uppgifter …` : 'Lägg som uppgift …' }, { k: 'dup', label: 'Duplicera', kbd: MOD + 'D' }, isMs(t) ? null : { k: 'ms', label: 'Gör till milstolpe' }, t.locked ? { k: 'unlock', label: 'Lås upp' } : t.type === 'fixed' ? { k: 'lock', label: 'Lås som hållpunkt' } : null, '-',
       { k: 'del', label: sel.size > 1 ? `Ta bort ${sel.size} faser` : 'Ta bort', kbd: '⌫', danger: true }].filter(Boolean));
     return;
   }
@@ -761,6 +770,7 @@ function onMenu(e) {
   const k = b.dataset.k; const t = taskById([...sel][0]);
   if (k === 'rename' && t) renameBar(t.id);
   else if (k === 'dup') dupSel();
+  else if (k === 'task') taskSel();
   else if (k === 'del') delSel();
   else if (k === 'ms' && t) commit(() => { const d = sched.dates[t.id]; t.ms = true; t.type = 'fixed'; t.start = t.end = d.end; delete t.dur; delete t.hours; delete t.fs; delete t.fe; });
   else if (k === 'lock' && t) commit(() => { t.locked = true; });
