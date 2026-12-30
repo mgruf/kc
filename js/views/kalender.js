@@ -1,6 +1,7 @@
 /* KC – kalendern, byggd som Sikt: dag, vecka, månad och agenda; kalenderset; ihopslagning av dubbletter;
    snabbinmatning på svenska; snabbblock; dra-för-att-skapa; hitta tid; dölj helger; detaljpanel med karta och Anslut.
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
+import { shortUrl } from '../meet.js';
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
   events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
@@ -459,7 +460,7 @@ function monthHtml(r, date) {
 
 // ---------- detaljpanel ----------
 const CONF_RE = /https?:\/\/(?:[\w-]+\.)?(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com|[\w-]+\.webex\.com)\/[^\s<>"')]+/i;
-const confUrl = e => ((e.location || '') + ' ' + (e.description || '')).match(CONF_RE)?.[0] || null;
+const confUrl = e => e.meet || ((e.location || '') + ' ' + (e.description || '')).match(CONF_RE)?.[0] || null;
 const mappable = s => { const x = String(s || '').trim().toLowerCase(); return x.length > 2 && !x.startsWith('http') && !x.startsWith('www.') && !CONF_RE.test(x); };
 const enc = s => encodeURIComponent(String(s).trim());
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -478,7 +479,8 @@ function openDetail(e, anchor) {
     <div class="kd-when">${esc(when)}</div>
     ${tagOf(e) ? `<div class="kd-tags">${tagHtml(e.tags)}</div>` : ''}
     <div class="kd-cal">${esc(e._cals ? e._cals.join(' · ') : e.cal)}${e.recurring ? ' · återkommande' : ''}${!e.writable ? ' · läses bara' : ''}</div>
-    ${conf ? `<a class="btn solid kd-join" href="${esc(conf)}" target="_blank" rel="noopener">Anslut</a>` : ''}
+    ${conf ? `<a class="btn solid kd-join" href="${esc(conf)}" target="_blank" rel="noopener">Anslut</a>
+    <div class="vlink"><a class="vlink-u" href="${esc(conf)}" target="_blank" rel="noopener">${esc(shortUrl(conf))}</a><button type="button" class="btn small" data-vcopy="${esc(conf)}">Kopiera länk</button></div>` : ''}
     ${e.location ? `<div class="kd-loc"><div>${linkify(e.location)}</div>${mappable(e.location) ? `<div class="kd-maps"><a href="https://www.google.com/maps/search/?api=1&query=${enc(e.location)}" target="_blank" rel="noopener">Google Maps</a><a href="https://maps.apple.com/?q=${enc(e.location)}" target="_blank" rel="noopener">Apple Kartor</a><a href="https://www.google.com/maps/dir/?api=1&destination=${enc(e.location)}" target="_blank" rel="noopener">Vägbeskrivning</a></div>` : ''}</div>` : ''}
     ${e.description ? `<div class="kd-desc">${linkify(e.description.slice(0, 1200))}</div>` : ''}
     <div class="kd-act">${can ? '<button class="btn solid" data-kdedit>Redigera</button>' : '<button class="btn" data-kdedit>Visa</button>'}

@@ -4,8 +4,9 @@ import {
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
-  personByKey,
+  personByKey, videoOf,
 } from './core.js';
+import { ensureMeet, copyText, shortUrl } from './meet.js';
 import { afterComplete } from './recur.js';
 import { parseQuick } from './quickparse.js';
 import { icon } from './icons.js';
@@ -93,6 +94,7 @@ const DIALOGS = `
     <textarea id="eTitle" class="big-input grow" placeholder="Händelse" rows="1" required></textarea>
     <div class="ev-parse enew" id="eParse"></div>
     <div class="etpls ev-tpls enew" id="eTpls"></div>
+    <div class="vlink" id="eLink" hidden></div>
     <div class="props">
       <div class="prop ev-tid"><span class="pk">Tid</span><div class="pval">
         <div class="ev-sum" id="eSum"></div>
@@ -354,7 +356,7 @@ export function openEvent(id, start, preset = {}) {
   $('#eCancel').textContent = editable ? 'Avbryt' : 'Stäng';
   $('#eHint').textContent = isNew ? '' : editable ? e.cal : `${e.cal} · Läses bara härifrån.`;
   $('#eScope').hidden = !(editable && !isNew && e.recurring); $('#eScope').querySelector('[value=one]').checked = true; $('#eScopeHint').textContent = '';
-  $('#eMore').innerHTML = ''; MORE = null;
+  $('#eMore').innerHTML = ''; MORE = null; drawLink(isNew ? null : e);
   if (!isNew && e.calId && !String(e.id).startsWith('tmp')) loadMore(e);
   $('#eLinks').innerHTML = isNew ? '' : [
     `<a href="#/mote/${encodeURIComponent(e.id)}/${encodeURIComponent(e.start)}" data-closedlg>Mötessida</a>`,
@@ -364,6 +366,33 @@ export function openEvent(id, start, preset = {}) {
   $('#evDlg').showModal(); $$('#evDlg textarea.grow').forEach(growTitle); if (!isNew) calmFocus($('#evDlg'));
   if (isNew) setTimeout(() => { const i = $('#eTitle'); i.focus(); i.setSelectionRange(0, 0); }, 30);
 }
+// ---------- videolänken: syns i händelsen och direkt när den skapats, med Kopiera ----------
+const linkHtml = v => `<span class="vlink-k">${esc(v.kind)}</span><a class="vlink-u" href="${esc(v.url)}" target="_blank" rel="noopener" title="Anslut till ${esc(v.kind)}">${esc(shortUrl(v.url))}</a><button type="button" class="btn small solid" data-vcopy="${esc(v.url)}">Kopiera länk</button>`;
+/** Efter att en händelse skapats: se till att Meet-länken finns, visa den, och säg till om inbjudan inte gick ut. */
+async function afterCreate(p, r, ev) {
+  // Äldre Kod.gs svarar utan `invited` och har då inte bjudit in någon.
+  const noInvite = p.guests && r?.invited == null ? `<p>Inbjudan skickades inte till ${esc(p.guests.split(',').join(', '))}. Öppna händelsen och tryck Bjud in.</p>` : '';
+  if (!p.meet) { if (noInvite) linkCard(p.title, noInvite); return; }
+  try {
+    const url = await ensureMeet(api, { calendarId: r.calId || ev.calId, id: r.id, start: ev.start, src: ev._src }, r.meet);
+    ev.meet = url; linkCard(p.title, `<div class="vlink">${linkHtml({ kind: 'Meet', url })}</div>${noInvite}`);
+  } catch (err) { linkCard(p.title, `<p>Händelsen är sparad, men Meet-länken gick inte att skapa (${esc(err.message)}). Öppna händelsen och tryck Lägg till Google Meet.</p>${noInvite}`); }
+}
+function drawLink(e) { const v = e && videoOf(e), b = $('#eLink'); b.hidden = !v; b.innerHTML = v ? linkHtml(v) : ''; }
+/** Ruta som ligger kvar tills man stänger den: länken till mötet man just skapade, eller vad som gick fel. */
+function linkCard(title, body) {
+  $('#vCard')?.remove();
+  const c = document.createElement('div'); c.id = 'vCard'; c.className = 'vcard'; c.setAttribute('role', 'status');
+  c.innerHTML = `<div class="vcard-t"><b>${esc(title)}</b><button type="button" data-vclose aria-label="Stäng">✕</button></div>${body}`;
+  document.body.appendChild(c);
+}
+document.addEventListener('click', async ev => {
+  if (ev.target.closest('[data-vclose]')) return $('#vCard')?.remove();
+  const b = ev.target.closest('[data-vcopy]'); if (!b) return;
+  ev.preventDefault();
+  const ok = await copyText(b.dataset.vcopy, b.parentElement);
+  b.textContent = ok ? 'Kopierad ✓' : 'Markera och kopiera'; setTimeout(() => { b.textContent = 'Kopiera länk'; }, 1800);
+});
 // ---------- deltagare, svar, Meet (Kalender 2) ----------
 let MORE = null;
 const RESP = { accepted: ['✓', 'Ja'], tentative: ['?', 'Kanske'], declined: ['✕', 'Nej'], needsAction: ['·', 'Inte svarat'] };
@@ -379,10 +408,11 @@ async function loadMore(e) {
     const m = await moreFor(e);
     if (EVENT !== e) return;
     if (!m.found) { box.innerHTML = ''; return; }
+    if (m.meet) { e.meet = m.meet; drawLink(e); }
     const ppl = (m.attendees || []).filter(a => !a.self || !m.organizer?.self);
     const others = (m.attendees || []).filter(a => !a.self);
     box.innerHTML = [
-      m.meet ? `<a class="btn small emeet" href="${esc(m.meet)}" target="_blank" rel="noopener">Anslut till Meet</a>` : (e.writable && (!m.organizer || m.organizer.self) ? `<button type="button" class="btn small emeet" data-addmeet>Lägg till Google Meet</button>` : ''),
+      m.meet ? '' : (e.writable && (!m.organizer || m.organizer.self) ? `<button type="button" class="btn small emeet" data-addmeet>Lägg till Google Meet</button>` : ''),
       m.myStatus && !m.organizer?.self ? `<div class="ersvp"><span>Svara:</span>${['accepted', 'tentative', 'declined'].map(st => `<button type="button" class="chip ${m.myStatus === st ? 'on' : ''}" data-rsvp="${st}">${RESP[st][1]}</button>`).join('')}</div>` : '',
       others.length ? `<div class="eppl">${m.organizer && !m.organizer.self ? `<div class="sub">Arrangör: ${esc(m.organizer.name || m.organizer.email)}</div>` : ''}${others.slice(0, 12).map(a => `<span class="eat r-${esc(a.response)}" title="${esc(a.email)} · ${esc(RESP[a.response]?.[1] || '')}"><i>${RESP[a.response]?.[0] || '·'}</i>${esc(a.name || a.email.split('@')[0])}</span>`).join('')}${others.length > 12 ? `<span class="sub">+${others.length - 12} till</span>` : ''}</div>` : '',
       e.writable && m.canInvite && (!m.organizer || m.organizer.self) ? `<div class="einv"><input id="eInvite" placeholder="Bjud in – e-post, flera med komma" autocomplete="off"><button type="button" class="btn small" data-invite>Bjud in</button></div>` : '',
@@ -400,8 +430,8 @@ document.addEventListener('click', async ev => {
       toast('Svar skickat: ' + RESP[b.dataset.rsvp][1]); MORE = null; loadMore(e);
     } else if (b.hasAttribute('data-addmeet')) {
       b.disabled = true; b.textContent = 'Skapar…';
-      const r = await api('addMeet', { calendarId: e.calId, eventId: m.eventId }, true, e._src);
-      toast(r.meet ? 'Meet-länk tillagd' : 'Klart'); MORE = null; loadMore(e);
+      e.meet = await ensureMeet(api, { calendarId: e.calId, id: e.id, start: e.start, src: e._src });
+      if (EVENT === e) drawLink(e); MORE = null; loadMore(e); emit('render');
     } else if (b.hasAttribute('data-invite')) {
       const emails = $('#eInvite').value.split(/[,;\s]+/).filter(x => /@/.test(x)); if (!emails.length) return toast('Skriv en e-postadress');
       const notify = confirm(`Bjuda in ${emails.join(', ')}?\n\nOK = Google skickar inbjudan nu. Avbryt = lägg till utan att skicka.`);
@@ -409,7 +439,7 @@ document.addEventListener('click', async ev => {
       const r = await api('invite', { calendarId: e.calId, eventId: m.eventId, emails, notify }, true, e._src);
       toast(r.added ? `${r.added} inbjuden${notify ? ' – inbjudan skickad' : ''}` : 'Fanns redan'); MORE = null; loadMore(e);
     }
-  } catch (err) { b.disabled = false; toast('Gick inte – ' + err.message); }
+  } catch (err) { b.disabled = false; if (b.hasAttribute('data-addmeet')) b.textContent = `Gick inte (${err.message}) – försök igen`; toast('Gick inte – ' + err.message); }
 });
 
 /** Nästa halvtimme idag (minst 15 min fram), annars 09:00. */
@@ -733,6 +763,9 @@ function bindEvent() {
     if (!e.id && EVP?.recur && !/Upprepas/.test(p.description)) p.description = [`Upprepas ${EVP.recur} – ställ in upprepningen i Google Kalender.`, p.description].filter(Boolean).join('\n\n');
     if (allDay) { p.endDate = $('#eEndDate').value > date ? $('#eEndDate').value : ''; }
     else { p.time = $('#eStart').value; p.endTime = $('#eEnd').value; if (p.endTime <= p.time) p.endDate = ymd(addDays(parseYmd(date), 1)); }
+    if (!e.id && $('#evForm [data-evid].on')?.dataset.evid === 'meet' && $('#eCal').selectedOptions[0]?.dataset.src === 'apple') {
+      $('#eHint').textContent = 'Google Meet går bara i en Google-kalender. Byt kalender ovan och spara igen.'; $('#eHint').scrollIntoView({ block: 'nearest' }); return;
+    }
     $('#evDlg').close();
     if (!e.id) {
       const opt = $('#eCal').selectedOptions[0];
@@ -751,7 +784,7 @@ function bindEvent() {
       const tmp = { id: 'tmp' + Date.now(), calId: $('#eCal').value, cal: cal?.name || '', _src: opt?.dataset.src || 'jobb', mode: cal?.mode || S.mode, title: p.title, location: p.location || '', allDay, writable: true, pending: true, tags: (p.title.match(TAG_RE) || []).map(x => x.toUpperCase()),
         start: allDay ? date : new Date(`${date}T${p.time}`).toISOString(), end: allDay ? ymd(addDays(parseYmd(p.endDate || date), 1)) : new Date(`${p.endDate || date}T${p.endTime}`).toISOString() };
       S.data.events.push(tmp); emit('render');
-      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast([`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}`, r?.meet ? 'med Meet-länk' : p.meet ? 'Meet saknas – uppdatera Kod.gs' : '', r?.invited ? `inbjudan skickad till ${r.invited}` : '', r?.skippedSelf ? 'du är arrangör, så Google skickar ingen inbjudan till dig själv' : ''].filter(Boolean).join(' · ')); refresh(); }
+      try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast([`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}`, p.meet ? 'skapar Meet-länk…' : '', r?.invited ? `inbjudan skickad till ${r.invited}` : '', r?.skippedSelf ? 'du är arrangör, så Google skickar ingen inbjudan till dig själv' : ''].filter(Boolean).join(' · ')); if (p.meet || p.guests) await afterCreate(p, r, tmp); refresh(); }
       catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
       return;
     }
