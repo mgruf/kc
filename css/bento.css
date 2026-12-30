@@ -1813,3 +1813,19 @@ body.cl-open .tpms { left: calc(50% - var(--clw) / 2); }
 /* Valt och primärknappar i mörkt: MailPros valda yta #414146 med vit text i stället för vitt. */
 :root.dark :is(.ik2-tile.on, .v-kalender .ksetbar > button.on, .btn.solid) { background: #414146 !important; color: #F7F7FA !important; border-color: transparent !important; box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.08) !important; }
 :root.dark .ik2-tile.on * { color: #F7F7FA !important; }
+
+/* Videolänken i en händelse och rutan efter att ett möte skapats: hela länken syns och går att kopiera. */
+.vlink { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--seg-bg, rgba(0,0,0,.06)); }
+.vlink[hidden] { display: none; }
+.vlink-k { flex: none; color: var(--ink-3); font-size: 12.5px; }
+.vlink-u { flex: 1; min-width: 0; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.vlink .btn { flex: none; }
+.vcard { position: fixed; z-index: 61; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: #FDFDFE; color: var(--ink); box-shadow: 0 18px 48px rgba(0,0,0,.22), 0 0 0 1px var(--hair, rgba(18,18,20,.12)); }
+.vcard-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard-t button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); font-size: 14px; }
+.vcard p { margin: 0; font-size: 14px; line-height: 1.45; }
+@media (max-width: 899px) { .vcard { right: 16px; bottom: calc(var(--tabh, 60px) + env(safe-area-inset-bottom) + 20px); } }
+:root.dark .vcard { background: #242428; }
+@media (max-width: 899px) { .vlink-k { display: none; } .vlink-u { font-size: 13.5px; } }
+.kdetail .vlink { margin: 8px 0; }
+.kdetail .vlink-u { font-size: 13px; }

@@ -42,7 +42,7 @@ export function render(el, args) {
   const when = e.allDay ? 'Heldag' : `${hhmm(e.start)}–${hhmm(e.end)}`;
   const desc = det?.description ?? e.description ?? '';
   const loc = det?.location ?? e.location ?? '';
-  const video = (VIDEO_RE.exec(loc + ' ' + desc) || [])[1];
+  const video = e.meet || (VIDEO_RE.exec(loc + ' ' + desc) || [])[1];
   const isPast = !e.allDay ? new Date(e.end) < new Date() : day < todayStr();
   const m = mode[key] || (isPast ? 'efter' : 'fore');
   const tag = (e.tags || []).find(t => !isDateTag(t) && t !== '#PRIVAT') || '';
@@ -74,7 +74,7 @@ export function render(el, args) {
       ${loc && !/^https?:/.test(loc) ? `<div class="mt-loc"><span>${esc(loc)}</span><a href="${esc(mapsUrl(loc))}" target="_blank" rel="noopener">Google Maps</a><a href="${esc(appleMaps(loc))}" target="_blank" rel="noopener">Apple Kartor</a></div>` : ''}
     </div>
     <div class="mt-act">
-      ${video ? `<a class="btn solid" href="${esc(video)}" target="_blank" rel="noopener">Anslut</a>` : ''}
+      ${video ? `<a class="btn solid" href="${esc(video)}" target="_blank" rel="noopener">Anslut</a><button type="button" class="btn" data-vcopy="${esc(video)}">Kopiera länk</button>` : ''}
       <button class="btn" data-mt-note>Mötesanteckning</button>
       <button class="btn" data-mt-task>+ Uppgift</button>
       <button class="btn" data-mt-edit>Redigera</button>
