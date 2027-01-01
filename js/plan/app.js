@@ -50,7 +50,7 @@ function kcSnap(id, tab, fresh) {
   const old = !fresh && id !== REG_ID && !staleShown ? lsGet(k) : null;
   if (old && old.sheets && Date.now() - Date.parse(old.readAt || 0) < 14 * 864e5) {
     staleShown = true; showingCopy = true; ent.old = old;
-    p.then(d => { showingCopy = false; if (dirty && ui.autosave) { setTimeout(() => saveToSheet(true), 500); return; } if (String(d.version) !== String(old.version)) { snapCache[k] = { t: Date.now(), p: Promise.resolve(d) }; loadFromSheet(false, true); } else { source = { kind: 'sheet', at: nowStamp() }; renderSource(); } }, () => { showingCopy = false; renderSource(); });
+    p.then(d => { showingCopy = false; if (dirty && ui.autosave) { setTimeout(() => saveToSheet(true), 500); return; } if (String(d.version) !== String(old.version)) { snapCache[k] = { t: Date.now(), p: Promise.resolve(d) }; loadFromSheet(false, true); } else { source = { kind: 'sheet', at: nowStamp() }; renderSource(); } }, () => { showingCopy = false; staleNote = 'Kunde inte hämta en färsk version. Det här är den senaste kopian.'; renderSource(); });
     return Promise.resolve(old);
   }
   return p;
@@ -234,7 +234,8 @@ function renderSource() {
   $('#title').textContent = plan.meta.title || cur.name || (view === 'pf' ? 'Alla projekt' : 'Produktionsplan');
   let s = source.kind === 'sheet'
     ? (showingCopy ? `<span class="dot"></span> ${sheetLink} · senaste kopian, hämtar färsk…` : `<span class="dot live"></span> ${sheetLink} · hämtad ${esc(source.at)}`)
-    : source.kind === 'loading' ? (cur.tag ? `<span class="dot"></span> Hämtar planen…` : '') : `<span class="dot"></span> ${esc(source.at || '')}`;
+    : source.kind === 'loading' ? (cur.tag ? `<span class="dot"></span> Hämtar planen…` : '')
+    : source.kind === 'error' ? `<span class="dot dirty"></span> ${esc(source.msg)} <button class="linkbtn" type="button" id="btnRetry">Försök igen</button>` : `<span class="dot"></span> ${esc(source.at || '')}`;
   if (dirty) s += ` · <span class="dot dirty"></span> Osparade ändringar${ui.autosave && mcp && source.kind === 'sheet' ? ' – sparas strax' : ''} <button class="linkbtn" type="button" id="btnReset">Återställ</button>`;
   s += draftHtml();
   if (staleNote) s += `<div class="nosave">${esc(staleNote)}</div>`;
@@ -1457,6 +1458,7 @@ function wire() {
     select([t.id], { open: true });
   });
   $('#btnLoad').addEventListener('click', () => loadFromSheet(true));
+  $('#source').addEventListener('click', e => { if (e.target.id !== 'btnRetry') return; source = { kind: 'loading', at: '' }; renderSource(); dropSnap(cur.id); loadFromSheet(true); });
   $('#btnSave').addEventListener('click', () => saveToSheet(false));
 
 }
@@ -1495,7 +1497,11 @@ async function loadFromSheet(user, force) {
     undoStack.length = 0; redoStack.length = 0; checkDraft();
     if (view === 'pf') renderPortfolio();
     return true;
-  } catch (err) { if (user) toast(mcpError(err, 'hämta planen')); return false; }
+  } catch (err) {
+    const msg = mcpError(err, 'hämta planen');
+    if (source.kind !== 'sheet') { source = { kind: 'error', msg }; renderSource(); }   // säg vad som är fel i stället för att stå kvar på Hämtar
+    if (user) toast(msg); return false;
+  }
   finally { btn.textContent = 'Hämta från Sheet'; btn.disabled = !mcp; }
 }
 function pad(rows, n, w) { const out = rows.slice(); while (out.length < n) out.push(new Array(w).fill('')); return out.map(r => { const x = r.slice(); while (x.length < w) x.push(''); return x; }); }
