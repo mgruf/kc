@@ -10,9 +10,10 @@ const recur = await import('../js/recur.js');
 
 const TODAY = '2026-12-21';
 const task = (id, title, x = {}) => ({ id, title, notes: '', due: null, listId: 'l1', list: 'Mina uppgifter', tags: (title.toUpperCase().match(/#[A-ZÅÄÖ0-9_-]+/g) || []), waiting: false, position: id, ...x });
-let db, calls, down;
+let db, calls, down, reads, kcn;
 beforeEach(() => {
-  calls = []; down = {};
+  calls = []; down = {}; reads = [];
+  kcn = { jobb: [], privat: [] };
   db = {
     jobb: {
       ok: true, today: TODAY, layouts: {}, doneTasks: [{ id: 'd1', title: 'Gammal #JF5', listId: 'l1', list: 'Mina uppgifter', completed: '2026-12-20T10:00:00Z', tags: ['#JF5'] }],
@@ -42,6 +43,14 @@ globalThis.fetch = async (url, init = {}) => {
   if (down[acc]) return new Response('<html>Too many simultaneous</html>');
   if (action === 'data') return Response.json(db[acc]);
   if (action === 'contacts') return Response.json({ ok: true, contacts: [{ name: 'Bo Ek', emails: ['bo@x.se'] }, { name: 'Bo Alm', emails: ['alm@x.se'] }, { name: 'Utan Mejl', emails: [] }] });
+  if (['notesList', 'noteGet', 'notesSearch', 'note'].includes(action)) {
+    reads.push([acc, action, p.id ?? p.q]);
+    if (down.notes === acc) return Response.json({ ok: false, error: 'trasigt' });
+    if (action === 'notesList') return Response.json({ ok: true, folders: [], notes: kcn[acc].map(({ content, ...n }) => n) });
+    if (action === 'notesSearch') return Response.json({ ok: true, ids: kcn[acc].filter(n => n.content.toLowerCase().includes(p.q)).map(n => n.id) });
+    if (action === 'noteGet') return Response.json({ ok: true, ...kcn[acc].find(n => n.id === p.id) });
+    return Response.json({ ok: true, note: db[acc].notes.find(n => n.id === p.id) });
+  }
   calls.push({ acc, action, ...p });
   if (action === 'addTask') return Response.json({ ok: true, id: 'ny', listId: p.listId || 'in', list: p.listId === 'w' ? '⏳ Väntar på' : '📥 INBOX' });
   return Response.json({ ok: true, id: p.newListId ? 'flyttad' : p.taskId, listId: p.newListId || p.listId });
@@ -68,7 +77,7 @@ test('bara ägaren släpps in', async () => {
 test('initialize, tools/list och notiser', async () => {
   const i = await rpc('initialize', { protocolVersion: '2025-06-18' });
   assert.equal(i.result.protocolVersion, '2025-06-18');
-  assert.equal((await rpc('tools/list')).result.tools.length, 6);
+  assert.equal((await rpc('tools/list')).result.tools.length, 10);
   assert.equal((await req({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
   assert.equal((await rpc('tools/call', { name: 'delete_task' })).error.code, -32602);
 });
@@ -162,4 +171,84 @@ test('upprepning tar slut', () => {
 test('en egenskap kan inte smuggla in fler rader', () => {
   assert.equal(setMeta('Hej', 'Kontakt', 'A\nStatus: Fokus'), 'Hej\nKontakt: A Status: Fokus');
   assert.equal(withBody('Gammal\nStatus: Fokus', 'Ny\nStatus: Nästa'), 'Ny\nStatus: Nästa');
+});
+
+/** Anteckningar, beslut och samlingar med låtsasdata. */
+const withNotes = async () => {
+  kcn.jobb = [
+    { id: 'n1', title: 'Klippmöte', folder: 'Möten', modified: '2026-12-18T10:00:00Z', excerpt: 'Vi pratade', tags: ['jf5'], content: 'Vi pratade om slutscenen.\n```ritning\n{"x":1}\n```\nKlart.' },
+    { id: 'n2', title: 'Hemligt', folder: '', modified: '2026-12-19T10:00:00Z', excerpt: 'Låst anteckning', tags: [], lock: true, content: '```kclock\nslutscenen' },
+    { id: 'n3', title: 'Nylåst', folder: '', modified: '2026-12-01T10:00:00Z', excerpt: 'gammalt utdrag', tags: [], content: '```kclock\nkrypterat' },
+  ];
+  kcn.privat = [{ id: 'p1', title: 'Semester', folder: 'Resor', modified: '2026-12-10T10:00:00Z', excerpt: 'Packa', tags: [], content: 'x'.repeat(20_005) }];
+  db.jobb.notes = [
+    { id: 'a1', title: 'Idé till öppning', folder: 'Manus', modified: '2026-12-20T10:00:00Z', excerpt: 'Börja i regn', tags: ['#JF5'], mode: 'jobb' },
+    { id: 'a2', title: 'Dagbok', folder: 'Privat', modified: '2026-12-21T10:00:00Z', excerpt: 'ska inte synas', tags: [], mode: 'privat' },
+  ];
+  db.jobb.projects[1] = { ...db.jobb.projects[1], phase: 'Utveckling', driveUrl: 'https://drive.test/x', budget: { total: 123 } };
+  db.jobb.summaries = { '#JF5': 'Väntar på besked.' };
+  db.jobb.collections = [
+    { name: 'Beslut', fields: [{ name: 'Beslut', type: 'text' }, { name: 'Projekt', type: 'projekt' }, { name: 'Datum', type: 'datum' }, { name: 'Varför', type: 'lång' }], rows: [
+      { _id: 'r1', Beslut: 'Tre filmer', Projekt: '#JF5', Datum: '2026-11-20', Varför: '' },
+      { _id: 'r2', Beslut: 'Ny slutscen', Projekt: 'JF5', Datum: '2026-12-16', Varför: 'Rörde inte' },
+      { _id: 'r3', Beslut: 'Byt lokal', Projekt: '#JF4', Datum: '2026-10-01', Varför: 'Nämner #JF5' },
+    ] },
+    { name: 'Platser', fields: [{ name: 'Namn', type: 'text' }], rows: [{ _id: 'x', Namn: 'Kajen #JF5' }, { _id: 'y', Namn: 'Torget' }] },
+  ];
+  await fresh();
+};
+test('sök anteckningar', async () => {
+  await withNotes();
+  const all = await call('search_notes');
+  assert.deepEqual(all.notes.map(n => n.id), ['apple:jobb:a2', 'apple:jobb:a1', 'kc:jobb:n2', 'kc:jobb:n1', 'kc:privat:p1', 'kc:jobb:n3']);
+  assert.doesNotMatch(JSON.stringify(all), /ska inte synas/);
+  assert.equal(all.notes[0].account, 'privat');
+  const hit = await call('search_notes', { search: 'slutscenen' });   // i texten, inte i utdraget, och aldrig i en låst
+  assert.deepEqual(hit.notes.map(n => n.id), ['kc:jobb:n1']);
+  assert.deepEqual((await call('search_notes', { project: 'jf5' })).notes.map(n => n.id), ['apple:jobb:a1', 'kc:jobb:n1']);
+  assert.deepEqual((await call('search_notes', { account: 'privat', folder: 'res' })).notes.map(n => n.id), ['kc:privat:p1']);
+  assert.doesNotMatch(JSON.stringify(await call('search_notes', { account: 'jobb' })), /Dagbok/);
+  down.notes = 'privat';
+  assert.match((await call('search_notes', { search: 'regn' })).warning, /kontot privat/);
+});
+test('läs en anteckning, men aldrig en låst eller en främmande fil', async () => {
+  await withNotes();
+  assert.equal((await call('get_note', { id: 'kc:jobb:n1' })).text, 'Vi pratade om slutscenen.\n[ritning]\nKlart.');
+  assert.equal((await call('get_note', { id: 'apple:jobb:a1' })).text, 'Börja i regn');
+  const long = await call('get_note', { id: 'kc:privat:p1' });
+  assert.deepEqual([long.text.length, long.next_offset, long.length], [20_000, 20_000, 20_005]);
+  assert.equal((await call('get_note', { id: 'kc:privat:p1', offset: 20_000 })).text, 'x'.repeat(5));
+  for (const id of ['kc:jobb:n2', 'kc:jobb:n3', 'apple:jobb:a2']) {
+    const r = await call('get_note', { id });
+    assert.equal(r.text, undefined); assert.match(r.note, /låst|privat/); assert.doesNotMatch(JSON.stringify(r), /slutscenen|krypterat|ska inte synas/);
+  }
+  reads = [];
+  for (const id of ['kc:jobb:annanFil', 'kc:privat:n1', 'n1', 'kc:annat:n1']) await assert.rejects(call('get_note', { id }), /Hittar ingen anteckning/);
+  assert.ok(!reads.some(r => r[1] === 'noteGet'), 'en okänd fil får aldrig öppnas');
+});
+test('projekt', async () => {
+  await withNotes();
+  const p = await call('get_project', { project: 'Johan Falk S5' });
+  assert.deepEqual([p.tag, p.phase, p.summary, p.open_tasks], ['#JF5', 'Utveckling', 'Väntar på besked.', 1]);
+  assert.deepEqual(p.decisions.map(d => d.Beslut), ['Ny slutscen', 'Tre filmer']);
+  assert.deepEqual(p.notes.map(n => n.id), ['apple:jobb:a1', 'kc:jobb:n1']);
+  assert.deepEqual(p.collections, [{ name: 'Platser', account: 'jobb', rows: 1 }]);
+  assert.equal(p.budget, undefined);
+  assert.deepEqual((await call('get_project')).projects.map(x => [x.tag, x.open_tasks]), [['#JF4', 1], ['#JF5', 1]]);
+});
+test('samlingar', async () => {
+  await withNotes();
+  assert.deepEqual((await call('query_collection')).collections.map(c => [c.name, c.rows]), [['Beslut', 3], ['Platser', 2]]);
+  const r = await call('query_collection', { collection: 'beslut', from: '2026-11-01', search: 'rörde SLUTSCEN' });
+  assert.deepEqual(r.rows, [{ account: 'jobb', Beslut: 'Ny slutscen', Projekt: 'JF5', Datum: '2026-12-16', Varför: 'Rörde inte' }]);
+  assert.equal((await call('query_collection', { collection: 'Beslut', project: '#JF5' })).count, 2);
+  await assert.rejects(call('query_collection', { collection: 'Platser', from: '2026-01-01' }), /inget datumfält/);
+  await assert.rejects(call('query_collection', { collection: 'Recept' }), /Finns: Beslut, Platser/);
+});
+test('läsverktygen ändrar inget', async () => {
+  await withNotes();
+  const { tools } = (await rpc('tools/list')).result;
+  for (const n of ['search_notes', 'get_note', 'get_project', 'query_collection']) assert.equal(tools.find(t => t.name === n).annotations.readOnlyHint, true);
+  await call('search_notes', { search: 'x' }); await call('get_note', { id: 'kc:jobb:n1' }); await call('get_project', { project: 'jf5' }); await call('query_collection', { collection: 'Beslut' });
+  assert.deepEqual(calls, []);
 });

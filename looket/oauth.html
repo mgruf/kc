@@ -66,13 +66,13 @@
   </section>
 
   <section id="step-consent" hidden>
-    <h1><span id="client-name">AI:n</span> vill komma åt din garderob<span id="kc-title" hidden> och dina uppgifter i KC</span></h1>
+    <h1><span id="client-name">AI:n</span> vill komma åt din garderob<span id="kc-title" hidden> och KC</span></h1>
     <p id="who"></p>
     <ul class="perm">
       <li>Se dina plagg, bilder, stilprofil och önskelista</li>
       <li>Spara outfits, anteckningar och önskningar</li>
       <li>Spara det den vet om dig under "Om mig", när du säger ja</li>
-      <li id="kc-perm" hidden>Läsa, skapa, ändra och klarmarkera dina uppgifter i KC</li>
+      <li id="kc-perm" hidden>Läsa, skapa, ändra och klarmarkera dina uppgifter i KC, och läsa anteckningar, projekt och samlingar</li>
       <li class="no">Den kan inte radera något</li>
     </ul>
     <button class="primary" id="approve" type="button">Godkänn</button>
@@ -107,7 +107,7 @@
     return data;
   }
 
-  // Ägaren till KC når även sina uppgifter med samma inloggning. Det ska synas innan man godkänner.
+  // Ägaren till KC når även sina uppgifter och anteckningar med samma inloggning. Det ska synas innan man godkänner.
   async function showKc() {
     const kc = await call("/functions/v1/kc-mcp/access").catch(() => null);
     $("kc-title").hidden = $("kc-perm").hidden = !(kc && kc.tasks);
