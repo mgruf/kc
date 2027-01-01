@@ -52,6 +52,8 @@
 :root.mob .tabs .mic { display: block; height: 23px; }
 :root.mob .tabs .mlb { display: block; font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: -.01em; }
 :root.mob .tabs .on .mlb { font-weight: 700; }
+:root.v3.mob #tabs .mic, :root.v3.mob #tabs .mic .mi { color: var(--ic, currentColor) !important; }   /* samma färger som i Snabbval: sol orange, kalender röd, uppgifter blå, anteckningar gul */
+:root.v3.mob.dark #tabs .mic, :root.v3.mob.dark #tabs .mic .mi { color: color-mix(in srgb, var(--ic, currentColor) 80%, #fff) !important; }
 :root.v3.mob .tab-plus { display: grid !important; width: 50px !important; height: 52px !important; margin: 0 0 0 4px !important; border-radius: 15px !important; background: var(--m-inv) !important; color: var(--m-inv-ink) !important; box-shadow: none !important; }
 :root.mob.mob-vecka .tabs { display: none !important; }
 :root.v3.mob body:has(.v-kalender) .tabs { display: flex !important; }
