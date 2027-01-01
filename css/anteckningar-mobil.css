@@ -97,6 +97,18 @@
   :root.v3 :is(.kn-host, .kn-scroll > .kne-ro, .kn-back) { padding-left: 20px; padding-right: 20px; }
   :root.v3 .kn-date { font-size: 13px; padding: 0 16px 10px; }
   :root.v3 .kne-doc { font-size: 17px; line-height: 1.47; min-height: 55vh; }
+  /* Innehållsförteckning och rubrikernas handtag: fingerstora, och handtagen alltid framme men svaga. */
+  :root.v3 .kne-toc { left: 20px; right: 20px; }
+  :root.v3 .kne-toch button { height: 36px; font-size: 14px; }
+  :root.v3 .kne-tl { min-height: 42px; font-size: 16.5px; }
+  :root.v3 .kne-tl:not([data-l="0"]) { font-size: 15.5px; }
+  :root.v3 .kne-tg { width: 44px; height: 42px; margin-right: -12px; opacity: .45; }
+  :root.v3 .kne-hc { left: auto; right: 6px; width: 40px; opacity: 1; }
+  :root.v3 .kne-hc.folded .kne-hg { visibility: visible; color: var(--kn-y); opacity: 1; }
+  :root.v3 .kne-hf { display: none; }
+  :root.v3 .kne-hg { width: 40px; height: 40px; opacity: .4; }
+  :root.v3 .kne-doc > :is(h1, h2, h3):not(:first-child) { padding-right: 34px; scroll-margin-top: 64px; }
+  :root.v3 .kne-doc > .folded::after { content: " …"; color: var(--ink-3); }
   :root.v3 .kne-doc h1 { font-size: 28px; }
   :root.v3 .kne-doc h2 { font-size: 22px; }
   :root.v3 .kne-doc h3 { font-size: 18px; }

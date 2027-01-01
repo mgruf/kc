@@ -154,19 +154,21 @@ export async function searchText(q) {
 
 // ---------- bilder ----------
 const IMG = new Map();
+/** En fil från Drive som blob. Enhetens cache används om den finns, men får aldrig stoppa hämtningen. */
+async function fileBlob(src, id) {
+  let cache = null; try { cache = await caches.open('kc-bilder'); const h = await cache.match('/kc-bild/' + id); if (h) { const b = await h.blob(); if (b.size) return b; } } catch {}
+  const r = await api('noteImageGet', { id }, false, src);
+  if (!r.data) throw new Error('filen är tom');
+  const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const blob = new Blob([u8], { type: r.mime });
+  try { await cache?.put('/kc-bild/' + id, new Response(blob)); } catch {}
+  return blob;
+}
 export async function imageUrl(src, id) {
   if (IMG.has(id)) return IMG.get(id);
-  try {
-    const cache = await caches.open('kc-bilder');
-    const hit = await cache.match('/kc-bild/' + id);
-    if (hit) { const u = URL.createObjectURL(await hit.blob()); IMG.set(id, u); return u; }
-    const r = await api('noteImageGet', { id }, false, src);
-    const bin = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
-    const blob = new Blob([bin], { type: r.mime });
-    await cache.put('/kc-bild/' + id, new Response(blob));
-    const u = URL.createObjectURL(blob); IMG.set(id, u); return u;
-  } catch { return ''; }
+  try { const u = URL.createObjectURL(await fileBlob(src, id)); IMG.set(id, u); return u; } catch { return ''; }
 }
+export const fileBytes = (src, id) => fileBlob(src, id).then(b => b.arrayBuffer());
 /** Förminskar och laddar upp en bild. Returnerar bildens id. */
 export async function uploadImage(src, file) {
   const img = await createImageBitmap(file);
