@@ -13,7 +13,7 @@ const TYPES = [['text', 'Text'], ['lång', 'Lång text'], ['datum', 'Datum'], ['
 const TEMPLATES = {
   Platser: [['Namn', 'text'], ['Projekt', 'projekt'], ['Status', 'val', 'Förslag,Rekad,Vald,Bokad,Avbokad'], ['Adress', 'text'], ['Kontakt', 'person'], ['Rekdatum', 'datum'], ['Länk', 'länk'], ['Anteckning', 'lång']],
   Leverantörer: [['Namn', 'text'], ['Typ', 'val', 'Postproduktion,Utrustning,Transport,Catering,Studio,VFX,Ljud,Övrigt'], ['Projekt', 'projekt'], ['Kontakt', 'person'], ['Telefon', 'text'], ['Avtal', 'länk'], ['Anteckning', 'lång']],
-  Beslut: [['Beslut', 'text'], ['Projekt', 'projekt'], ['Datum', 'datum'], ['Varför', 'lång'], ['Vem', 'person'], ['Status', 'val', 'Gäller,Ändrat,Upphävt']],
+  Beslut: [['Beslut', 'text'], ['Projekt', 'projekt'], ['Datum', 'datum'], ['Varför', 'lång'], ['Vem', 'person'], ['Status', 'val', 'Gäller,Ändrat,Upphävt'], ['Förväntan', 'lång'], ['Följs upp', 'datum'], ['Utfall', 'lång']],
   Utrustning: [['Namn', 'text'], ['Projekt', 'projekt'], ['Typ', 'val', 'Kamera,Ljus,Grip,Ljud,Fordon,Övrigt'], ['Leverantör', 'text'], ['Från', 'datum'], ['Till', 'datum'], ['Kostnad', 'tal'], ['Bokad', 'kryss'], ['Anteckning', 'lång']],
   Tom: [['Namn', 'text'], ['Projekt', 'projekt'], ['Anteckning', 'lång']],
 };
