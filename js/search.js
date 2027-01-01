@@ -7,9 +7,11 @@ import {
 import { onlyPerson } from './person.js';
 import { openTask, openEvent, openAdd, openSetup } from './ui.js';
 import { isMob } from './mob/bas.js';
+import * as MAC from './mac/palett.js';
+const mac = () => !isMob() && matchMedia('(min-width: 900px)').matches;
 
 const COMMANDS = [
-  ['Ny uppgift', () => openTask(null, {})],
+  ['Ny uppgift', () => mac() ? openPalette('', 'fanga') : openTask(null, {})],
   ['Ny händelse', () => openEvent(null, null, {})],
   ['Ny anteckning i Notes', () => openAdd('note')],
   ['Skapa dagens dagsanteckning', async () => { try { const r = await api('dailyNote', { date: todayStr() }, true); toast(r.exists ? 'Finns redan' : 'Köad – skapas i Notes inom 5 min'); } catch (e) { toast(e.message); } }],
@@ -38,14 +40,16 @@ function index() {
     if (p.cfg.planSheetUrl || (p.cfg.phases || []).length) out.push({ k: 'Plan', t: 'Produktionsplan · ' + p.name, s: p.tag, body: p.tag + ' plan gantt', go: () => go('projekt/' + encodeURIComponent(p.tag) + '/plan'), w: 7 });
     if (p.cfg.hasProduction) out.push({ k: 'Produktion', t: 'Produktion · ' + p.name, s: p.tag, body: p.tag + ' callsheet dagar scener', go: () => go('projekt/' + encodeURIComponent(p.tag) + '/produktion'), w: 7 });
   });
-  projects().filter(p => p.cfg || p.tasks.length).forEach(p => out.push({ k: 'Projekt', t: p.name, s: p.tag, body: p.tag, go: () => go('projekt/' + encodeURIComponent(p.tag)), w: 6 }));
-  tasks().forEach(t => out.push({ k: 'Uppgift', t: cleanTitle(t.title), s: (t.due ? dayLabel(t.due) + ' · ' : '') + t.list, body: t.notes + ' ' + (t.tags || []).join(' '), go: () => openTask(t.id), w: 4 }));
-  [...(S.data?.events || []), ...S.extraEvents].forEach(e => out.push({ k: 'Händelse', t: e.title, s: (e.allDay ? shortDate(e.start) : dayLabel(e.start.slice(0, 10)) + ' ' + hhmm(e.start)) + ' · ' + e.cal, body: (e.location || '') + ' ' + (e.description || ''), go: () => openEvent(e.id, e.start), w: 3 }));
-  notes().forEach(n => out.push({ k: 'Anteckning', t: n.title, s: n.folder, body: n.excerpt + ' ' + (n.tags || []).join(' '), go: () => go('anteckning/' + encodeURIComponent(n.id)), w: 3 }));
-  people().forEach(p => out.push({ k: 'Person', p, t: p.name || p.email, s: [[p.title, p.org].filter(Boolean).join(', ') || p.email, p.emails?.length > 1 ? p.emails.length + ' adresser' : ''].filter(Boolean).join(' · '), body: [...(p.emails || [p.email]), ...(p.phones || []), ...(p.labels || [])].join(' '), go: () => go('person/' + encodeURIComponent(p.key)), w: 5 }));
+  projects().filter(p => p.cfg || p.tasks.length).forEach(p => out.push({ k: 'Projekt', ref: p, t: p.name, s: p.tag, body: p.tag, go: () => go('projekt/' + encodeURIComponent(p.tag)), w: 6 }));
+  tasks().forEach(t => out.push({ k: 'Uppgift', ref: t, t: cleanTitle(t.title), s: (t.due ? dayLabel(t.due) + ' · ' : '') + t.list, body: t.notes + ' ' + (t.tags || []).join(' '), go: () => openTask(t.id), w: 4 }));
+  [...(S.data?.events || []), ...S.extraEvents].forEach(e => out.push({ k: 'Händelse', ref: e, t: e.title, s: (e.allDay ? shortDate(e.start) : dayLabel(e.start.slice(0, 10)) + ' ' + hhmm(e.start)) + ' · ' + e.cal, body: (e.location || '') + ' ' + (e.description || ''), go: () => openEvent(e.id, e.start), w: 3 }));
+  notes().forEach(n => out.push({ k: 'Anteckning', ref: n, t: n.title, s: n.folder, body: n.excerpt + ' ' + (n.tags || []).join(' '), go: () => go('anteckning/' + encodeURIComponent(n.id)), w: 3 }));
+  people().forEach(p => out.push({ k: 'Person', p, ref: p, t: p.name || p.email, s: [[p.title, p.org].filter(Boolean).join(', ') || p.email, p.emails?.length > 1 ? p.emails.length + ' adresser' : ''].filter(Boolean).join(' · '), body: [...(p.emails || [p.email]), ...(p.phones || []), ...(p.labels || [])].join(' '), go: () => go('person/' + encodeURIComponent(p.key)), w: 5 }));
   (S.data?.collections || []).forEach(c => {
     out.push({ k: 'Samling', t: c.name, s: c.rows.length + ' rader', body: '', go: () => go('samling/' + encodeURIComponent(c.name)), w: 5 });
-    c.rows.forEach(r => out.push({ k: c.name, t: String(r[c.fields[0]?.name] || '(utan namn)'), s: c.fields.slice(1, 3).map(f => r[f.name]).filter(Boolean).join(' · '), body: Object.values(r).join(' '), go: () => go('samling/' + encodeURIComponent(c.name) + '/' + encodeURIComponent(r._id)), w: 3 }));
+    // Projektets egen rad i samlingen Projekt är samma sak som projektet ovan: visa det en gång.
+    const pt = c.name === 'Projekt' ? new Set(projects().map(p => p.tag.toUpperCase())) : null;
+    c.rows.filter(r => !pt?.has(String(r[c.fields[0]?.name] || '').toUpperCase())).forEach(r => out.push({ k: c.name, t: String(r[c.fields[0]?.name] || '(utan namn)'), s: c.fields.slice(1, 3).map(f => r[f.name]).filter(Boolean).join(' · '), body: Object.values(r).join(' '), go: () => go('samling/' + encodeURIComponent(c.name) + '/' + encodeURIComponent(r._id)), w: 3 }));
   });
   Object.entries(S.prod).forEach(([tag, pr]) => {
     (pr.scenes || []).forEach(s => out.push({ k: 'Scen', t: `${s.film} ${s.scene} · ${s.heading || s.place}`, s: s.status || '', body: (s.cast || '') + ' ' + tag, go: () => go(`projekt/${encodeURIComponent(tag)}/produktion/scener/${encodeURIComponent(s.film + '-' + s.scene)}`), w: 2 }));
@@ -156,10 +160,10 @@ function remember(q) {
 const qText = e => [...(e.tok || []).map(t => t.f + ':' + tokLabel(t)), e.q].filter(Boolean).join(' ');
 
 function drawChrome() {
-  const box = $('#palette'); box.dataset.mode = MODE;
+  const box = $('#palette'); box.dataset.mode = MODE; box.classList.toggle('mac', mac());
   box.querySelectorAll('[data-pmode]').forEach(b => b.classList.toggle('on', b.dataset.pmode === MODE));
   $('#pIc').innerHTML = icon(MODE === 'sok' ? 'search' : MODE === 'fanga' ? 'plus' : 'spark', 16);
-  $('#pInput').placeholder = MODE === 'sok' ? 'Sök i KC, Drive och mejl…' : MODE === 'fanga' ? 'Fånga en tanke, uppgift eller händelse…' : 'Fråga Claude om din dag, dina projekt, mejl…';
+  if (mac()) $('#pInput').placeholder = MAC.PH[MODE]; else $('#pInput').placeholder = MODE === 'sok' ? 'Sök i KC, Drive och mejl…' : MODE === 'fanga' ? 'Fånga en tanke, uppgift eller händelse…' : 'Fråga Claude om din dag, dina projekt, mejl…';
   $('#pToks').innerHTML = MODE === 'sok' ? TOK.map((t, i) => `<button type="button" class="ptok" data-tokdel="${i}" title="Ta bort filtret"><small>${t.f}</small>${esc(tokLabel(t))}<i>×</i></button>`).join('') : '';
   const typ = TOK.find(t => t.f === 'typ')?.v;
   $('#pFilt').innerHTML = MODE === 'sok' ? `<button type="button" data-ptyp="" class="${typ ? '' : 'on'}">Allt</button>` + TYPES.map(([v, , l, ic]) => `<button type="button" data-ptyp="${v}" class="${typ === v ? 'on' : ''}">${icon(ic, 13)}${l}</button>`).join('') : '';
@@ -174,6 +178,7 @@ function drawChrome() {
 function draw() {
   drawChrome();
   const q = $('#pInput').value;
+  if (mac() && MODE !== 'sok') { items = []; $('#pResults').innerHTML = MODE === 'fanga' ? MAC.nyHtml(q) : MAC.claudeHtml(); $('#pSide').innerHTML = MODE === 'fanga' ? MAC.nySida() : MAC.claudeSida(); MAC.efter(MODE); return fot(); }
   if (MODE === 'fanga') {
     items = q.trim() ? [{ k: 'Fånga', t: q.trim(), s: CAP.hint ? CAP.hint(q.trim()) : 'Uppgift i inkorgen', go: () => import('./views/idag.js').then(m => m.captureRaw(q.trim())) }] : [];
     $('#pResults').innerHTML = items.length ? `<div class="pres on" data-i="0"><span class="k"><i class="pk-ic pk-cmd">⌘</i>Fånga</span><span class="t">${esc(items[0].t)}</span><span class="s">${esc(items[0].s)}</span></div>`
@@ -198,13 +203,19 @@ function draw() {
   $('#pResults').innerHTML = items.map((x, i) => {
     const g = !q.trim() && !TOK.length && x.k !== last ? `<div class="pgrp">${x.k === 'Kommando' ? 'Gör' : x.k === 'Fil' ? 'Senaste filer' : 'Senast öppnat'}</div>` : q.trim() && (x.k === 'Drive' || x.k === 'Mejl') && x.k !== last ? `<div class="pgrp">${x.k === 'Drive' ? 'I Drive' : 'I mejlen'}</div>` : '';
     last = x.k;
+    if (mac()) return g + MAC.rad(x, i, i === sel, mark(x.t, q.startsWith('>') ? '' : q));
     return g + `<div class="pres ${i === sel ? 'on' : ''}" data-i="${i}"><span class="k">${x.k === 'Fånga' ? '<i class="pk-ic pk-cmd">⌘</i>' : x.k === 'Claude' ? `<i class="pk-ic pk-cl">${icon('spark', 13)}</i>` : ''}${esc(x.k)}</span><span class="t">${mark(x.t, q.startsWith('>') ? '' : q)}</span><span class="s">${esc(x.s || '')}</span></div>`;
   }).join('') + (REMOTE.busy && REMOTE.q === q.trim() && !skipRemote ? `<div class="pgrp">Söker i Drive och mejl…</div>` : '') || `<p class="pempty">Inget hittades. Skriv &gt; för kommandon.</p>`;
   $('#pResults').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  if (mac() && (q.trim() || TOK.length) && items[sel]) $('#pSide').innerHTML = MAC.sida(items[sel], REMOTE.items);
+  fot();
 }
+function fot() { if (mac()) $('#palette .phint').innerHTML = MAC.fot(MODE); }
 
 function choose(i) {
   const x = items[i]; if (!x) return;
+  if (mac() && MODE === 'sok' && x.k === 'Fånga') return setMode('fanga');
+  if (mac() && MODE === 'sok' && x.k === 'Claude') return fraga(x.t);
   if (MODE === 'sok' && x.k !== 'Kommando') remember($('#pInput').value.trim());
   close();
   x.go();
@@ -218,16 +229,21 @@ function choose(i) {
 /** Öppnar fönstret. mode: 'sok' (standard), 'fanga' eller 'claude'. */
 export function openPalette(prefix = '', mode = 'sok') {
   if (isMob() && mode === 'sok' && !prefix) return import('./mob/sok.js').then(m => m.oppnaSok(true));
-  idx = null; MODE = mode; TOK = [];
+  idx = null; MODE = mode; TOK = []; if (mac()) MAC.nollstall(mode);
   $('#palette').hidden = false;
   const i = $('#pInput'); i.value = prefix; sel = 0; draw(); setTimeout(() => i.focus(), 10);
 }
+/** Claude svarar inne i rutan på Mac. Utan nyckel öppnas Claude-appen som förut. */
+function fraga(q) { if (!q) return; setMode('claude'); $('#pInput').value = ''; MAC.fraga(q); }
+MAC.koppla({ rita: () => { if (!$('#palette').hidden) draw(); }, stang: () => close(), lage: m => setMode(m), fraga, text: v => { const i = $('#pInput'); if (v !== undefined) i.value = v; return i.value; }, oppna: () => !$('#palette').hidden, mode: () => MODE });
 function close() { $('#palette').hidden = true; }
 function setMode(m) { MODE = m; sel = 0; draw(); $('#pInput').focus(); }
 
 $('#pInput').addEventListener('input', e => { if (MODE === 'sok') eatTokens(e.target); sel = 0; draw(); });
 $('#pInput').addEventListener('keydown', e => {
   const inp = e.target;
+  if (mac() && MODE !== 'sok' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (MODE === 'fanga') return MAC.nySpara(e.metaKey || e.ctrlKey); return fraga(inp.value.trim()); }
+  if (mac() && MODE === 'sok' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return fraga(inp.value.trim()); }
   if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); draw(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
   else if (e.key === 'Tab') { e.preventDefault(); const M = ['sok', 'fanga', 'claude']; setMode(M[(M.indexOf(MODE) + (e.shiftKey ? 2 : 1)) % 3]); }
@@ -236,9 +252,12 @@ $('#pInput').addEventListener('keydown', e => {
   else if (e.key === 'Enter') { e.preventDefault(); if (MODE === 'sok' && eatTokens(Object.assign(inp, { value: inp.value + ' ' }))) { inp.value = inp.value.trim(); draw(); return; } inp.value = inp.value.replace(/ $/, ''); choose(sel); }
   else if (e.key === 'Escape') { e.preventDefault(); close(); }
 });
+// Esc stänger även när markören inte står i sökrutan (till exempel efter ett tryck på "Gör det").
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !$('#palette').hidden && !document.querySelector('dialog[open]')) { e.preventDefault(); close(); } });
 $('#pResults').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (r) choose(Number(r.dataset.i)); });
 $('#palette').addEventListener('click', e => {
-  if (e.target.id === 'palette' || e.target.closest('[data-pclose]')) return close();
+  if (e.target.id === 'palette' && !(mac() && MAC.skrivet(MODE)) || e.target.closest('[data-pclose]')) return close();
+  if (mac() && MAC.klick(e, () => choose(sel))) return;
   const m = e.target.closest('[data-pmode]'); if (m) return setMode(m.dataset.pmode);
   const d = e.target.closest('[data-tokdel]'); if (d) { TOK.splice(Number(d.dataset.tokdel), 1); draw(); return $('#pInput').focus(); }
   const t = e.target.closest('[data-ptyp]'); if (t) { TOK = TOK.filter(x => x.f !== 'typ'); if (t.dataset.ptyp) TOK.push({ f: 'typ', v: t.dataset.ptyp }); sel = 0; draw(); return $('#pInput').focus(); }
