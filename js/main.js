@@ -295,6 +295,7 @@ if (NATIVE) document.documentElement.classList.add('native', 'native-' + NATIVE[
 window.kcCommand = name => {
   const i = String(name).indexOf(':'), c = i < 0 ? String(name) : String(name).slice(0, i), arg = i < 0 ? '' : String(name).slice(i + 1);
   if (c === 'done') return toggleDone(arg);
+  if (c === 'klar') return klarFromApp(arg);
   if (c === 'quick') return quickCapture(arg);
   if (c === 'planday') { go('idag'); return setTimeout(() => document.querySelector('[data-planday]')?.click(), 300); }
   if (c === 'go') return go(arg);
@@ -307,6 +308,11 @@ window.kcCommand = name => {
   if (c === 'claude') return toggleClaude();
   if (c === 'mode') { S.mode = arg; store.set('mode', S.mode); return render(); }
 };
+// "Klar" i en notis på en återkommande uppgift. Hämtar först, så att den inte bockas av två gånger om det redan är gjort någon annanstans.
+async function klarFromApp(id) {
+  try { await refresh(); } catch {}
+  if ((S.data?.tasks || []).some(x => x.id === id) && !S.done[id]) return toggleDone(id);
+}
 // Snabbfångst från menyradsikonen: samma tolkning som Idag (datum, #tagg, @person, :kontext, senast fre).
 async function quickCapture(text) {
   const raw = String(text || '').trim(); if (!raw || !S.data) return;
