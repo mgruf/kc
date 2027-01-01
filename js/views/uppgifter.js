@@ -170,6 +170,7 @@ export function render(el, args) {
       ${v.kind === 'lista' ? `<button class="tpop-b" data-addsec>Ny sektion</button>` : ''}
       ${v.kind === 'smart' ? `<button class="tpop-b" data-editsmart="${esc(v.val)}">Redigera smart lista</button>` : ''}
       <button class="tpop-b" data-tquick>Klistra in flera …</button>
+      ${isDeskU() ? '' : '<button class="tpop-b" data-tpedit>Redigera rutorna</button>'}
     </div></details>`;
   const body = !S.data ? empty('Ingen data än.') : v.kind === 'personer' ? peopleBody() : v.kind === 'granska' ? reviewBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
   const addRow = canAdd ? `<form class="tpadd" data-tpadd><span class="tpadd-c" style="--tc:${color}"></span><input placeholder="${v.kind === 'lista' ? 'Ny påminnelse' : 'Ny påminnelse' + (v.kind === 'idag' ? ' för idag' : '')}" autocomplete="off" aria-label="Ny påminnelse"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
@@ -227,14 +228,16 @@ function tileNav(v, mob = false) {
   const cntK = k => k.includes(':') ? viewTasks(parseView(k)).length : cnt(k);
   const inb = inboxList(), inN = inb ? all.filter(t => t.listId === inb.id).length : 0, n = tk.length + (inb ? 1 : 0);
   const inTile = inb ? `<div class="tpdt-t tpdt-in ${v.raw === 'lista:' + inb.id ? 'on' : ''} ${inN ? '' : 'empty'}" style="--rc:#00A3C4"><a class="tpdt-a" href="#/uppgifter/${encodeURIComponent('lista:' + inb.id)}" aria-label="Inkorg"></a><span class="tpdt-ic">${icon('inbox', 15)}</span><b>${inN}</b><span class="tpdt-l">Inkorg</span>${inN ? `<button class="tpdt-go" data-tptriage title="Ge varje sak en plats med svepkort">${icon('right', 11)}Svepkort</button>` : ''}</div>` : '';
-  const ppl = mob ? `<a class="tpdt-t ${v.raw === 'personer' ? 'on' : ''}" href="#/uppgifter/personer" style="--rc:#B14BF4"><span class="tpdt-ic">${icon('people', 15)}</span><b>${taggedPeople().length}</b><span class="tpdt-l">Personer</span></a>` : '';
+  const ppl = mob && (v.raw === 'personer' || taggedPeople().length) ? `<a class="tpdt-t ${v.raw === 'personer' ? 'on' : ''}" href="#/uppgifter/personer" style="--rc:#B14BF4"><span class="tpdt-ic">${icon('people', 15)}</span><b>${taggedPeople().length}</b><span class="tpdt-l">Personer</span></a>` : '';
   if (TEDIT) {
     // Redigeringsläge direkt på rutorna: × tar bort, ← flyttar (eller dra på Mac), + lägger till. Klar sparar.
     const ed = TEDIT.tiles;
     return `<div class="tpdt-edh"><b>Redigera rutorna</b><span>Ta bort med ×, flytta med pilen eller dra, lägg till med +.</span><button class="btn" data-tpmore>Fler inställningar …</button><button class="btn" data-tpcancel>Avbryt</button><button class="btn solid" data-tpedit>Klar</button></div>
       <nav class="tpdt tpdt-ed ${mob ? 'tpdt-mob' : ''}" aria-label="Redigera rutorna" style="--n:${ed.length + 1};--cols:${Math.min(7, Math.ceil((ed.length + 1) / 2))}">${ed.map((k, i) => { const [l, ic, c] = tileInfo(k); return `<div class="tpdt-t" draggable="true" data-tk="${esc(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><span class="tpdt-l">${esc(l)}</span><button class="tpdt-x" data-tpdel="${esc(k)}" aria-label="Ta bort ${esc(l)} från rutorna">×</button>${i ? `<button class="tpdt-mv" data-tpleft="${esc(k)}" aria-label="Flytta ${esc(l)} tidigare">${icon('left', 11)}</button>` : ''}</div>`; }).join('')}<button class="tpdt-t tpdt-add" data-tpaddtile><span class="tpdt-ic">+</span><span class="tpdt-l">Lägg till</span></button></nav>`;
   }
-  return `<nav class="tpdt ${mob ? 'tpdt-mob' : ''}" aria-label="Smarta listor" style="--n:${n + 1};--cols:${Math.min(7, Math.ceil((n + 1) / 2))}">${inTile}${tk.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}${ppl}<button class="tpdt-t tpdt-edb" data-tpedit title="Välj vilka rutor som ska synas här" aria-label="Redigera rutorna">${icon('gear', 15)}<span>Redigera</span></button></nav>`;
+  // iPhone: rutor som visar noll göms (Idag och den valda är alltid kvar). Alla syns när man redigerar rutorna (⋯-menyn).
+  const shown = mob ? tk.filter(k => k === 'idag' || v.raw === k || cntK(k)) : tk;
+  return `<nav class="tpdt ${mob ? 'tpdt-mob' : ''}" aria-label="Smarta listor" style="--n:${n + 1};--cols:${Math.min(7, Math.ceil((n + 1) / 2))}">${mob && !inN && v.raw !== 'lista:' + inb?.id ? '' : inTile}${shown.map(k => { const [l, ic, c] = tileInfo(k); return `<a class="tpdt-t ${v.raw === k ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(k)}" style="--rc:${c}"><span class="tpdt-ic">${icon(ic, 15)}</span><b>${cntK(k)}</b><span class="tpdt-l">${esc(l)}</span></a>`; }).join('')}${ppl}${mob ? '' : `<button class="tpdt-t tpdt-edb" data-tpedit title="Välj vilka rutor som ska synas här" aria-label="Redigera rutorna">${icon('gear', 15)}<span>Redigera</span></button>`}</nav>`;
 }
 /* Redigeringsläget för rutorna: en kopia av ordningen som sparas när man trycker Klar. */
 let TEDIT = null;
@@ -251,6 +254,7 @@ function bindTileEdit(el) {
   const redraw = () => emit('render');
   el.querySelectorAll('[data-tpedit]').forEach(b => b.onclick = e => {
     e.preventDefault();
+    POPOPEN = false;
     if (!TEDIT) { TEDIT = { tiles: tileKeys().slice() }; return redraw(); }
     const c = structuredClone(cfg()); c.tiles = TEDIT.tiles; c.tv2 = true; c.hide = (c.hide || hiddenKeys()).filter(k => !TEDIT.tiles.includes(k));
     TEDIT = null; saveCfg(c); toast('Rutorna sparade');
@@ -493,6 +497,7 @@ function row(t, opt = {}) {
   const links = (t.links || []).filter(x => x.type !== 'email').slice(0, 2), url = urlOf(t);
   const tm = timeOf(t), pr = prioOf(t), fl = flagOf(t);
   const date = done ? (t.completed ? relTime(t.completed) : '') : t.due ? dayLabel(t.due) + (tm ? ' ' + tm : '') : isWaitingLong(t) ? `väntat ${Math.floor((Date.now() - new Date(t.updated)) / 864e5)} d` : '';
+  const todayAgain = !done && !opt.board && CUR?.kind === 'idag' && t.due === today() && !isDeskU();   // iPhone: "idag" står redan i vyn
   const dl = done ? '' : deadlineOf(t), kids = opt.child ? 0 : kidCount().get(t.id) || 0, st = done ? null : statusOf(t);
   const showList = !opt.child && (opt.showList || CUR?.kind !== 'lista');
   const open = OPEN === t.id && !opt.done && !opt.board;
@@ -522,7 +527,7 @@ function row(t, opt = {}) {
     <div class="meta">
       ${fl ? `<span class="flg" title="Flaggad">${icon('flag', 14)}</span>` : ''}
       ${dl ? `<span class="tdl ${dleft <= 0 ? 'red' : dleft <= 3 ? 'soon' : ''}" title="Deadline ${esc(dayLabel(dl))}">${icon('target', 12)}${dleft < 0 ? `${-dleft} d sen` : dleft === 0 ? 'idag' : `${dleft} d kvar`}</span>` : ''}
-      ${date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
+      ${todayAgain && !tm ? '' : date ? `<span class="tdate ${over ? 'red' : ''}" ${done ? '' : 'data-due'}>${esc(todayAgain ? tm : date)}</span>` : done ? '' : '<span class="tdate ghost" data-due>+ datum</span>'}
       ${opt.done ? '' : `<button class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}
     </div>
   </div>`;

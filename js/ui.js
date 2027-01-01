@@ -16,7 +16,7 @@ import { relatedHtml, eventKey } from './kopplat.js';
 export function taskRow(t, opt = {}) {
   const cls = ['item', 'task', modeCls(t.mode), S.done[t.id] ? 'done' : '', isFire(t) || isWaitingLong(t) ? 'fire' : '', t.pending ? 'pending' : ''].join(' ');
   const dl = deadlineOf(t);
-  const due = (t.due ? `<span class="due ${isLate(t) ? 'late' : ''}" data-due>${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '')
+  const due = (t.due && !(opt.noToday && t.due === todayStr()) && !opt.noDue ? `<span class="due ${isLate(t) ? 'late' : ''}" data-due>${dayLabel(t.due)}</span>` : isWaitingLong(t) ? `<span class="due">väntat ${waitedDays(t)} d</span>` : '')
     + (dl ? `<span class="dl ${dl <= todayStr() ? 'hot' : ''}" title="Deadline">${icon('flame', 12)} ${dayLabel(dl)}</span>` : '');
   const p = contactOf(t), mh = mailHref(t);
   const meta = [due, opt.noList ? '' : `<span class="lst">${esc(cleanName(t.list))}</span>`].filter(Boolean).join('<i class="sep">·</i>');
