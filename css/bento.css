@@ -1829,3 +1829,5 @@ body.cl-open .tpms { left: calc(50% - var(--clw) / 2); }
 @media (max-width: 899px) { .vlink-k { display: none; } .vlink-u { font-size: 13.5px; } }
 .kdetail .vlink { margin: 8px 0; }
 .kdetail .vlink-u { font-size: 13px; }
+/* Projektets nyckeltal gick 8 px utanför skärmen på iPhone, så hela sidan gled i sidled. */
+@media (max-width: 760px) { .pstrip { margin-inline: 0 !important; } }

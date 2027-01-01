@@ -4,7 +4,7 @@
 import { shortUrl } from '../meet.js';
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, afterPress, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -449,7 +449,7 @@ function monthHtml(r, date) {
       const lines = [
         ...(holidayOn(s) ? [`<div class="kml holi ${holidayOn(s).red ? 'red' : ''}">${esc(holidayOn(s).name)}</div>`] : []),
         ...shoot.map(({ p, x: sd }) => `<div class="kml shoot" style="--tc:${tagColor(p.tag)}">Dag ${sd.day}</div>`),
-        ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" style="--tc:${edge(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
+        ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" title="${esc(e.title)}" style="--tc:${edge(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
       ];
       const tasksDue = (S.data?.tasks || []).filter(visible).filter(x2 => x2.due === s && !S.done[x2.id]).length;
       return `<a class="kmc ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${isWE(x) ? 'we' : ''} ${holidayOn(s)?.red ? 'red' : ''}" href="#/kalender/dag/${s}" data-date="${s}" data-mday="1">
@@ -469,7 +469,7 @@ const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" targe
 
 function openDetail(e, anchor) {
   closeDetail();
-  const can = e.writable && !e.recurring && !String(e.id).startsWith('tmp');
+  const can = e.writable && !String(e.id).startsWith('tmp');
   const conf = confUrl(e);
   const when = e.allDay
     ? (() => { const a = parseYmd(e.start), last = addDays(parseYmd(e.end), -1); return `${cap(DAYS[a.getDay()])} ${a.getDate()} ${MONTHS[a.getMonth()]}${ymd(last) > e.start ? ' – ' + shortDate(ymd(last)) : ''} · heldag`; })()
@@ -691,7 +691,8 @@ function bind() {
   document.addEventListener('click', e => {
     if (suppressClick) return;
     const node = e.target.closest('.kal [data-ev]');
-    if (!node || e.target.closest('a')) return;
+    const a = e.target.closest('a');
+    if (!node || (a && !a.contains(node))) return;
     e.stopPropagation(); e.preventDefault();
     const ev = findEv(node); if (ev) openDetail(ev, node);
   }, true);
@@ -947,7 +948,7 @@ function bindSetEditor(d) {
   });
   d.addEventListener('change', e => { const c = e.target.closest('[data-secal]'); if (c) { seSetCals(SE_SEL, s => c.checked ? s.add(c.dataset.secal) : s.delete(c.dataset.secal)); } });
   d.addEventListener('input', e => { const i = e.target.closest('[data-sename]'); if (!i) return; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); });
-  d.addEventListener('focusout', e => { const i = e.target.closest?.('[data-sename]'); if (!i) return; if (!i.value.trim()) { i.value = 'Namnlöst set'; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); } seDirty(); seRender(); });
+  d.addEventListener('focusout', e => { const i = e.target.closest?.('[data-sename]'); if (!i) return; if (!i.value.trim()) { i.value = 'Namnlöst set'; setPref('k_sets', userSets().map(s => s.id === i.dataset.sename ? { ...s, name: i.value } : s)); } seDirty(); afterPress('set', seRender); });
   d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-sename]')) { e.preventDefault(); e.target.blur(); } });
   d.addEventListener('focusin', e => { const i = e.target.closest?.('[data-sename]'); if (i && SE_SEL !== i.dataset.sename) { SE_SEL = i.dataset.sename; d.querySelectorAll('.kse-s').forEach(r => r.classList.toggle('on', r.dataset.sesel === SE_SEL)); } });
   d.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-sesel]'); if (!r) return; dragId = r.dataset.sesel; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });

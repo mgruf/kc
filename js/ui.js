@@ -4,10 +4,10 @@ import {
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
-  personByKey, videoOf,
+  personByKey, videoOf, inboxFor, statusOfList,
 } from './core.js';
 import { ensureMeet, copyText, shortUrl } from './meet.js';
-import { afterComplete } from './recur.js';
+import { afterComplete, undoNext } from './recur.js';
 import { parseQuick } from './quickparse.js';
 import { icon } from './icons.js';
 import { relatedHtml, eventKey } from './kopplat.js';
@@ -159,6 +159,8 @@ export function initDialogs() {
   document.body.insertAdjacentHTML('beforeend', DIALOGS);
   bindTask(); bindEvent(); bindAdd(); bindSetup();
 }
+/** Gick det inte att spara öppnas rutan igen, med allt man skrev kvar. */
+export const reopenDlg = d => { if (!document.querySelector('dialog[open]')) d.showModal(); };
 const closeAll = () => $$('dialog[open]').forEach(d => d.close());
 
 // ---------- uppgiftsredigeraren ----------
@@ -248,14 +250,15 @@ function bindTask() {
     const title = [$('#tTitle').value.trim() || cleanTitle(t.title), ...TTAGS, ...dateTags].join(' ');
     let notes = setCtxLine(setDeadlineLine($('#tNotes').value.replace(/\s+$/, ''), $('#tDeadline').value), TCTX);
     notes = setMetaLine(notes, 'Visa från', $('#tDefer').value || '');
-    { const s = statuses().find(x => x.id === TSTATUS), fromList = s?.id === 'vantar' && TASK.waiting && !/^\s*Status:/mi.test(TASK.notes || ''); notes = setMetaLine(notes, 'Status', s && !fromList ? s.name : ''); }
+    { const s = statuses().find(x => x.id === TSTATUS), fromList = s && !/^\s*Status:/mi.test(TASK.notes || '') && statusOf(TASK)?.id === s.id;   // statusen kommer redan av listan
+      notes = setMetaLine(notes, 'Status', s && !fromList ? s.name : ''); }
     const c = personIn($('#tContact').value);
     if (c) notes = contactLine(c) + (notes ? '\n' + notes : '');
     const due = $('#tDue').value || '', listId = $('#tList').value;
     $('#taskDlg').close();
     if (!t.id) {
       try { await api('addTask', { title, notes, due, listId }, true, t._src); toast('Sparat'); refresh(); }
-      catch (e) { toast('Kunde inte spara – ' + e.message); }
+      catch (e) { toast('Kunde inte spara – ' + e.message); if (TASK === t) reopenDlg($('#taskDlg')); }
       return;
     }
     const before = { ...t };
@@ -265,7 +268,7 @@ function bindTask() {
     try {
       await api('updateTask', { listId: before.listId, taskId: t.id, title, notes, due, newListId: listId !== before.listId ? listId : '' }, true, t._src);
       toast('Sparat'); refresh();
-    } catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); }
+    } catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); if (TASK === t) reopenDlg($('#taskDlg')); }
   });
   $('#tDelete').addEventListener('click', async () => {
     const t = TASK; if (!confirm(`Ta bort "${cleanTitle(t.title)}"?`)) return;
@@ -309,6 +312,8 @@ document.addEventListener('click', e => { const a = e.target.closest('dialog a[h
 
 // ---------- händelseredigeraren ----------
 let EVENT = null;
+let EVX = 0;    // hela dygn utöver det klockslagen säger, för händelser över flera dagar
+let EVL = 60;   // längden just nu, så att den följer med när starttiden ändras
 const allEvents = () => [...(S.data?.events || []), ...S.extraEvents];
 export const findEvent = (id, start) => allEvents().find(e => e.id === id && e.start === start) || allEvents().find(e => e.id === id);
 
@@ -317,11 +322,11 @@ export function openEvent(id, start, preset = {}) {
   const e = id ? findEvent(id, start) : null;
   if (id && !e) return;
   closeAll();
-  const isNew = !e;
+  const isNew = !e; EVX = 0;
   const cals = S.data?.writableCalendars || [];
   EVENT = e || { id: null, title: preset.title || (preset.tag ? ' ' + preset.tag : ''), allDay: !!preset.allDay, location: '', description: '', writable: true, mode: S.mode,
     start: preset.allDay ? (preset.date || todayStr()) : new Date(`${preset.date || todayStr()}T${preset.time || defTime(preset.date)}`).toISOString(),
-    end: preset.allDay ? ymd(addDays(parseYmd(preset.date || todayStr()), 1)) : new Date(`${preset.date || todayStr()}T${preset.endTime || addMin(preset.time || defTime(preset.date), 60)}`).toISOString() };
+    end: preset.allDay ? ymd(addDays(parseYmd(preset.date || todayStr()), 1)) : new Date(new Date(`${preset.date || todayStr()}T${preset.time || defTime(preset.date)}`).getTime() + (preset.endTime ? (toMin(preset.endTime) - toMin(preset.time || defTime(preset.date)) + 1440) % 1440 || 1440 : 60) * 60e3).toISOString() };
   const editable = isNew ? !!cals.length : (e.writable && !String(e.id).startsWith('tmp'));
   $('#eTitle').value = EVENT.title;
   $('#eAllDay').checked = !!EVENT.allDay;
@@ -334,6 +339,7 @@ export function openEvent(id, start, preset = {}) {
     $('#eDate').value = ymd(new Date(EVENT.start));
     $('#eStart').value = hhmm(EVENT.start); $('#eEnd').value = hhmm(EVENT.end);
     $('#eEndDate').value = ymd(new Date(EVENT.end));
+    EVX = Math.max(0, Math.round((parseYmd($('#eEndDate').value) - parseYmd($('#eDate').value)) / 864e5) - (toMin($('#eEnd').value) <= toMin($('#eStart').value) ? 1 : 0));
   }
   $('#eLoc').value = EVENT.location || '';
   $('#eDesc').value = EVENT.description || '';
@@ -445,10 +451,10 @@ document.addEventListener('click', async ev => {
 /** Nästa halvtimme idag (minst 15 min fram), annars 09:00. */
 const nextHalf = () => { const n = new Date(), m = Math.ceil((n.getHours() * 60 + n.getMinutes() + 15) / 30) * 30; return m >= 23 * 60 ? '09:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const defTime = d => !d || d === todayStr() ? nextHalf() : '09:00';
-const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return `${String(Math.min(23, Math.floor(x / 60))).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 function setAllDay() {
   const a = $('#eAllDay').checked;
-  $('#eStart').hidden = a; $('#eEnd').hidden = a; $('#eDash').hidden = a; $('#eEndDate').hidden = !a; $('#eDashD').hidden = !a;
+  const d = a || EVX > 0;
+  $('#eStart').hidden = a; $('#eEnd').hidden = a; $('#eDash').hidden = a; $('#eEndDate').hidden = !d; $('#eDashD').hidden = !d;
 }
 /* ---------- Ny händelse (dec 2026): skriv som till en människa, se vad KC förstod, justera med ett tryck ---------- */
 let EVP = null;   // senaste tolkningen av titeln
@@ -616,20 +622,23 @@ function gAdd(email, name) {
   email = String(email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email) || GUESTS.some(g => g.email === email)) return;
   GUESTS.push({ email, name: name || personByKey(email)?.name || '' }); $('#eGuestQ').value = ''; G_LIST = []; G_SEL = -1; gDraw();
 }
-function evLen() { if ($('#eAllDay').checked) return 0; let m = toMin($('#eEnd').value) - toMin($('#eStart').value); if (m <= 0) m += 24 * 60; return m; }
+function evLen() { if ($('#eAllDay').checked) return 0; let m = toMin($('#eEnd').value) - toMin($('#eStart').value); if (m <= 0) m += 24 * 60; return m + EVX * 1440; }
+/** Slutdagen för en händelse med klockslag: nästa dag om den går över midnatt, plus hela dagar emellan. */
+const evEndDay = () => ymd(addDays(parseYmd($('#eDate').value), EVX + (toMin($('#eEnd').value) <= toMin($('#eStart').value) ? 1 : 0)));
 function setLen(m) {
   if ($('#eAllDay').checked) { $('#eAllDay').checked = false; setAllDay(); }
-  const s = toMin($('#eStart').value || '09:00'); $('#eEnd').value = fmtM(Math.min(s + m, 24 * 60 - 5));
+  EVX = 0; $('#eEnd').value = fmtM(toMin($('#eStart').value || '09:00') + m); setAllDay();
   evSync();
 }
 /** Sammanfattning, val som är på, och krockar. */
 function evSync() {
   const a = $('#eAllDay').checked, date = $('#eDate').value; if (!date) return;
+  if (!a) { EVL = evLen(); if (EVX) $('#eEndDate').value = evEndDay(); }
   const d = parseYmd(date), td = todayStr();
   const rel = date === td ? 'Idag' : date === ymd(addDays(new Date(), 1)) ? 'Imorgon' : '';
   const dl = `${DAYS[d.getDay()][0].toUpperCase() + DAYS[d.getDay()].slice(1)} ${d.getDate()} ${d.toLocaleDateString('sv-SE', { month: 'long' })}`;
   const ed = $('#eEndDate').value, multi = a && ed && ed > date;
-  $('#eSum').innerHTML = `<b>${esc(rel ? rel + ', ' + dl.toLowerCase() : dl)}</b>` + (a ? `<span>${multi ? 'till ' + esc(shortDate(ed)) + ' · ' : ''}heldag</span>` : `<span>${esc($('#eStart').value)}–${esc($('#eEnd').value)}</span><span class="ev-len">${esc(lenTxt(evLen()))}</span>`);
+  $('#eSum').innerHTML = `<b>${esc(rel ? rel + ', ' + dl.toLowerCase() : dl)}</b>` + (a ? `<span>${multi ? 'till ' + esc(shortDate(ed)) + ' · ' : ''}heldag</span>` : `<span>${esc($('#eStart').value)}–${EVX ? esc(shortDate(evEndDay())) + ' ' : ''}${esc($('#eEnd').value)}</span><span class="ev-len">${esc(lenTxt(evLen()))}</span>`);
   // dagar: idag, imorgon och veckans resterande dagar
   const days = [...Array(7)].map((_, i) => addDays(new Date(), i));
   $('#eDays').innerHTML = days.map((x, i) => { const v = ymd(x); return `<button type="button" data-eday="${v}" class="${v === date ? 'on' : ''}">${i === 0 ? 'Idag' : i === 1 ? 'Imorgon' : DAYS[x.getDay()].slice(0, 3)}</button>`; }).join('') + `<button type="button" data-eday="+7" title="Samma dag nästa vecka">+1 v</button>`;
@@ -730,7 +739,12 @@ function bindEvent() {
   $('#ePlaces').addEventListener('mousedown', ev => ev.preventDefault());
   $('#ePlaces').addEventListener('click', ev => { const b = ev.target.closest('[data-pl]'); if (b) plPick(+b.dataset.pl); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && $('#evDlg').open && !ev.target.matches?.('textarea.grow')) { ev.preventDefault(); $('#evForm').requestSubmit(); } });
-  ['eDate', 'eStart', 'eEnd', 'eEndDate', 'eLoc'].forEach(id => $('#' + id).addEventListener('input', () => { $('#' + id).dataset.touched = 1; if (id !== 'eLoc') evSync(); }));
+  ['eDate', 'eStart', 'eEnd', 'eEndDate', 'eLoc'].forEach(id => $('#' + id).addEventListener('input', () => {
+    $('#' + id).dataset.touched = 1; if (id === 'eLoc') return;
+    if (id === 'eStart' && $('#eStart').value) $('#eEnd').value = fmtM(toMin($('#eStart').value) + EVL);   // längden följer med
+    if (id === 'eEndDate' && !$('#eAllDay').checked && $('#eEndDate').value) EVX = Math.max(0, EVX + Math.round((parseYmd($('#eEndDate').value) - parseYmd(evEndDay())) / 864e5));
+    evSync();
+  }));
   $('#eEnd').addEventListener('change', evSync); $('#eDate').addEventListener('change', () => { if ($('#eEndDate').value < $('#eDate').value) $('#eEndDate').value = $('#eDate').value; evSync(); });
   $('#evForm').addEventListener('click', ev => {
     const t = ev.target.closest('[data-eday], [data-elen], [data-eallday], [data-ecal]'); if (!t) return;
@@ -742,12 +756,6 @@ function bindEvent() {
     evSync();
   });
   $('#eScope').addEventListener('change', () => { $('#eScopeHint').textContent = $('#eScope').querySelector('input:checked')?.value === 'all' ? 'Hela serien: titel, plats och beskrivning ändras. Tider ändras i Google Kalender.' : ''; });
-  $('#eStart').addEventListener('change', () => {
-    const e = EVENT; if (!e || e.allDay) return;
-    const dur = new Date(e.end) - new Date(e.start);
-    const s = new Date(`${$('#eDate').value}T${$('#eStart').value}`); if (isNaN(s)) return;
-    $('#eEnd').value = hhmm(new Date(s.getTime() + dur).toISOString());
-  });
   $('#eCancel').addEventListener('click', () => $('#evDlg').close());
   $('#evForm').addEventListener('click', ev => {
     const del = ev.target.closest('[data-etpldel]'); if (del) { ev.preventDefault(); ev.stopPropagation(); const i = +del.dataset.etpldel; const l = evTpls().filter((_, j) => j !== i); setPref('ev_tpl', l); renderTpls(); return; }
@@ -762,7 +770,7 @@ function bindEvent() {
     const p = { title: (!e.id && EVP?.title ? EVP.title : $('#eTitle').value.trim()) || e.title, location: $('#eLoc').value, description: $('#eDesc').value, date };
     if (!e.id && EVP?.recur && !/Upprepas/.test(p.description)) p.description = [`Upprepas ${EVP.recur} – ställ in upprepningen i Google Kalender.`, p.description].filter(Boolean).join('\n\n');
     if (allDay) { p.endDate = $('#eEndDate').value > date ? $('#eEndDate').value : ''; }
-    else { p.time = $('#eStart').value; p.endTime = $('#eEnd').value; if (p.endTime <= p.time) p.endDate = ymd(addDays(parseYmd(date), 1)); }
+    else { p.time = $('#eStart').value; p.endTime = $('#eEnd').value; const ed = evEndDay(); if (ed > date) p.endDate = ed; }
     if (!e.id && $('#evForm [data-evid].on')?.dataset.evid === 'meet' && $('#eCal').selectedOptions[0]?.dataset.src === 'apple') {
       $('#eHint').textContent = 'Google Meet går bara i en Google-kalender. Byt kalender ovan och spara igen.'; $('#eHint').scrollIntoView({ block: 'nearest' }); return;
     }
@@ -785,7 +793,7 @@ function bindEvent() {
         start: allDay ? date : new Date(`${date}T${p.time}`).toISOString(), end: allDay ? ymd(addDays(parseYmd(p.endDate || date), 1)) : new Date(`${p.endDate || date}T${p.endTime}`).toISOString() };
       S.data.events.push(tmp); emit('render');
       try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast([`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}`, p.meet ? 'skapar Meet-länk…' : '', r?.invited ? `inbjudan skickad till ${r.invited}` : '', r?.skippedSelf ? 'du är arrangör, så Google skickar ingen inbjudan till dig själv' : ''].filter(Boolean).join(' · ')); if (p.meet || p.guests) await afterCreate(p, r, tmp); refresh(); }
-      catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
+      catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); if (EVENT === e) reopenDlg($('#evDlg')); }
       return;
     }
     Object.assign(e, { title: p.title, location: p.location, description: p.description, allDay, pending: true });
@@ -800,7 +808,7 @@ function bindEvent() {
         toast(scope === 'all' ? 'Sparat för hela serien (tider ändras i Google Kalender)' : 'Sparat för den här');
       } else { await api('updateEvent', { calendarId: e.calId, id: e.id, ...p }, true, e._src); toast('Sparat'); }
       refresh(); }
-    catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte spara – ' + err.message); }
+    catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte spara – ' + err.message); if (EVENT === e) reopenDlg($('#evDlg')); }
   });
   $('#eDelete').addEventListener('click', async () => {
     const e = EVENT; const all = e.recurring && $('#eScope').querySelector('input:checked')?.value === 'all';
@@ -836,8 +844,8 @@ export function openAdd(k, preset = {}) {
   setKind(k || 'task');
   $('#addCal').innerHTML = calOptions();
   const pref = (S.data?.writableCalendars || []).find(c => c.mode === S.mode); if (pref) $('#addCal').value = pref.id;
-  $('#addList').innerHTML = listOptions('jobb');
-  const inbox = (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title)); if (inbox) $('#addList').value = inbox.id;
+  const inbox = inboxFor();
+  $('#addList').innerHTML = listOptions(inbox?._src || 'jobb'); if (inbox) $('#addList').value = inbox.id;
   if (preset.title) $('#addTitle').value = preset.title;
   if (preset.date) $('#addDate').value = preset.date;
   $('#addDlg').showModal(); setTimeout(() => $('#addTitle').focus(), 50);
@@ -852,7 +860,7 @@ function setKind(k) {
   $('#addList').hidden = k !== 'task' || !(S.data?.taskLists || []).length;
   $('#addTitle').placeholder = k === 'note' ? 'Titel' : 'Vad?';
   $('#addHint').textContent =
-    k === 'task' ? 'Datum är valfritt. #TAGG i titeln kopplar till projektet.' :
+    k === 'task' ? 'Skriv som du tänker: imorgon, #projekt, @person, !status och varje vecka känns igen.' :
     k === 'note' ? 'Skapas i Notes när Macen synkar nästa gång. [[Länkar]] och #taggar fungerar.' :
     'Utan tid blir det en heldag.';
   if (k === 'event' && !$('#addDate').value) $('#addDate').value = todayStr();
@@ -866,11 +874,11 @@ function bindAdd() {
     $('#addDlg').close();
     if (kind === 'task') { const lk = (await import('./navet.js')).linkCapture(title); if (lk) { try { await (await import('./navet.js')).saveLink(lk.url, lk.fack, null, lk.title); } catch (e) { toast('Kunde inte spara – ' + e.message); } return; } }
     try {
-      if (kind === 'task') await api('addTask', { title, due: $('#addDate').value || '', listId: $('#addList').value || '' }, true);
+      if (kind === 'task') { const x = (await import('./capture.js')).taskFrom(title), l = (S.data?.taskLists || []).find(y => y.id === $('#addList').value); await api('addTask', { title: x.title, notes: x.notes, due: $('#addDate').value || x.due, listId: l?.id || '' }, true, l?._src || 'jobb'); }
       if (kind === 'event') { const o = $('#addCal').selectedOptions[0]; await api('addEvent', { title, date: $('#addDate').value || todayStr(), time: $('#addTime').value || '', calendarId: $('#addCal').value }, true, o?.dataset.src || 'jobb'); }
       if (kind === 'note') await api('addNote', { title, text: $('#addText').value }, true);
       toast(kind === 'note' ? 'Köad – syns i Notes inom 5 min' : 'Sparat'); refresh();
-    } catch (e) { toast('Kunde inte spara – ' + e.message); }
+    } catch (e) { toast('Kunde inte spara – ' + e.message); reopenDlg($('#addDlg')); }
   });
 }
 
@@ -912,9 +920,10 @@ function bindSetup() {
 export async function toggleDone(id) {
   const t = (S.data?.tasks || []).find(x => x.id === id); if (!t) return;
   const done = !S.done[id];
-  S.done[id] = done; emit('render');
-  try { await completeTask(t, done); if (done) afterComplete(t); }
-  catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
+  if (done) S.done[id] = true; else delete S.done[id];
+  emit('render');
+  try { await completeTask(t, done); if (!done) await undoNext(t); else if (S.done[id]) await afterComplete(t); }
+  catch (e) { if (done) delete S.done[id]; else S.done[id] = true; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
 }
 
 // ---------- vyhuvud ----------
@@ -941,7 +950,7 @@ function renderTpls() {
   box.innerHTML = evTpls().map((t, i) => `<span class="etpl"><button type="button" data-etpl="${i}">${esc(t.name)}<small>${t.len >= 60 ? (t.len / 60).toString().replace('.', ',') + ' h' : t.len + ' min'}</small></button><button type="button" class="x" data-etpldel="${i}" title="Ta bort mallen" aria-label="Ta bort mallen ${esc(t.name)}">×</button></span>`).join('')
     ;
 }
-function tplAddMin(t, m) { const [h, mi] = String(t || '09:00').split(':').map(Number); const x = Math.min(23 * 60 + 45, h * 60 + mi + m); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+function tplAddMin(t, m) { const [h, mi] = String(t || '09:00').split(':').map(Number); const x = (h * 60 + mi + m) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
 function applyTpl(t) {
   if (!t) return;
   const ti = document.getElementById('eTitle'); if (!ti.value.trim() || evTpls().some(x => x.title === ti.value.trim())) ti.value = t.title || t.name;

@@ -468,6 +468,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   const t = e.target;
   if (t.matches('.coll-table .coll-ed')) {
+    if (!EDIT) return e.preventDefault();   // datumet sparades redan
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return commitEdit(true); }
     if (e.key === 'Enter' && !(t.tagName === 'TEXTAREA' && e.shiftKey)) { e.preventDefault(); EDIT.draft = t.value; return commitEdit(); }
     if (e.key === 'Tab' && EDIT) {

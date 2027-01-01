@@ -45,7 +45,17 @@ export const S = {
 };
 
 // ---------- API ----------
+// Skrivningar räknas, så att en hämtning som startade före ändringen aldrig får skriva över den (se refresh).
+const READ_POST = new Set(['claude', 'driveSearch', 'eventDetail', 'mailFor', 'noteGet', 'pastEvents', 'placeImages', 'templates', 'mailSearch']);
+const writes = { n: 0, open: 0, idle: [] };
+const writesIdle = () => writes.open ? new Promise(r => writes.idle.push(r)) : Promise.resolve();
 export async function api(action, params = {}, post = false, src = 'jobb') {
+  if (!post || READ_POST.has(action)) return call(action, params, post, src);
+  writes.n++; writes.open++;
+  try { return await call(action, params, post, src); }
+  finally { writes.n++; if (!--writes.open) writes.idle.splice(0).forEach(r => r()); }
+}
+async function call(action, params, post, src) {
   const s = sources().find(x => x.id === src) || sources()[0];
   if (s?.native) return native(action, params);
   if (!s || !s.url || !s.key) throw new Error('ej kopplad');
@@ -64,7 +74,14 @@ export async function api(action, params = {}, post = false, src = 'jobb') {
 }
 
 /** Bockar av eller återöppnar en uppgift. Försöker igen vid tillfälliga fel (nät, Google upptaget). */
-export async function completeTask(t, done) {
+const _compl = new Map();   // ett klick i taget per uppgift, så att bocka av och ångra alltid hamnar i rätt ordning hos Google
+export function completeTask(t, done) {
+  const p = (_compl.get(t.id) || Promise.resolve()).catch(() => {}).then(() => completeNow(t, done));
+  _compl.set(t.id, p);
+  p.catch(() => {}).finally(() => { if (_compl.get(t.id) === p) _compl.delete(t.id); });
+  return p;
+}
+async function completeNow(t, done) {
   const call = () => api('complete', { listId: t.listId, taskId: t.id, done }, true, t._src || 'jobb');
   try { const r = await call(); if (r.listId) t.listId = r.listId; return r; }
   catch (e) {
@@ -108,12 +125,33 @@ export function merge() {
     out.calendars = out.calendars.filter(c => !dupCals.has(c.id)); out.events = out.events.filter(e => !dupCals.has(e.calId));
   }
   out.events.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  // Listan Svara är sådant Mathias ska svara på, inte något han väntar på (backend räknar den som väntande).
+  const isSvara = s => /svara/i.test(s || '') && !/vänta/i.test(s || '');
+  out.taskLists.forEach(l => { if (isSvara(l.title)) l.waiting = false; });
+  out.tasks.forEach(t => { if (isSvara(t.list)) t.waiting = false; });
+  // "#all" i en Gmail-adress är ingen tagg: taggar som bara finns inuti länkar räknas inte.
+  [...out.tasks, ...out.events].forEach(x => {
+    if (!x.tags?.length) return;
+    const txt = [x.title, x.notes, x.description, x.location].filter(Boolean).join('\n'), urls = txt.match(/[a-z][\w+.-]*:\/\/\S+/gi);
+    if (!urls || !urls.some(u => u.includes('#'))) return;
+    const inUrl = new Set((urls.join(' ').match(TAG_RE) || []).map(g => g.toUpperCase())), own = new Set((txt.replace(/[a-z][\w+.-]*:\/\/\S+/gi, ' ').match(TAG_RE) || []).map(g => g.toUpperCase()));
+    x.tags = x.tags.filter(g => !inUrl.has(g.toUpperCase()) || own.has(g.toUpperCase()));
+  });
   // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista.
   out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '')) t.waiting = true; });
   S.data = Object.keys(S.raw).length ? out : null;
   return S.data;
 }
 
+/** Hämtar tills svaret är nyare än senaste ändringen. Annars kan ett långsamt svar lägga tillbaka det man nyss ändrade. */
+async function fresh(get, wait = true) {
+  for (let i = 0; ; i++) {
+    const n = writes.n, r = await get();
+    if (!wait || i >= 3 || (writes.n === n && !writes.open)) return r;
+    await writesIdle();
+  }
+}
+const evId = e => e._src + e.id + e.start;
 let refreshing = null;
 export async function refresh() {
   if (refreshing) return refreshing;
@@ -123,7 +161,7 @@ export async function refresh() {
     if (!list.length) { emit('setup'); setSync(''); return; }
     // Varje källa ritas så fort den svarar – den snabbaste (Apple, sedan privat) väntar inte på den långsammaste.
     let got = 0;
-    const results = await Promise.allSettled(list.map(s => { const old = S.raw[s.id], nv = old?.notes && old.notesUpdated ? { nv: old.notesUpdated } : {}; return api('data', { days: 15, ...nv }, false, s.id).then(d => { if (d.notesSame && old?.notes) d.notes = old.notes; else if (!Array.isArray(d.notes)) d.notes = []; S.raw[s.id] = d; if (++got < list.length && S.data) { merge(); emit('render'); } return d; }); }));
+    const results = await Promise.allSettled(list.map(s => { const old = S.raw[s.id], nv = old?.notes && old.notesUpdated ? { nv: old.notesUpdated } : {}; return fresh(() => api('data', { days: 15, ...nv }, false, s.id), !!old).then(d => { if (d.notesSame && old?.notes) d.notes = old.notes; else if (!Array.isArray(d.notes)) d.notes = []; S.raw[s.id] = d; if (++got < list.length && S.data) { merge(); emit('render'); } return d; }); }));
     const failed = results.filter(r => r.status === 'rejected');
     if (failed.length === results.length) {
       const msg = failed[0].reason?.message;
@@ -131,13 +169,37 @@ export async function refresh() {
       if (msg === 'ej kopplad' || msg === 'nyckel') emit('setup', msg);
       return;
     }
-    S.done = {}; S.extraEvents = []; S.loaded = {};
+    S.done = {}; S.loaded = {};
     store.set('raw', S.raw);
     merge();
+    // Händelser utanför grundfönstret ligger kvar tills intervallet hämtats igen, annars blinkar kalendern tom.
+    { const a = ymd(addDays(new Date(), -1)), b = ymd(addDays(new Date(), 14)), have = new Set(S.data.events.map(evId));
+      S.extraEvents = S.extraEvents.filter(e => { const d = evDay(e); return (d < a || d > b) && !have.has(evId(e)); }); }
     emit('render');
     setSync(hhmm(S.data.generated) + (failed.length ? ' · en källa saknas' : ''));
   })().finally(() => { refreshing = null; });
   return refreshing;
+}
+
+// ---------- medan man trycker eller skriver ----------
+let down = false, downSafe = 0; const waiting = new Map();
+/** Kör fn nu, eller när musen/fingret släppts, så att knappen man trycker på inte byts ut innan klicket hunnit fram. */
+export const afterPress = (key, fn) => { if (down) waiting.set(key, fn); else fn(); };
+export const pressed = () => down;
+export const releasePress = () => { down = false; clearTimeout(downSafe); const w = [...waiting.values()]; waiting.clear(); w.forEach(f => f()); };
+if (typeof document !== 'undefined' && document.addEventListener) {
+  const press = () => { down = true; clearTimeout(downSafe); downSafe = setTimeout(releasePress, 1500); };
+  ['pointerdown', 'mousedown'].forEach(t => document.addEventListener(t, press, true));
+  ['pointerup', 'mouseup', 'pointercancel', 'dragstart'].forEach(t => document.addEventListener(t, () => { clearTimeout(downSafe); setTimeout(releasePress, 0); }, true));
+  // Datum och tid som skrivs med tangenterna: webbläsaren säger "ändrat" efter varje siffra (år 0002, 0020 …). Vi väntar tills man är klar, annars
+  // sparas halva datum och fältet ritas om mitt i. Händelserutan räknar om sig själv löpande och undantas.
+  let typed = null, owed = null;
+  const isDT = t => t?.matches?.('input[type=date],input[type=time]') && !t.closest('#evDlg');
+  const pay = () => { const t = owed; owed = typed = null; if (t?.isConnected) t.dispatchEvent(new Event('change', { bubbles: true })); };
+  document.addEventListener('keydown', e => { if (!isDT(e.target)) return; if (e.key === 'Enter') { if (owed) pay(); } else if (e.key !== 'Tab') typed = e.target; }, true);
+  document.addEventListener('change', e => { if (isDT(e.target) && typed === e.target && e.isTrusted) { owed = e.target; e.stopImmediatePropagation(); } }, true);
+  document.addEventListener('blur', e => { if (owed && e.target === owed) pay(); else if (e.target === typed) typed = null; }, true);
+  document.addEventListener('pointerdown', e => { if (e.target === typed) typed = null; }, true);
 }
 
 /** Händelser i ett intervall (för kalender och horisont). Hämtas en gång per intervall. */
@@ -150,12 +212,16 @@ export async function ensureRange(from, to) {
   if (!S.data || covered(from, to)) return;
   const a = ymd(addDays(parseYmd(from), -14)), b = ymd(addDays(parseYmd(to), 35));
   const iv = [a, b]; R.push(iv);
-  const have = new Set([...(S.data?.events || []), ...S.extraEvents].map(e => e._src + e.id + e.start));
   let added = 0;
   await Promise.all(sources().map(async s => {
     try {
-      const r = await api('range', { from: a, to: b }, false, s.id);
-      (r.events || []).forEach(e => { e._src = s.id; if (!have.has(e._src + e.id + e.start)) { S.extraEvents.push(e); have.add(e._src + e.id + e.start); added++; } });
+      const r = await fresh(() => api('range', { from: a, to: b }, false, s.id));
+      // Svaret ersätter det som fanns för källan i intervallet, så att flyttat och borttaget försvinner.
+      const sig = l => l.map(e => JSON.stringify(e)).sort().join();
+      const inIv = e => e._src === s.id && evDay(e) >= a && evDay(e) <= b, base = new Set((S.data?.events || []).map(evId));
+      const nya = (r.events || []).map(e => Object.assign(e, { _src: s.id })).filter(e => !base.has(evId(e))), ids = new Set(nya.map(evId));
+      const gamla = S.extraEvents.filter(e => inIv(e) || ids.has(evId(e)));
+      if (sig(gamla) !== sig(nya)) { S.extraEvents = [...S.extraEvents.filter(e => !gamla.includes(e)), ...nya]; added++; }
       (r.birthdays || []).forEach(x => { if (!S.data.birthdays.some(y => y.date === x.date && y.title === x.title)) { S.data.birthdays.push(x); added++; } });
     } catch { const k = R.indexOf(iv); if (k >= 0) R.splice(k, 1); }
   }));
@@ -414,11 +480,11 @@ export const joinChip = (e, big = false) => { const v = joinNow(e); return v ? `
 export const allEventsRaw = () => [...(S.data?.events || []), ...S.extraEvents].filter(visible);
 export const events = () => allEventsRaw().filter(setFilter(effSet('k_set_idag')));
 /** Samma händelse i flera kalendrar (egen, kollegans, projektets) räknas en gång – den skrivbara/rikaste kopian vinner. Kalendervyn slår ihop själv. */
-let _eoKey = null, _eo = [], _eoSrc = null;
+let _eoKey = null, _eo = [], _eoSrc = null, _eoX = null;
 export function eventsOnce() {
   const key = [S.data?.generated, (S.data?.events || []).length, S.extraEvents.length, S.mode, store.get('pref_k_hidden', ''), effSet('k_set_idag'), JSON.stringify(calSets())].join('|');
-  if (key === _eoKey && S.data?.events === _eoSrc) return _eo;
-  _eoSrc = S.data?.events; _eoKey = key;
+  if (key === _eoKey && S.data?.events === _eoSrc && S.extraEvents === _eoX) return _eo;
+  _eoSrc = S.data?.events; _eoX = S.extraEvents; _eoKey = key;
   const b = new Map(), rich = e => (e.mode === S.mode ? 4 : 0) + (e.writable && !e.recurring ? 3 : 0) + (e.location ? 1 : 0) + ((e.tags || []).length ? 2 : 0);
   events().forEach(e => { const k = `${cleanTitle(e.title).trim().toLowerCase().replace(/\s+/g, ' ')}|${e.allDay ? e.start : new Date(e.start).getTime()}|${e.allDay ? 1 : 0}`; const p = b.get(k); if (!p || rich(e) > rich(p)) b.set(k, e); });
   return (_eo = [...b.values()]);
@@ -459,9 +525,14 @@ export const statuses = () => { const s = S.data?.layouts?._TASKS?.statuses; ret
 export function statusOf(t) {
   const ss = statuses(), v = (metaLine(t, 'Status') || '').toLowerCase();
   if (v) { const s = ss.find(x => x.name.toLowerCase() === v || x.id === v); if (s) return s; }
+  if (/^\s*Delegerad:/mi.test(t?.notes || '')) { const s = ss.find(x => x.id === 'delegerad'); if (s) return s; }
   if (t?.waiting) return ss.find(x => x.id === 'vantar') || null;
-  return null;
+  return statusOfList(t?.list);
 }
+/** Listor som heter som en status (SVARA, FOKUS) ger uppgiften den statusen om ingen annan är satt. */
+export const statusOfList = list => { const n = cleanName(list || '').trim().toLowerCase(); return n ? statuses().find(x => x.name.toLowerCase() === n || x.id === n) || null : null; };
+/** Inkorgen för nya uppgifter: i det läge man är i (jobb eller privat), annars den första. */
+export const inboxFor = () => { const l = (S.data?.taskLists || []).filter(x => /INBOX|inkorg/i.test(x.title)); return l.find(x => x.mode === S.mode && x._src !== 'apple') || l.find(x => x._src === 'jobb') || l[0] || null; };
 /** "!fok" → den status som heter så eller börjar så (snabbtillägg). */
 export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || null; };
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
