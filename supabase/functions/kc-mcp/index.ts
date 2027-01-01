@@ -33,6 +33,8 @@ const CORS = {
 const INSTRUCTIONS = `KC är Mathias uppgifter (Google Tasks) med status, projekt och person, och hans anteckningar, projekt och samlingar.
 - due är dagen han tänkt göra uppgiften, deadline är när den måste vara klar. Sätt deadline bara om han säger det.
 - Hämta get_task_options om du är osäker på vilka statusar, projekt eller listor som finns. Hitta inte på egna.
+- Delegerat och Väntar på ska ha en person och follow_up, dagen han ska följa upp. Fråga om någon av dem saknas.
+- Kontexter (context) väljs ur get_task_options. important och urgent är hans egna val. Saknas de har han inte valt, och då räknar KC själv ut ett förslag i appen. Föreslå gärna, men sätt dem bara när han bett om det.
 - Uppgifter utan lista hamnar i inkorgen. Kontot "jobb" är standard.
 - Skapa, ändra eller klarmarkera bara det han bett om. Leta upp uppgiften med list_tasks först, och fråga om flera kan vara den han menar.
 - Anteckningar, projekt och samlingar går bara att läsa. Beslut finns i samlingen Beslut, veckologgen i Veckologg.
@@ -65,6 +67,9 @@ const TOOLS = [
         status: { type: "string", description: "Statusens namn, till exempel Nästa eller Väntar på. \"ingen\" ger uppgifter utan status." },
         project: { type: "string", description: "Projektets tagg eller namn, till exempel #JF5." },
         person: { type: "string", description: "Del av personens namn eller mejladress." },
+        context: { type: "string", description: "Kontextens namn, till exempel Ringa." },
+        important: { type: "boolean", description: "Bara uppgifter där han själv satt viktig till ja (true) eller nej (false)." },
+        urgent: { type: "boolean", description: "Bara uppgifter där han själv satt brådskande till ja (true) eller nej (false)." },
         list: { type: "string", description: "Listans namn." },
         search: { type: "string", description: "Fritext i titel och anteckning." },
         account: ACCOUNT,
@@ -172,6 +177,11 @@ const TOOLS = [
         due: { ...DATE, description: "Dagen uppgiften ska göras, ÅÅÅÅ-MM-DD." },
         deadline: { ...DATE, description: "Sista dag, ÅÅÅÅ-MM-DD." },
         hide_until: { ...DATE, description: "Göm uppgiften till den här dagen, ÅÅÅÅ-MM-DD." },
+        context: { type: "array", items: { type: "string" }, description: "Kontexter ur get_task_options, till exempel Ringa." },
+        important: { type: "boolean", description: "Viktig." },
+        urgent: { type: "boolean", description: "Brådskande." },
+        minutes: { type: "integer", minimum: 1, maximum: 6000, description: "Beräknad tid i minuter." },
+        follow_up: { ...DATE, description: "Dagen han ska följa upp, ÅÅÅÅ-MM-DD. Bara för Delegerat och Väntar på." },
         list: { type: "string", description: "Listans namn. Standard: inkorgen." },
         parent_id: { type: "string", description: "Gör den till deluppgift under den här uppgiften." },
         account: ACCOUNT,
@@ -198,6 +208,11 @@ const TOOLS = [
         due: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
         deadline: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
         hide_until: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
+        context: { type: "array", items: { type: "string" }, description: "Kontexter ur get_task_options, till exempel Ringa. Ersätter de gamla, tom lista tar bort alla." },
+        important: { type: ["boolean", "null"], description: "Viktig. null tar bort hans val, så att KC föreslår igen." },
+        urgent: { type: ["boolean", "null"], description: "Brådskande. null tar bort hans val, så att KC räknar ut det igen." },
+        minutes: { type: "integer", minimum: 0, maximum: 6000, description: "Beräknad tid i minuter. 0 tar bort." },
+        follow_up: { ...DATE_OR_EMPTY, description: "Dagen han ska följa upp, ÅÅÅÅ-MM-DD. Bara för Delegerat och Väntar på." },
         list: { type: "string", description: "Flytta till listan med det här namnet." },
       },
       required: ["id"],
@@ -277,6 +292,7 @@ type World = {
   notes: Args[];
   collections: Args[];
   statuses: Status[];
+  contexts: string[];
   missing: string[];
 };
 
@@ -287,7 +303,7 @@ async function load(maxAge: number): Promise<World> {
   if (cache && Date.now() - cache.at < maxAge) return cache.world;
   const srcs = sources();
   const results = await Promise.allSettled(srcs.map((s) => kc(s, "data", { days: 1 })));
-  const world: World = { today: "", tasks: [], done: [], lists: [], projects: [], details: [], summaries: [], notes: [], collections: [], statuses: [], missing: [] };
+  const world: World = { today: "", tasks: [], done: [], lists: [], projects: [], details: [], summaries: [], notes: [], collections: [], statuses: [], contexts: [], missing: [] };
   results.forEach((r, i) => {
     const account = srcs[i].id;
     if (r.status === "rejected") {
@@ -306,9 +322,13 @@ async function load(maxAge: number): Promise<World> {
     world.collections.push(...(d.collections ?? []).map(own));
     const st = d.layouts?._TASKS?.statuses;
     if (Array.isArray(st) && st.length) world.statuses = normStatuses(st);
+    const cx = d.layouts?._CTX;
+    if (!world.contexts.length && cx) world.contexts = ctxList(cx);
   });
   if (world.missing.length === srcs.length) throw (results[0] as PromiseRejectedResult).reason;
   if (!world.statuses.length) world.statuses = STATUS_DEF;
+  if (!world.contexts.length) world.contexts = [...CTX_DEF];
+  for (const t of world.tasks) for (const c of ctxOf(t)) if (!world.contexts.some((x) => lower(x) === lower(c))) world.contexts.push(c);
   for (const t of world.tasks) if (/^\s*Tråd:\s/m.test(t.notes ?? "")) t.waiting = true; // obesvarat mejl, som i KC
   // Ett tillfälligt fel i det ena kontot får inte ligga kvar.
   cache = world.missing.length ? null : { at: Date.now(), world };
@@ -384,6 +404,67 @@ function personOf(t: Task): { name: string; email: string } | null {
     if (email) return { name: email, email };
   }
   return null;
+}
+
+// Kontext, viktig, brådskande, tid och uppföljning. Samma rader som js/core.js, js/plan.js och js/mob/data.js skriver.
+const CTX_DEF = ["Beslut", "Svara", "Ringa", "Läsa", "Tänka", "Admin", "Hemma", "Ärenden"];
+/** Listan i layouten _CTX. Äldre sparade listor (utan v) fylls på med de åtta, som i KC. */
+function ctxList(c: Args): string[] {
+  const own = (Array.isArray(c.list) ? c.list : []).map(oneLine).filter(Boolean);
+  return c.v ? own : [...CTX_DEF.filter((x) => !own.some((o: string) => lower(o) === lower(x))), ...own];
+}
+function ctxOf(t: Task): string[] {
+  const line = metaLine(t.notes, "Kontext"), out = line.split(",").map(oneLine).filter(Boolean);
+  const add = (c: string) => { if (!out.some((x) => lower(x) === lower(c))) out.push(c); };
+  if (lower(metaLine(t.notes, "Status")) === "svara") add("Svara"); // den gamla statusen är en kontext nu
+  const list = plain(t.list);
+  if (!line && list === "svara") add("Svara");
+  if (!line && list === "kontakta") add("Ringa");
+  return out;
+}
+const yesNo = (t: Task, key: string): boolean | null => {
+  const v = metaLine(t.notes, key);
+  return /^ja/i.test(v) ? true : /^nej/i.test(v) ? false : null;
+};
+function minutesOf(t: Task): number {
+  const m = /^([\d.,]+)\s*(h|tim|timmar|t|min|minuter|m)?(?![\p{L}\d])/iu.exec(metaLine(t.notes, "Tid"));
+  const v = m ? parseFloat(m[1].replace(",", ".")) : 0;
+  return isFinite(v) ? Math.round(/^m/i.test(m?.[2] ?? "h") ? v : v * 60) : 0;
+}
+const timeText = (min: number) => !min ? "" : min < 60 ? `${min} min` : `${String(Math.round(min / 0.6) / 100).replace(".", ",")} tim`;
+const FOLLOWS = new Set(["delegerad", "vantar"]);
+
+/** Raderna som delas av create_task och update_task. s = uppgiftens status efter ändringen. */
+function setFields(notes: string, args: Args, w: World, s: Status | null): string {
+  if (args.context !== undefined && args.context !== null) {
+    const names = [args.context].flat().map(oneLine).filter(Boolean).map((c: string) => pick("kontext", c, w.contexts, (x) => [x]));
+    notes = setMeta(notes, "Kontext", [...new Set(names)].join(", "));
+  }
+  for (const [k, key] of [["important", "Viktig"], ["urgent", "Brådskande"]]) {
+    if (args[k] === undefined) continue;
+    if (args[k] !== null && typeof args[k] !== "boolean") throw new ToolError(`${k} ska vara true eller false.`);
+    notes = setMeta(notes, key, args[k] === null ? "" : args[k] ? "ja" : "nej");
+  }
+  if (args.minutes !== undefined && args.minutes !== null) {
+    const m = Number(args.minutes);
+    if (!Number.isInteger(m) || m < 0 || m > 6000) throw new ToolError("minutes ska vara ett heltal mellan 0 och 6000.");
+    notes = setMeta(notes, "Tid", timeText(m));
+  }
+  if (args.follow_up !== undefined && args.follow_up !== null) {
+    const d = checkDate("follow_up", args.follow_up);
+    if (d && !FOLLOWS.has(s?.id ?? "")) throw new ToolError("follow_up gäller bara uppgifter med statusen Delegerat eller Väntar på. Sätt status samtidigt, eller använd due.");
+    notes = setMeta(notes, "Avstämning", d);
+  }
+  return notes;
+}
+/** Byter status och städar raderna som hör till den gamla, som radMedStatus i KC. */
+function setStatus(notes: string, s: Status | null): string {
+  if (lower(metaLine(notes, "Status")) === "svara") notes = setMeta(notes, "Kontext", ctxOf({ notes }).join(", "));
+  notes = setMeta(notes, "Status", s?.name ?? "");
+  if (s?.id !== "delegerad") notes = setMeta(notes, "Delegerad", "");
+  if (!FOLLOWS.has(s?.id ?? "")) notes = setMeta(notes, "Avstämning", "");
+  if (FOLLOWS.has(s?.id ?? "") || s?.id === "framtid") notes = setMeta(notes, "Fokus", "");
+  return notes;
 }
 
 // ---------- Tolka det Claude skickar ----------
@@ -475,6 +556,12 @@ function view(t: Task, w: World, full = false) {
   put("due", t.due);
   put("deadline", metaLine(t.notes, "Deadline"));
   put("hidden_until", metaLine(t.notes, "Visa från"));
+  put("context", ctxOf(t).join(", "));
+  const imp = yesNo(t, "Viktig"), urg = yesNo(t, "Brådskande");
+  if (imp !== null) out.important = imp;
+  if (urg !== null) out.urgent = urg;
+  put("minutes", minutesOf(t));
+  put("follow_up", metaLine(t.notes, "Avstämning"));
   put("repeats", metaLine(t.notes, "Upprepa"));
   put("list", t.list);
   out.account = t.account;
@@ -509,6 +596,7 @@ function listTasks(args: Args, w: World) {
   } else {
     const none = ["ingen", "utan status"].includes(lower(args.status));
     const status = args.status && !none ? findStatus(args.status, w) : null;
+    const context = args.context ? lower(pick("kontext", args.context, w.contexts, (x) => [x])) : "";
     const dates = (t: Task) => [t.due, metaLine(t.notes, "Deadline")].filter(Boolean).sort();
     const first = (t: Task) => dates(t)[0] ?? "";
     const inTime = (t: Task) => {
@@ -526,6 +614,9 @@ function listTasks(args: Args, w: World) {
       if (!args.include_hidden && metaLine(t.notes, "Visa från") > w.today) return false;
       const s = statusOf(t, w.statuses);
       if (none ? s : status && s?.id !== status.id) return false;
+      if (context && !ctxOf(t).some((c) => lower(c) === context)) return false;
+      if (typeof args.important === "boolean" && yesNo(t, "Viktig") !== args.important) return false;
+      if (typeof args.urgent === "boolean" && yesNo(t, "Brådskande") !== args.urgent) return false;
       const p = person ? personOf(t) : null;
       return !person || (!!p && `${p.name} ${p.email}`.toLowerCase().includes(person));
     }).sort((a, b) => (first(a) || "9").localeCompare(first(b) || "9") || String(a.position ?? "").localeCompare(String(b.position ?? "")))
@@ -742,6 +833,7 @@ async function createTask(args: Args) {
   if (args.deadline) notes = setMeta(notes, "Deadline", checkDate("deadline", args.deadline));
   if (args.hide_until) notes = setMeta(notes, "Visa från", checkDate("hide_until", args.hide_until));
   if (status) notes = setMeta(notes, "Status", status.name);
+  notes = setFields(notes, args, w, status);
 
   let listId = parent?.listId ?? "";
   if (!parent) {
@@ -758,7 +850,7 @@ async function createTask(args: Args) {
 
 async function updateTask(args: Args) {
   const has = (k: string) => args[k] !== undefined && args[k] !== null;
-  if (!["title", "notes", "append_notes", "status", "project", "person", "due", "deadline", "hide_until", "list"].some(has)) {
+  if (!["title", "notes", "append_notes", "status", "project", "person", "due", "deadline", "hide_until", "context", "minutes", "follow_up", "list"].some(has) && args.important === undefined && args.urgent === undefined) {
     throw new ToolError("Inget att ändra skickades med.");
   }
   // Alltid färskt: hela anteckningen skrivs tillbaka, så en gammal kopia skulle skriva över ändringar.
@@ -787,12 +879,14 @@ async function updateTask(args: Args) {
   let list: any = null;
   if (has("status")) {
     const s = oneLine(args.status) ? findStatus(args.status, w) : null;
-    notes = setMeta(notes, "Status", s?.name ?? "");
+    notes = setStatus(notes, s);
     // Som i KC: Väntar på bor i sin egen lista i Google Tasks.
     const inWaitList = !!w.lists.find((l) => l.account === t.account && l.id === t.listId)?.waiting;
     if (s?.id === "vantar" && !t.waiting) list = waitList(w, t.account);
     else if (s?.id !== "vantar" && inWaitList) list = homeList(w, t.account);
   }
+  const now = has("status") ? (oneLine(args.status) ? findStatus(args.status, w) : null) : statusOf(t, w.statuses);
+  notes = setFields(notes, args, w, now);
   if (oneLine(args.list)) list = findList(args.list, w, t.account);
   const newListId = list && list.id !== t.listId ? list.id : "";
 
@@ -932,6 +1026,7 @@ async function callTool(name: string, args: Args) {
         today: w.today,
         accounts: sources().map((s) => s.id),
         statuses: w.statuses.map((s) => ({ name: s.name, meaning: s.hint })),
+        contexts: w.contexts,
         projects: projectsIn(w),
         lists: w.lists.map((l) => ({ name: l.title, account: l.account })),
         people: [...people].map(([email, n]) => (n.toLowerCase() === email ? email : `${n} <${email}>`)),
@@ -993,7 +1088,7 @@ async function handleMessage(msg: any): Promise<unknown | null> {
       return rpcResult(msg.id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "kc", title: "KC", version: "1.1.1" },
+        serverInfo: { name: "kc", title: "KC", version: "1.2.0" },
         instructions: INSTRUCTIONS,
       });
     case "ping":
