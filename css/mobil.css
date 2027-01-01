@@ -347,3 +347,30 @@
 /* ---------- händelsen och de andra rutorna: samma papper, rubriker utan versaler ---------- */
 :root.v3.mob dialog.sheet { background: var(--m-sheet) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :root.v3.mob dialog.sheet :is(label, .lab, .lbl, .evl, .cap, .sub-h, h4, small, span) { text-transform: none !important; }
+
+/* ---------- Claude följer med i alla vyer ---------- */
+.c-puck { display: none; }
+:root.mob { --m-claude: #C4562F; } :root.mob.dark { --m-claude: #E88A66; }
+:root.mob .c-puck { position: fixed; z-index: 41; right: calc(16px + env(safe-area-inset-right)); bottom: calc(max(14px, calc(env(safe-area-inset-bottom) - 8px)) + 74px); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--m-card); color: var(--m-claude); box-shadow: 0 4px 16px rgba(20, 20, 30, .18), 0 0 0 1px rgba(20, 20, 30, .05); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:root.mob.dark .c-puck { box-shadow: 0 0 0 1px #36363D, 0 6px 18px rgba(0, 0, 0, .5); }
+:root.mob .c-puck:active { opacity: .75; } :root.mob .c-puck > i { display: none; }
+:root.mob .c-puck.ny > i { display: block; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--m-claude); box-shadow: 0 0 0 2px var(--m-bg); }
+:root.mob.mob-vecka .c-puck { bottom: calc(12px + env(safe-area-inset-bottom)); }
+:root.mob.kn-kb .c-puck, :root.mob body:has(.m-kvitto) .c-puck { visibility: hidden; }
+:root.mob .view > .mob { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+:root.mob .c-dlg .m-blin { padding-bottom: 0; }
+:root.mob .c-h > div { flex: 1; min-width: 0; } :root.mob .c-h small { display: block; font-size: 14px; color: var(--m-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } :root.mob .c-m { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--m-claude); background: color-mix(in srgb, var(--m-claude) 14%, var(--m-card)); }
+:root.mob .c-s { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; padding-top: 2px; } :root.mob .c-s > * { flex: none; }
+:root.mob .c-t { padding: 16px 18px; } :root.mob .c-t p { font-size: 17px; line-height: 1.38; font-weight: 500; text-wrap: pretty; } :root.mob .c-t > div { display: flex; gap: 8px; margin-top: 13px; } :root.mob .c-t .m-btn { flex: 1; }
+:root.mob .c-jag { align-self: flex-end; max-width: 84%; padding: 11px 15px; border-radius: 18px 18px 5px 18px; background: var(--m-seg); font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+:root.mob .c-sv { font-size: 17px; line-height: 1.48; overflow-wrap: anywhere; } :root.mob .c-sv > * + * { margin-top: 9px; } :root.mob .c-sv :is(ul, ol) { margin: 0; padding-left: 21px; } :root.mob .c-sv li + li { margin-top: 5px; } :root.mob .c-sv h5 { margin: 14px 0 0; font-size: 17px; font-weight: 700; }
+:root.mob .c-g { padding: 4px 16px 16px; } :root.mob .c-r { width: 100%; display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 12px 0 !important; border-bottom: 1px solid var(--m-line) !important; color: var(--m-ink); opacity: 1; } :root.mob .c-r span { flex: 1; min-width: 0; } :root.mob .c-r b { display: block; font-weight: 600; } :root.mob .c-r small { display: block; margin-top: 2px; font-size: 15px; color: var(--m-mut); }
+:root.mob .c-b { width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--m-ring); display: grid; place-items: center; flex: none; } :root.mob .c-b.on { background: var(--m-inv); color: var(--m-inv-ink); box-shadow: none; } :root.mob .c-r.klar .c-b { background: #0B8457; color: #fff; }
+:root.mob .c-g > .m-btn { width: 100%; margin-top: 14px; } :root.mob .c-s .m-btn:disabled { opacity: .5; }
+:root.mob .c-u { padding: 16px 18px; } :root.mob .c-u p { margin: 6px 0 14px; white-space: pre-wrap; font-size: 16px; line-height: 1.45; user-select: text; -webkit-user-select: text; } :root.mob .c-u .m-btn { width: 100%; }
+:root.mob .c-fr { display: flex; flex-wrap: wrap; gap: 8px; } :root.mob .c-fr button { min-height: 44px; padding: 0 15px; border-radius: 14px; background: var(--m-seg); font-size: 15px; font-weight: 600; }
+:root.mob .c-n button { display: inline; font-weight: 600; text-decoration: underline; color: var(--m-ink); }
+:root.mob .c-f { flex: none; display: flex; align-items: flex-end; gap: 8px; margin: 0 -20px; padding: 10px 16px calc(12px + max(env(safe-area-inset-bottom), var(--kb, 0px))); background: var(--m-sheet); border-top: 1px solid var(--m-line); }
+:root.v3.mob.mob .c-f textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 132px; padding: 13px 16px; margin: 0; border: 0; border-radius: 16px; background: var(--m-seg) !important; color: var(--m-ink); font: 400 17px/1.3 Inter, system-ui, sans-serif; resize: none; outline: 0; box-shadow: none; box-sizing: border-box; }
+:root.mob .c-f button { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--m-seg); color: var(--m-mut); flex: none; } :root.mob .c-f.har button { background: var(--m-inv); color: var(--m-inv-ink); }
+:root.mob .c-v { display: flex; gap: 6px; padding: 8px 2px; } :root.mob .c-v i { width: 9px; height: 9px; border-radius: 50%; background: var(--m-claude); opacity: .35; } @media (prefers-reduced-motion: no-preference) { :root.mob .c-v i { animation: c-v 1s infinite alternate; } :root.mob .c-v i:nth-child(2) { animation-delay: .2s; } :root.mob .c-v i:nth-child(3) { animation-delay: .4s; } } @keyframes c-v { to { opacity: 1; } }

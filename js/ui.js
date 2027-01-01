@@ -930,6 +930,12 @@ export async function toggleDone(id) {
   catch (e) { if (done) delete S.done[id]; else S.done[id] = true; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
 }
 
+/** Ångra en klarmarkering, även om uppgiften hunnit försvinna ur listan vid en hämtning. */
+export async function reopenTask(t) {
+  if (!(S.data?.tasks || []).some(x => x.id === t.id)) S.data.tasks.push(t);
+  S.done[t.id] = true; return toggleDone(t.id);
+}
+
 // ---------- vyhuvud ----------
 export function head(title, sub = '', actions = '') {
   return `<header class="vhead"><div><h1>${title}</h1>${sub ? `<div class="vsub">${sub}</div>` : ''}</div><div class="vact">${actions}</div></header>`;

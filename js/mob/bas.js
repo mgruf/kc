@@ -1,7 +1,7 @@
 /* KC på telefonen: byggstenar. Ikoner, rader, knappar, blad nedifrån och klick.
    Vyerna i js/mob/ ersätter Idag, Inkorg, Kalender och Uppgifter på telefonen. iPad och Mac har kvar sina. */
 import { S, emit, esc, avatarHtml, tagColor, cfgProject, projects, statuses, statusOf, ctxIcon, ctxColor, ymd, parseYmd, addDays, todayStr, isDateTag, DAYS, MONTHS, toast } from '../core.js';
-import { toggleDone } from '../ui.js';
+import { toggleDone, reopenTask } from '../ui.js';
 import { IC, KI, LI, FI } from './ikon.js';
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)') : { matches: false, addEventListener() {} };
@@ -82,7 +82,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation(); f(b, e);
 }, true);
 akt({
-  bock: b => { const id = b.dataset.id, t = (S.data?.tasks || []).find(x => x.id === id); navigator.vibrate?.(8); const d = !S.done[id]; toggleDone(id); if (d && t) angra('Klar: ' + String(t.title).replace(/\s*#\S+/g, ''), () => S.done[t.id] && toggleDone(t.id)); },
+  bock: b => { const id = b.dataset.id, t = (S.data?.tasks || []).find(x => x.id === id); navigator.vibrate?.(8); const d = !S.done[id]; toggleDone(id); if (d && t) angra('Klar: ' + String(t.title).replace(/\s*#\S+/g, ''), () => reopenTask(t)); },
   sok: () => import('./sok.js').then(m => m.oppnaSok()),
   opp: b => import('./ny.js').then(m => m.oppna(b.dataset.id)),
   blad0: b => b.closest('dialog')?.close(),

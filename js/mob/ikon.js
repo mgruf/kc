@@ -22,6 +22,7 @@ export const IC = {
   kryss: '<path d="M6 6l12 12M18 6L6 18"/>',
   minus: '<path d="M6 12h12"/>',
   bock: '<path d="M6 12.5l4 4 8-9"/>',
+  skicka: '<path d="M12 19V5.5M6 11l6-6 6 6"/>',
   drag: '<path d="M5 9.5h14M5 14.5h14"/>',
   papper: '<path d="M5 7h14M9.5 7V5h5v2M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5"/>',
   claude: '<path d="M12 4v16M4 12h16M6.5 6.5l11 11M17.5 6.5l-11 11"/>',

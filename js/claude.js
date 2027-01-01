@@ -2,12 +2,15 @@
    Utan API-nyckel, och alltid i privatläget, öppnas frågan i Claude-appen i stället – privat text skickas aldrig via jobbkontot. */
 import { S, api, $, esc, toast, refresh, emit, todayStr, dayLabel, claudeUrl, sources } from './core.js';
 import { icon } from './icons.js';
+import { underlag, giltig, beskriv, utfor } from './assist.js';
 
 let ctxFn = () => ({ label: '', text: '' });
 export const setContextProvider = f => { ctxFn = f; };
 
-const T = { msgs: [], pinned: null, busy: false, open: false };
-const SUGGEST = {
+/** Telefonen ritar sin egen ruta (js/mob/claude.js): { pa(), oppna(), rita(), stang() }. */
+export const MOBIL = {};
+export const T = { msgs: [], pinned: null, busy: false, open: false };
+export const SUGGEST = {
   idag: [['Planera min dag', 'Lägg upp ett realistiskt upplägg för resten av dagen utifrån kalendern och det som brinner. Föreslå tidsblock.'], ['Vad ska jag ta först?', 'Vilka tre saker ska jag ta först, och varför? Kort.'], ['Vad kan jag släppa?', 'Vad av det här kan jag stryka, skjuta på eller lämna över till någon annan? Var konkret.']],
   kalender: [['Hitta luft i veckan', 'Var finns sammanhängande tid för eget arbete den här veckan? Föreslå tidsblock.'], ['Vad krockar?', 'Finns det krockar eller för täta dagar? Vad skulle du flytta?']],
   uppgifter: [['Sortera listan', 'Gruppera uppgifterna efter vad som är brådskande, viktigt och kan vänta. Kort.'], ['Bryt ner det största', 'Välj den uppgift som verkar störst eller otydligast och bryt ner den i konkreta steg som uppgifter.'], ['Vad kan lämnas över?', 'Vilka uppgifter passar att delegera, och till vilken roll?']],
@@ -18,10 +21,10 @@ const SUGGEST = {
   _item: [['Bryt ner i steg', 'Bryt ner det här i konkreta steg som uppgifter.'], ['Skriv ett utkast', 'Skriv ett kort utkast (mejl eller meddelande) som för det här framåt.'], ['Vad behöver jag veta?', 'Vad är oklart här, och vad behöver jag bestämma?']],
 };
 
-const ctx = () => T.pinned || ctxFn();
-const canApi = () => S.mode !== 'privat' && !!S.data?.claude && !!sources()[0]?.url;
+export const ctx = () => T.pinned || ctxFn();
+export const canApi = () => S.mode !== 'privat' && !T.pinned?.privat && !!S.data?.claude && !!sources()[0]?.url;
 
-function md(s) {
+export function md(s) {
   const lines = esc(s).split('\n'); let out = '', list = null;
   const inl = x => x.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
   const close = () => { if (list) { out += `</${list}>`; list = null; } };
@@ -33,23 +36,22 @@ function md(s) {
   }
   close(); return out;
 }
-function split(text) {
+export function split(text) {
   const m = /```kc\s*([\s\S]*?)```/.exec(text); let acts = [];
-  if (m) { try { const j = JSON.parse(m[1]); if (Array.isArray(j)) acts = j.filter(a => a && a.title && /^(task|event|draft)$/.test(a.type)).slice(0, 8); } catch {} }
+  if (m) { try { const j = JSON.parse(m[1]); if (Array.isArray(j)) acts = j.filter(giltig).slice(0, 8).map(a => ({ ...a, b: beskriv(a) })); } catch {} }
   return { body: text.replace(/```kc[\s\S]*?(```|$)/, '').trim(), acts };
 }
-const actHtml = (a, mi, ai) => {
-  const when = a.type === 'task' ? (a.due ? dayLabel(a.due) : 'utan datum') : a.type === 'event' ? `${dayLabel(String(a.start).slice(0, 10))} ${String(a.start).slice(11, 16)}–${String(a.end || '').slice(11, 16)}` : 'utkast';
-  return `<div class="cl-act ${a.done ? 'done' : ''}" data-act="${mi}:${ai}"><span class="cl-ak">${a.type === 'task' ? 'Uppgift' : a.type === 'event' ? 'Tidsblock' : 'Utkast'}</span>
-    <div class="cl-at"><b>${esc(a.title)}</b><small>${esc(when)}</small>${a.type === 'draft' ? `<div class="cl-draft">${esc(a.text || '')}</div>` : a.notes ? `<small>${esc(a.notes)}</small>` : ''}</div>
-    <button data-do>${a.done ? 'Klart' : a.type === 'draft' ? 'Kopiera' : 'Lägg till'}</button></div>`;
-};
+const SORT = { task: 'Uppgift', event: 'Tidsblock', draft: 'Utkast', update: 'Ändra', done: 'Klar' };
+const actHtml = (a, mi, ai) => `<div class="cl-act ${a.done ? 'done' : ''}" data-act="${mi}:${ai}"><span class="cl-ak">${SORT[a.type]}</span>
+    <div class="cl-at"><b>${esc(a.b.titel)}</b>${a.type === 'draft' ? `<div class="cl-draft">${esc(a.b.text)}</div>` : `<small>${esc(a.b.text)}</small>`}</div>
+    <button data-do>${a.done ? (a.angra ? 'Ångra' : 'Klart') : a.type === 'draft' ? 'Kopiera' : a.type === 'task' || a.type === 'event' ? 'Lägg till' : 'Gör det'}</button></div>`;
 
 let DOCK = null;
 export const setDockProvider = fn => { DOCK = fn; };
 const TABS = [['claude', 'Claude', 'spark'], ['dag', 'Dagen', 'calendar'], ['vantar', 'Väntar', 'clock']];
 const tabsHtml = () => `<div class="dk-tabs" role="tablist">${TABS.map(([k, l, ic]) => `<button class="${T.tab === k ? 'on' : ''} ${k === 'claude' ? 'cl-t' : ''}" data-tab="${k}" role="tab">${icon(ic, 14)}${l}</button>`).join('')}</div>`;
 function draw() {
+  if (MOBIL.pa?.()) return MOBIL.rita();
   const el = $('#cl'); if (!el) return;
   T.tab ||= 'claude';
   if (T.tab !== 'claude' && DOCK) {
@@ -61,7 +63,7 @@ function draw() {
   const thread = T.msgs.map((m, mi) => {
     if (m.role === 'user') return `<div class="cl-u">${esc(m.show || m.content)}</div>`;
     const { body, acts } = m.parsed ||= split(m.content);
-    return `<div class="cl-a">${md(body)}${acts.length ? `<div class="cl-acts">${acts.map((a, ai) => actHtml(a, mi, ai)).join('')}${acts.filter(a => a.type !== 'draft' && !a.done).length > 1 ? `<button class="cl-all" data-all="${mi}">Lägg till alla</button>` : ''}</div>` : ''}</div>`;
+    return `<div class="cl-a">${md(body)}${acts.length ? `<div class="cl-acts">${acts.map((a, ai) => actHtml(a, mi, ai)).join('')}${acts.filter(a => a.type !== 'draft' && !a.done).length > 1 ? `<button class="cl-all" data-all="${mi}">Gör alla</button>` : ''}</div>` : ''}</div>`;
   }).join('');
   const note = S.mode === 'privat' ? 'I privatläget svarar Claude inte här – frågan öppnas i Claude-appen, så att privat text inte går via jobbkontot.'
     : !S.data?.claude ? 'Lägg in en API-nyckel så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen. <button data-opensetup>Koppla Claude</button>' : '';
@@ -83,8 +85,10 @@ function draw() {
   el.querySelector('form').onsubmit = e => { e.preventDefault(); const v = ta.value.trim(); if (v) ask(v); };
   el._sug = sug;
 }
-const extUrl = q => claudeUrl(ctx().text + (T.msgs.length ? '\n\nHittills:\n' + T.msgs.map(m => (m.role === 'user' ? 'Jag: ' : 'Claude: ') + m.content).join('\n').slice(-3000) : '') + (q ? '\n\nFråga: ' + q : ''));
+export const extUrl = q => claudeUrl(ctx().text + (T.msgs.length ? '\n\nHittills:\n' + T.msgs.map(m => (m.role === 'user' ? 'Jag: ' : 'Claude: ') + m.content).join('\n').slice(-3000) : '') + (q ? '\n\nFråga: ' + q : ''));
 
+/** Reglerna och listorna först, sedan det han tittar på. Kod.gs kapar vid 24 000 tecken. */
+const underlagFor = () => { const c = ctx(); return `${T.pinned ? 'DET HAN FRÅGAR OM:\n' : `Han tittar på: ${c.label || 'KC'}.\n`}${T.pinned || !/^(idag|inkorg|uppgifter|mer)$/.test(S.route.view) ? String(c.text || '').slice(0, 5000) : ''}\n\n${underlag()}`; };
 export async function ask(q, show) {
   if (T.busy) return;
   if (!T.open) open();
@@ -92,7 +96,7 @@ export async function ask(q, show) {
   if (!canApi()) { window.open(extUrl(q), '_blank', 'noopener'); return; }
   T.msgs.push({ role: 'user', content: q, show }); T.busy = true; draw();
   try {
-    const r = await api('claude', { context: ctx().text, messages: T.msgs.map(m => ({ role: m.role, content: m.content })) }, true);
+    const r = await api('claude', { context: underlagFor(), messages: T.msgs.map(m => ({ role: m.role, content: m.content })) }, true);
     T.msgs.push({ role: 'assistant', content: r.text || '(tomt svar)' });
   } catch (e) {
     T.msgs.pop();
@@ -101,26 +105,25 @@ export async function ask(q, show) {
   T.busy = false; draw(); $('#cl textarea')?.focus();
 }
 
-async function doAct(mi, ai) {
-  const a = T.msgs[mi]?.parsed?.acts[ai]; if (!a || a.done || a.busy) return;
+/** Utför ett förslag, eller ångrar det om det redan är gjort. */
+export async function doAct(mi, ai) {
+  const a = T.msgs[mi]?.parsed?.acts[ai]; if (!a || a.busy || (a.done && !a.angra)) return;
   a.busy = true;
   try {
-    if (a.type === 'draft') { await navigator.clipboard.writeText((a.title ? a.title + '\n\n' : '') + (a.text || '')); toast('Kopierat'); }
-    else if (a.type === 'task') { const inbox = (S.data.taskLists || []).find(l => /INBOX/i.test(l.title) && l._src === 'jobb'); await api('addTask', { title: a.title, notes: a.notes || '', due: a.due || '', listId: inbox?.id || '' }, true); }
-    else { const cal = (S.data.writableCalendars || []).find(c => c._src === 'jobb') || (S.data.writableCalendars || [])[0]; if (!cal) throw new Error('ingen skrivbar kalender');
-      const st = new Date(a.start), en = new Date(a.end || a.start); const minutes = Math.max(15, Math.round((en - st) / 60e3) || 60);
-      await api('addEvent', { title: a.title, date: String(a.start).slice(0, 10), time: String(a.start).slice(11, 16), minutes, calendarId: cal.id, description: a.notes || '' }, true, cal._src); }
-    a.done = true;
-  } catch (e) { toast('Gick inte – ' + e.message); }
+    if (a.done) { await a.angra(); a.done = false; a.angra = null; toast('Ångrat'); }
+    else if (a.type === 'draft') { await navigator.clipboard.writeText((a.title ? a.title + '\n\n' : '') + (a.text || '')); toast('Kopierat'); a.done = true; }
+    else { a.angra = await utfor(a); a.done = true; }
+  } catch (e) { toast('Gick inte, ' + e.message); }
   a.busy = false;
 }
 
 export function open(pin) {
   if (pin) { T.pinned = pin; T.tab = 'claude'; }
+  if (MOBIL.pa?.()) { T.open = true; return MOBIL.oppna(); }
   T.open = true; document.body.classList.add('cl-open'); $('#cl').hidden = false; draw();
   if (window.matchMedia('(min-width: 900px)').matches) setTimeout(() => $('#cl textarea')?.focus(), 30);
 }
-export function close() { T.open = false; document.body.classList.remove('cl-open'); $('#cl').hidden = true; }
+export function close() { if (MOBIL.pa?.()) { T.open = false; return MOBIL.stang(); } T.open = false; document.body.classList.remove('cl-open'); $('#cl').hidden = true; }
 export const toggle = () => T.open ? close() : open();
 export const isOpen = () => T.open;
 export const redraw = () => { if (T.open && !T.busy && document.activeElement?.closest?.('#cl') == null) draw(); };
@@ -136,7 +139,7 @@ export function initClaude() {
     if (b.matches('[data-unpin]')) { T.pinned = null; return draw(); }
     if (b.matches('[data-sug]')) { const s = el._sug[+b.dataset.sug]; return ask(s[1], s[0]); }
     if (b.matches('[data-do]')) { const [mi, ai] = b.closest('[data-act]').dataset.act.split(':').map(Number); await doAct(mi, ai); draw(); return refresh(); }
-    if (b.matches('[data-all]')) { const mi = +b.dataset.all; const acts = T.msgs[mi].parsed.acts; for (let i = 0; i < acts.length; i++) if (acts[i].type !== 'draft') await doAct(mi, i); toast('Tillagt'); draw(); return refresh(); }
+    if (b.matches('[data-all]')) { const mi = +b.dataset.all; const acts = T.msgs[mi].parsed.acts; for (let i = 0; i < acts.length; i++) if (acts[i].type !== 'draft' && !acts[i].done) await doAct(mi, i); toast('Gjort'); draw(); return refresh(); }
   });
   // Alla "Fråga Claude"-länkar i KC öppnar panelen med just den saken som sammanhang.
   document.addEventListener('click', e => {

@@ -35,6 +35,7 @@ import * as mIdag from './mob/idag.js';
 import * as mInkorg from './mob/inkorg.js';
 import * as mKalender from './mob/kalender.js';
 import * as mUppgifter from './mob/uppgifter.js';
+import * as mClaude from './mob/claude.js';
 import * as mSok from './mob/sok.js';
 import * as mNy from './mob/ny.js';
 import { contractFire } from './views/team.js';
@@ -128,7 +129,7 @@ function keepField(el, a) {
   };
 }
 function renderNow() {
-  setTimeout(() => postBadge(), 0);
+  setTimeout(() => { postBadge(); mClaude.pricka(); }, 0);
   const r = S.route;
   $$('.mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
   $('#otherToggle').textContent = S.other === 'dolj' ? 'Dolt' : 'Tonat';
@@ -253,10 +254,11 @@ const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter'
 setContextProvider(() => {
   const r = S.route, view = vy(r.view);
   let text = ''; try { text = (view.context ? view.context(r.args) : idag.context()) || ''; } catch {}
+  if (r.view.startsWith('anteckning') && /privat/i.test(r.args[0] || '')) text = '';   // privat text skickas aldrig via jobbkontot
   const p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
 });
-initDialogs(); initClaude(); initInline(); initNavMenu();
+initDialogs(); initClaude(); mClaude.start(); initInline(); initNavMenu();
 // Panelen till höger: Dagen och Väntar (Claude ritar sin egen flik)
 setDockProvider(tab => {
   if (!S.data) return '<p class="dk-empty">Ingen data än.</p>';
