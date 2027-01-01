@@ -48,11 +48,12 @@ export const S = {
 // Skrivningar räknas, så att en hämtning som startade före ändringen aldrig får skriva över den (se refresh).
 const READ_POST = new Set(['claude', 'driveSearch', 'eventDetail', 'mailFor', 'noteGet', 'pastEvents', 'placeImages', 'templates', 'mailSearch']);
 const writes = { n: 0, open: 0, idle: [] };
+let lediga = 5; const ko = [];   // högst fem skrivningar i taget: Google säger ifrån om många uppgifter ändras samtidigt
 const writesIdle = () => writes.open ? new Promise(r => writes.idle.push(r)) : Promise.resolve();
 export async function api(action, params = {}, post = false, src = 'jobb') {
   if (!post || READ_POST.has(action)) return call(action, params, post, src);
   writes.n++; writes.open++;
-  try { return await call(action, params, post, src); }
+  try { if (!lediga) await new Promise(r => ko.push(r)); else lediga--; try { return await call(action, params, post, src); } finally { const r = ko.shift(); r ? r() : lediga++; } }
   finally { writes.n++; if (!--writes.open) writes.idle.splice(0).forEach(r => r()); }
 }
 async function call(action, params, post, src) {
@@ -272,7 +273,10 @@ export async function loadNoteText(n) {
 // ---------- händelser mellan moduler ----------
 const bus = {};
 export const on = (ev, fn) => (bus[ev] ||= []).push(fn);
-export const emit = (ev, ...a) => (bus[ev] || []).forEach(fn => fn(...a));
+let tyst = 0, ritaSen = false;
+export const emit = (ev, ...a) => { if (tyst && ev === 'render') { ritaSen = true; return; } (bus[ev] || []).forEach(fn => fn(...a)); };
+/** Gör flera ändringar och ritar om en gång i stället för en gång per ändring. */
+export function samla(fn) { tyst++; try { return fn(); } finally { if (!--tyst && ritaSen) { ritaSen = false; emit('render'); } } }
 
 // ---------- router (#/vy/arg/arg) ----------
 export function go(path) { if (location.hash !== '#/' + path) location.hash = '#/' + path; else emit('route'); }

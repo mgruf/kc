@@ -221,7 +221,7 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('#keysDlg[open]')) return;
   const act = actionFor(comboOf(e), S.route.view);
   if (act?.anywhere && !e.target.closest?.('.kne-doc')) { e.preventDefault(); return act.id === 'palette' ? openPalette() : toggleSide(); }
-  if (e.target.closest('input, textarea, select, dialog, [contenteditable]') || !$('#palette').hidden) return;
+  if (e.target.closest('input, textarea, select, dialog, [contenteditable]') || document.querySelector('dialog.m-blad[open]') || !$('#palette').hidden) return;
   if (!act) { const view = VIEWS[S.route.view]; if (view?.key) view.key(e, S.route.args, null); return; }
   const id = act.id;
   if (id.startsWith('nav.')) return go(id.slice(4));
