@@ -696,3 +696,8 @@ html.dark { --pa-blue: #7fb2ff; --pa-green: #6fdc9a; --pa-teal: #3fd0c9; --pa-ye
   .phero2 > .ph-acts.pact-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .pact { width: auto; height: 64px; }
 }
+
+/* ---- iPhone: inget visas två gånger (jan 2027). Tomma sorter i Inkorg blir en mening. ---- */
+@media (max-width: 899px) {
+  :root.v3 .ik2-calm { margin: 18px 4px 0; font-size: 14px; line-height: 1.45; color: var(--ink-3); }
+}

@@ -60,6 +60,7 @@ const FILTERS = [
   { key: 'anteckningar', label: 'Anteckningar', icon: 'note', col: '#FFB800' },
   { key: 'sparat', label: 'Sparat', icon: 'book', col: '#FF2D78' },
 ];
+const isMob = () => matchMedia('(max-width: 899px)').matches;
 let OPEN = '';   // uppgiften vars sorteringsknappar visas
 
 const mailIsMine = t => modeCls(t.mode) !== null;
@@ -152,7 +153,10 @@ export function render(el, args = []) {
   loadInvites(); const iv = invites();
   const count = { alla: ts.length + ns.length + ms.length + nSaved + cs.length + iv.length, meddelanden: cs.length, inbjudningar: iv.length, uppgifter: ts.length, mejl: ms.length, anteckningar: ns.length, sparat: nSaved };
   const lists = (S.data.taskLists || []).filter(l => !isInboxList(l.title) && modeCls(l.mode) !== null);
-  const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec${n ? '' : ' is-empty'}" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
+  const bst = bOn ? beeperState() : {};
+  const trouble = k => !!(k === 'mejl' ? errorOf('mailInbox') : k === 'inbjudningar' ? INV.err : k === 'meddelanden' ? !bst.connected || bst.error : '');
+  const pending = k => !!(k === 'mejl' ? loading('mailInbox') : k === 'inbjudningar' ? INV.list === null : k === 'meddelanden' ? bst.loading : false);
+  const sec = (key, title, ic, n, body, extra = '') => `<section class="bt ik2-sec${n || isMob() && trouble(key) ? '' : ' is-empty'}" data-sec="${key}"><header class="mp-h"><span class="mp-ic">${icon(ic, 15)}</span><h3>${title}</h3>${n ? `<span class="mp-n">${n}</span>` : ''}<span class="sp"></span>${extra}</header><div class="bt-b">${body}</div></section>`;
   const none = (txt, ic) => `<div class="mp-empty">${icon(ic, 20)}<span>${txt}</span></div>`;
   const mailErr = errorOf('mailInbox');
   const mailBody = ms.length ? mailRows(ms.slice(0, f === 'mejl' ? 40 : 6)) + (f !== 'mejl' && ms.length > 6 ? `<a class="oc-more" href="#/inkorg/mejl">${ms.length - 6} till</a>` : '')
@@ -166,7 +170,7 @@ export function render(el, args = []) {
     || none('Inget sparat. Dela en länk till KC från iPhone, eller klistra in den i Fånga.', 'book');
   const parts = {
     meddelanden: () => sec('meddelanden', 'Meddelanden', 'chat', cs.length, beeperBody(f), beeperState().connected ? `<span class="mp-hint">Via Beeper</span><button class="qb icon sm" data-breload title="Hämta igen">${icon('refresh', 13)}</button>` : ''),
-    inbjudningar: () => sec('inbjudningar', 'Inbjudningar att svara på', 'calendar', iv.length, iv.map(invRow).join('') || (/okänd action/.test(INV.err) ? none('Lägg in nya Kod.gs så syns kalenderinbjudningarna här.', 'calendar') : INV.list === null ? none('Hämtar inbjudningar …', 'calendar') : none('Inga obesvarade inbjudningar', 'done'))),
+    inbjudningar: () => sec('inbjudningar', 'Inbjudningar att svara på', 'calendar', iv.length, iv.map(invRow).join('') || (/okänd action/.test(INV.err) ? none('Lägg in nya Kod.gs så syns kalenderinbjudningarna här.', 'calendar') : INV.err ? none('Kunde inte hämta inbjudningarna.', 'calendar') : INV.list === null ? none('Hämtar inbjudningar …', 'calendar') : none('Inga obesvarade inbjudningar', 'done'))),
     uppgifter: () => sec('uppgifter', 'Uppgifter och påminnelser', 'check', ts.length, taskBody, `<button class="qb icon sm" data-inew title="Fånga">${icon('plus', 14)}</button>`),
     mejl: () => sec('mejl', 'Mejl', 'mail', ms.length, mailBody),
     anteckningar: () => sec('anteckningar', 'Anteckningar', 'note', ns.length, noteBody),
@@ -174,11 +178,21 @@ export function render(el, args = []) {
   };
   const order = (f === 'alla' ? ['inbjudningar', 'meddelanden', 'mejl', 'uppgifter', 'sparat', 'anteckningar'] : [f]).filter(k => k !== 'meddelanden' || bOn)
     .sort((a, b) => (f === 'alla' ? (!count[a]) - (!count[b]) : 0));
+  // iPhone: sorter som är tomma göms, både som ruta och sektion, och nämns i en mening sist. Det som felar eller behöver kopplas syns fortfarande.
+  const mob = isMob();
+  const empties = mob && f === 'alla' ? order.filter(k => !count[k] && !trouble(k)) : [];
+  const calm = empties.filter(k => !pending(k)), wait = empties.filter(pending);
+  const parade = order.filter(k => !empties.includes(k));
+  const full = FILTERS.filter(x => x.key !== 'alla' && count[x.key]);
+  const tiles = FILTERS.filter(x => (x.key !== 'meddelanden' || bOn) && (!mob || x.key === 'alla' || x.key === f || count[x.key]));
+  const showTiles = !mob || f !== 'alla' || full.length > 1;
+  const say = (ks, last) => { const n = ks.map(k => FILTERS.find(x => x.key === k).label.toLowerCase()); return n.length > 1 ? n.slice(0, -1).join(', ') + ` ${last} ` + n.at(-1) : n[0]; };
+  const calmTxt = [calm.length && `Inget nytt i ${say(calm, 'eller')}.`, wait.length && `Hämtar ${say(wait, 'och')} …`].filter(Boolean).join(' ');
   const total = count.alla;
   el.innerHTML = `<div class="os mp bento ik2">` + head('Inkorg', total ? `${total} ${total === 1 ? 'sak' : 'saker'} att ge en plats` : 'Inkorg noll', `<button class="btn solid" data-inew>${icon('plus', 14)} Fånga</button>`) +
-    `<nav class="ik2-tiles" aria-label="Filter">${FILTERS.filter(x => x.key !== 'meddelanden' || bOn).map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}" style="--rc:${x.col}"><span class="tpdt-ic">${icon(x.icon, 15)}</span><b class="num">${count[x.key]}</b><span class="ik2-tk">${x.label}</span></a>`).join('')}</nav>
+    `${showTiles ? `<nav class="ik2-tiles" aria-label="Filter">${tiles.map(x => `<a class="ik2-tile ${x.key === f ? 'on' : ''}" href="#/inkorg/${x.key}" data-filter="${x.key}" style="--rc:${x.col}"><span class="tpdt-ic">${icon(x.icon, 15)}</span><b class="num">${count[x.key]}</b><span class="ik2-tk">${x.label}</span></a>`).join('')}</nav>` : ''}
     ${ms.length && (f === 'alla' || f === 'mejl') ? `<button class="ik2-deckhero" data-deck><span class="bt-k">${ms.length} mejl i inkorgen</span><b>Gå igenom med svepkort</b><span class="bt-s">← arkivera · ↑ att göra · → svara · ↓ följ upp</span></button>` : ''}
-    <div class="ik2-cols ${order.length === 1 ? 'one' : ''}">${order.map(k => parts[k]()).join('')}</div></div>`;
+    <div class="ik2-cols ${parade.length === 1 ? 'one' : ''}">${parade.map(k => parts[k]()).join('')}</div>${calmTxt ? `<p class="ik2-calm">${calmTxt}</p>` : ''}</div>`;
   bindInbox(el, ms);
   el.querySelectorAll('[data-rsvp2]').forEach(b => b.onclick = e => { e.preventDefault(); answerInvite(b.closest('[data-inv]').dataset.inv, b.dataset.rsvp2); });
   el.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', () => store.set('ik_filter', a.dataset.filter)));
