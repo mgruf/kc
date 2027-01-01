@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="css/inbox.css">
 <link rel="stylesheet" href="css/bento.css">
 <link rel="stylesheet" href="css/v3.css">
+<link rel="stylesheet" href="css/mac.css">
 <link rel="stylesheet" href="css/anteckningar-mobil.css">
 <link rel="stylesheet" href="css/mobil.css">
 </head>
@@ -50,7 +51,7 @@
   <div class="rail-foot" id="railFoot"></div>
 </aside>
 
-<main id="main"><header class="topbar" id="topbar"></header><button type="button" class="m-tillb" id="mTillb" hidden></button><div id="view" class="view"></div></main>
+<main id="main"><button type="button" class="m-tillb" id="mTillb" hidden></button><div id="view" class="view"></div></main>
 
 <button class="capbar" id="capBar" aria-label="Fånga en tanke"><span class="cb-plus"></span><span class="cb-t">Fånga en tanke</span><span class="cb-mic"></span></button>
 <nav class="tabs" id="tabs">
@@ -68,7 +69,7 @@
 <div class="palette" id="palette" hidden>
   <div class="pbox" role="dialog" aria-label="Sök, fånga eller fråga Claude">
     <div class="ptop">
-      <div class="pmodes" role="tablist" aria-label="Läge"><button type="button" data-pmode="sok" class="on">Sök</button><button type="button" data-pmode="fanga">Fånga</button><button type="button" data-pmode="claude">Claude</button></div>
+      <div class="pmodes" role="tablist" aria-label="Läge"><button type="button" data-pmode="sok" class="on">Sök</button><button type="button" data-pmode="fanga"><span class="p-f">Fånga</span><span class="p-m">Ny</span></button><button type="button" data-pmode="claude"><span class="p-f">Claude</span><span class="p-m">Fråga Claude</span></button></div>
       <button type="button" class="pclose" data-pclose>Klar</button>
     </div>
     <div class="pfield"><span class="pf-ic" id="pIc"></span><span class="ptoks" id="pToks"></span><input id="pInput" placeholder="Sök i KC, Drive och mejl…" autocomplete="off" enterkeyhint="go"><button type="button" class="psave" id="pSave" title="Spara sökningen" aria-label="Spara sökningen" hidden>☆</button></div>

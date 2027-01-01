@@ -6,13 +6,16 @@ import {
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
   personByEmail, personByKey,
-  afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks, isImportant, isUrgent,
+  afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks, isImportant, isUrgent, QUAD,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask, toggleDone, reopenDlg } from '../ui.js';
 import { icon } from '../icons.js';
 import { taskHoursOf } from '../plan.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture, statusIn } from '../capture.js';
+import { isMob } from '../mob/bas.js';
+import { spara, satt, personOf, pkey, statusId } from '../mob/data.js';
+import * as MAC from '../mac/uppg.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 
 // ---------- data ----------
@@ -39,7 +42,7 @@ function doneList() {
 }
 const UNDONE = {};                         // optimistiskt återöppnade
 export const lists = () => (S.data?.taskLists || []).filter(l => visible({ mode: l.mode }));
-const listColor = l => tagColor('lista:' + (l?.title || l));
+export const listColor = l => tagColor('lista:' + (l?.title || l));
 export const allTags = () => {
   const c = {};
   allOpen().forEach(t => (t.tags || []).filter(g => !isDateTag(g)).forEach(g => c[g] = (c[g] || 0) + 1));
@@ -120,6 +123,7 @@ export function viewTasks(v) {
   const all = allOpen();
   if (v.kind === 'klart') return doneList();
   if (v.kind === 'personer' || v.kind === 'granska') return [];
+  if (v.kind !== 'idag' && MAC.egen(v)) return MAC.egnaUppgifter(v);
   if (v.kind === 'senare') return allOpenAll().filter(isDeferred).sort((a, b) => deferOf(a).localeCompare(deferOf(b)));
   if (v.kind === 'alla') return allOpenAll();
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
@@ -127,7 +131,7 @@ export function viewTasks(v) {
   if (v.kind === 'tagg') return allOpenAll().filter(t => (t.tags || []).includes('#' + v.val.toUpperCase()) || (t.tags || []).includes('#' + v.val));
   if (v.kind === 'projekt') return allOpenAll().filter(t => inBuiltin('projekt', t));
   if (v.kind === 'kontext') return all.filter(t => ctxOf(t).some(c => c.toLowerCase() === String(v.val).toLowerCase()));
-  if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: personByKey(v.val)?.name || '' }); return all.filter(t => { const c = contactOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()); }); }
+  if (v.kind === 'person') { const want = personKey({ email: String(v.val), name: personByKey(v.val)?.name || '' }); const k = personByKey(v.val)?.key; return all.filter(t => { const c = contactOf(t), p = personOf(t); return c && (personKey(c) === want || c.email.toLowerCase() === String(v.val).toLowerCase()) || p && (k && pkey(p) === k || [p.email, p.name].some(x => String(x || '').toLowerCase() === String(v.val).toLowerCase())); }); }
   if (v.kind === 'smart') {
     const s = (cfg().smart || []).find(x => x.id === v.val); if (!s) return [];
     const rules = s.rules || []; if (!rules.length) return all;
@@ -135,14 +139,16 @@ export function viewTasks(v) {
   }
   return all.filter(t => inBuiltin(v.kind, t));
 }
+const MAC_T = { mig: 'Andra väntar på mig', andra: 'Jag väntar på andra', kommande: 'Kommande', eisenhower: 'Eisenhower', sortera: 'Sortera', ruta: 'Eisenhower' };
 export function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'personer') return 'Personer';
   if (v.kind === 'status') return v.val === 'ingen' ? 'Utan status' : statuses().find(s => s.id === v.val)?.name || 'Status';
   if (v.kind === 'tagg') return projects().find(x => x.tag === '#' + String(v.val).toUpperCase())?.cfg?.name || '#' + v.val;
   if (v.kind === 'tagg') return '#' + v.val;
-  if (v.kind === 'kontext') return v.val;
-  if (v.kind === 'person') return personByKey(v.val)?.name || v.val;
+  if (v.kind === 'kontext') return allContexts().find(c => c.toLowerCase() === String(v.val).toLowerCase()) || v.val;
+  if (v.kind === 'person') return personByKey(v.val)?.name || viewTasks(v).map(personOf).find(Boolean)?.name || v.val;
+  if (MAC_T[v.kind]) return v.kind === 'ruta' ? QUAD[+v.val] : MAC_T[v.kind];
   if (v.kind === 'smart') return (cfg().smart || []).find(x => x.id === v.val)?.name || 'Smart lista';
   return (BUILTIN.find(b => b[0] === v.kind) || [, 'Uppgifter'])[1];
 }
@@ -156,6 +162,7 @@ const showDone = () => pref('t2_done', false);
 // ---------- rendering ----------
 let POPOPEN = false;
 export function render(el, args) {
+  if (isDeskU()) return renderMac(el, args);
   const home = false;   // ingen separat startsida: på Mac ligger smarta listor som rutor överst, på iPhone som segmentknapp (dec 2026)
   const v = parseView(args[0]);
   CUR = v; if (!home) setPref('t2_last', v.raw);
@@ -190,7 +197,7 @@ export function render(el, args) {
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
       <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Klar' : 'Välj'}</button><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
-      ${isDeskU() ? deskTiles(v) : tileNav(v, true) + mobRows(v)}
+      ${tileNav(v, true) + mobRows(v)}
       ${ctxBar}<div class="tpbody ${SELMODE ? 'selmode' : ''}">${body}${addRow}</div>
     </div></div>${msBar(v)}
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
@@ -200,6 +207,51 @@ export function render(el, args) {
   sh.querySelector('[data-tpsheetclose]').onclick = () => sh.close();
   sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('a[href]')) sh.close(); });
 }
+
+/** Allt det man gjorde i vyn nyss (rullning) står kvar när den ritas om. */
+let RULL = { vy: '', y: {} };
+function renderMac(el, args) {
+  const v = parseView(args[0]); CUR = v; setPref('t2_last', v.raw);
+  const egen = MAC.egen(v), layout = egen || ['klart', 'personer', 'granska'].includes(v.kind) ? 'lista' : viewLayout(v), q = pref('t2_q', ''), cf = v.kind === 'kontext' || v.kind === 'klart' || egen ? '' : pref('t2_ctx', '');
+  const s = q.trim().toLowerCase(); let items = viewTasks(v);
+  if (cf) items = items.filter(t => ctxOf(t).some(c => c.toLowerCase() === cf.toLowerCase()));
+  if (s) items = items.filter(t => (t.title + ' ' + (t.notes || '') + ' ' + t.list).toLowerCase().includes(s));
+  const vald = (o, c) => o.map(([k, l]) => `<option value="${esc(k)}" ${k === c ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const inb = inboxList(), kort = v.kind === 'sortera' || inb && v.raw === 'lista:' + inb.id, n = v.kind === 'granska' ? reviewDue().length : items.length;
+  const menu = `<details class="tpopts" ${POPOPEN ? 'open' : ''}><summary title="Visa och sortera" aria-label="Visa och sortera">⋯</summary><div class="tpop">
+      <label class="tpop-r">Sök<input class="tsearch" data-t2q value="${esc(q)}" placeholder="Sök i listan"></label>
+      ${egen || ['klart', 'personer', 'granska'].includes(v.kind) ? '' : `<div class="tpop-r">Visa ${seg('t2_view', [['lista', 'Lista'], ['tavla', 'Kanban']], layout)}</div>`}
+      ${layout === 'tavla' && v.kind !== 'lista' && v.kind !== 'projekt' && v.kind !== 'status' ? `<label class="tpop-r">Kolumner <select data-t2cols>${vald([['status', 'Status'], ['lista', 'Lista']], boardCols(v))}</select></label>` : ''}
+      ${!egen && layout === 'lista' && !['lista', 'klart', 'personer', 'granska'].includes(v.kind) ? `<label class="tpop-r">Gruppera <select data-t2group>${vald([['datum', 'Datum'], ['status', 'Status'], ['lista', 'Lista'], ['projekt', 'Projekt'], ['person', 'Person'], ['ingen', 'Ingen']], pref('t2_group', defGroup(v)))}</select></label>` : ''}
+      ${!egen && layout === 'lista' && !['klart', 'personer', 'granska'].includes(v.kind) ? `<label class="tpop-r">Sortera <select data-t2sort>${vald([['datum', 'Datum'], ['prio', 'Prioritet'], ['titel', 'Titel'], ['andrad', 'Ändrad'], ['lista', 'Lista']], pref('t2_sort', 'datum'))}</select></label>` : ''}
+      ${!egen && !['kontext', 'klart', 'granska', 'personer'].includes(v.kind) && allContexts().length ? `<label class="tpop-r">Kontext <select data-t2ctx>${vald([['', 'Alla'], ...allContexts().map(c => [c, c])], cf)}</select></label>` : ''}
+      ${egen || ['klart', 'granska', 'personer'].includes(v.kind) ? '' : `<button class="tpop-b" data-tdone>${showDone() ? 'Dölj klara' : 'Visa klara'}</button>`}
+      <button class="tpop-b" data-tcompact>${pref('t2_compact', false) ? 'Luftiga rader' : 'Kompakta rader'}</button>
+      ${v.kind === 'lista' ? '<button class="tpop-b" data-addsec>Ny sektion</button>' : ''}
+      ${v.kind === 'smart' ? `<button class="tpop-b" data-editsmart="${esc(v.val)}">Ändra den smarta listan</button>` : ''}
+      <button class="tpop-b" data-tquick>Klistra in flera …</button><button class="tpop-b" data-tptiles>Anpassa listorna …</button></div></details>`;
+  const stil = (t, o = {}) => { ORDER.push(t.id); return row(t, o); };
+  ORDER = [];
+  const body = !S.data ? empty('Ingen data än.') : egen ? MAC.egenLista(v, s, stil) : v.kind === 'personer' ? peopleBody() : v.kind === 'granska' ? reviewBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
+  const add = layout === 'lista' && !['klart', 'personer', 'granska', 'eisenhower', 'ruta'].includes(v.kind) ? `<form class="mk-ny" data-tpadd>${icon('plus', 16)}<input placeholder="Ny uppgift${v.kind === 'idag' ? ' för i dag' : ''}" autocomplete="off" aria-label="Ny uppgift"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
+  const t = OPEN && findOpen(OPEN), bred = layout === 'tavla' || v.kind === 'eisenhower' || v.kind === 'granska'; if (OPEN && !t) OPEN = null;
+  const namn = v.kind === 'idag' ? 'I dag' : v.kind === 'alla' ? 'Alla uppgifter' : v.kind === 'forsenade' ? 'Försenade' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v);
+  const sub = v.kind === 'idag' || v.kind === 'eisenhower' || v.kind === 'personer' || !n ? '' : v.kind === 'granska' ? `${n} att gå igenom` : v.kind === 'ruta' ? QUAD[+v.val] : `${n} ${n === 1 ? 'uppgift' : 'uppgifter'}`;
+  const ryms = v.kind === 'sortera' ? n : n && kort;
+  const gamla = Object.fromEntries([...el.querySelectorAll('[data-rulla]')].map(x => [x.dataset.rulla, x.scrollTop])), samma = RULL.vy === v.raw;
+  el.innerHTML = `<div class="mk"><div class="mk-i ${t ? 'oppen' : ''} ${bred ? 'bred' : ''} ${pref('t2_compact', false) ? 'compact' : ''}">${S.data ? MAC.nav(v) : ''}
+    <section class="mk-mid" data-rulla="mid"><header class="mk-h"><h1>${esc(namn)}</h1>${sub ? `<span>${sub}</span>` : ''}${cf ? `<button type="button" class="mk-b liten" data-cf="">${esc(cf)} ×</button>` : ''}${s ? `<button type="button" class="mk-b liten" data-t2rensa>”${esc(q)}” ×</button>` : ''}<i></i>${ryms ? '<button type="button" class="mk-b liten" data-mkkort data-tptriage>Ta en i taget</button>' : ''}${v.kind === 'granska' || v.kind === 'personer' || v.kind === 'klart' ? '' : `<button type="button" class="mk-b liten tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Klar' : 'Välj'}</button>`}${menu}</header>
+      ${v.kind === 'idag' ? MAC.stapel() : ''}<div class="mk-body ${SELMODE ? 'selmode' : ''}">${body}${add}</div></section>
+    ${t ? MAC.uppgiftpanel(t) : S.data && !bred ? MAC.dagpanel() : ''}</div></div>${msBar(v)}`;
+  el.querySelectorAll('[data-rulla]').forEach(x => { if (x.dataset.rulla === 'nav' || samma && (x.dataset.rulla !== 'upp' || RULL.upp === OPEN)) x.scrollTop = gamla[x.dataset.rulla] || 0; });
+  RULL = { vy: v.raw, upp: OPEN };
+  bind(el, v);
+  MAC.bind(el, v, { oppen: { klar: id => { OPEN = null; const x = findOpen(id); return x && recurOf(x) ? completeRecurring(id) : toggleDone(id); } } });
+  el.querySelector('[data-t2ctx]')?.addEventListener('change', e => { setPref('t2_ctx', e.target.value); emit('render'); });
+  el.querySelector('[data-t2rensa]')?.addEventListener('click', () => { setPref('t2_q', ''); emit('render'); });
+}
+/** Öppnar en uppgift i spalten till höger (från ⌘K, kalendern och andra vyer när Uppgifter är framme). */
+export function visa(id) { if (!isDeskU() || S.route.view !== 'uppgifter' || !findOpen(id)) return false; OPEN = SEL = id; emit('render'); return true; }
 
 /* ---------- vilka smarta listor finns, och vilka är stora rutor (redigeras via Anpassa) ---------- */
 const TILE_DEF = {
@@ -215,15 +267,17 @@ const ST_TILES = ['fokus', 'svara', 'status:delegerad', 'status:vantar', 'status
 const tileKeys = () => { const c = cfg(); let t = (c.tiles || DEF_TILES).map(k => k === 'status:fokus' ? 'fokus' : k === 'status:svara' ? 'svara' : k);
   if (c.tiles && !c.tv2) { t = t.map(k => k === 'vantar' ? 'status:vantar' : k); const kl = t.includes('klart'); t = [...t.filter(k => k !== 'klart'), ...ST_TILES.filter(k => !t.includes(k) && !(c.hide || []).includes(k)), ...(kl ? ['klart'] : [])]; }
   return [...new Set(t)].filter(validKey); };
+/** Listor i Google som är fästa: de står direkt i spalten på Mac. */
+export const fastaListor = () => lists().filter(l => tileKeys().includes('lista:' + l.id));
 const validKey = k => TILE_DEF[k] || (cfg().smart || []).some(s => 'smart:' + s.id === k) || k.startsWith('status:') && statuses().some(s => 'status:' + s.id === k) || k.startsWith('lista:') && (S.data?.taskLists || []).some(l => 'lista:' + l.id === k) || k.startsWith('tagg:');
-const hiddenKeys = () => cfg().hide || ['vecka', 'utandatum', 'flaggade'];
+export const hiddenKeys = () => cfg().hide || ['vecka', 'utandatum', 'flaggade'];
 const tileInfo = k => { if (TILE_DEF[k]) return TILE_DEF[k];
   if (k.startsWith('status:')) { const s = statuses().find(x => 'status:' + x.id === k); return [s?.name || 'Status', ST_IC[s?.id] || 'target', s?.col || '#8A8A92']; }
   if (k.startsWith('lista:')) { const l = (S.data?.taskLists || []).find(x => 'lista:' + x.id === k); return [l ? cleanName(l.title) : 'Lista', 'all', l ? listColor(l) : '#8A8A92']; }
   if (k.startsWith('tagg:')) { const g = '#' + k.slice(5).toUpperCase(); return [projects().find(x => x.tag === g)?.cfg?.name || g.slice(1), 'folder', tagColor(g)]; } const s = (cfg().smart || []).find(x => 'smart:' + x.id === k); return [s?.name || 'Smart lista', 'target', s?.color || '#5E5E63']; };
 const viewLayout = v => pref('t2_view:' + v.raw, v.raw === 'alla' || v.raw === 'projekt' ? 'tavla' : 'lista');
 /** Listor för att titta, lyssna, läsa och köpa nås via Konsumera; i Uppgifter tonas de ned. */
-const isConsume = l => /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|poddar|serier)\b/i.test(cleanName(l.title || ''));
+export const isConsume = l => /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|poddar|serier)\b/i.test(cleanName(l.title || ''));
 const inboxList = () => (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
 
 /** Inkorgen överst i Uppgifter, med svepkort för att ge varje sak en plats. */
@@ -296,25 +350,9 @@ function bindTileEdit(el) {
     setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off); } }), 0);
   });
 }
-/** Mac: smarta listor som räknarrutor överst i stället för en andra menykolumn. Listor, kontexter och personer finns under Listor. */
-function deskTiles(v) {
-  const all = allOpen();
-  const cnt = k => k === 'klart' ? doneList().length : k === 'granska' ? reviewDue().length : k === 'senare' || k === 'alla' ? viewTasks(parseView(k)).length : all.filter(t => inBuiltin(k, t)).length;
-  const chip = (raw, label, lead, n, extra = '') => `<a class="tpdc ${v.raw === raw ? 'on' : ''}" href="#/uppgifter/${encodeURIComponent(raw)}" ${extra}>${lead}<span>${esc(label)}</span>${n ? `<b>${n}</b>` : ''}</a>`;
-  const ls = lists().filter(l => !isConsume(l) && !l.waiting && !/INBOX/i.test(l.title)).map(l => chip('lista:' + l.id, cleanName(l.title), `<i class="tpdc-d" style="--tc:${listColor(l)}"></i>`, all.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`)).join('');
-  const cx = allContexts().map(c => chip('kontext:' + c, c, `<i class="tpdc-d" style="--tc:${tagColor(':' + c.toLowerCase())}"></i>`, all.filter(t => ctxOf(t).some(x => x.toLowerCase() === c.toLowerCase())).length)).join('');
-  const ps = taggedPeople().map(({ c, n }) => chip('person:' + c.email.toLowerCase(), c.name || c.email, avatarHtml(c, 18, false), n)).join('');
-  const grp = (h, x) => x ? `<div class="tpdg"><span class="tpdg-h">${h}</span>${x}</div>` : '';
-  const tk = tileKeys(), hid = hiddenKeys();
-  const cntK = k => k.includes(':') ? viewTasks(parseView(k)).length : cnt(k);
-  const sm = [...Object.keys(TILE_DEF).filter(k => !tk.includes(k) && !hid.includes(k)), ...(cfg().smart || []).map(x => 'smart:' + x.id).filter(k => !tk.includes(k) && !hid.includes(k))]
-    .map(k => { const [l, , c] = tileInfo(k); return chip(k, l, `<i class="tpdc-d" style="--tc:${c}"></i>`, cntK(k)); }).join('');
-  return `${tileNav(v)}
-    ${filterRows(v, { sm, ls, cx, grp })}`;
-}
 /* ---------- ! Status, # Projekt, @ Personer: tre rader under rutorna (dec 2026) ---------- */
 const projOf = t => (t.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT') || '';
-function projList() {
+export function projList() {
   const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { if (!isDateTag(g) && g !== '#PRIVAT') n[g] = (n[g] || 0) + 1; }));
   const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag) }));
   Object.keys(n).forEach(g => { if (!ps.some(p => p.tag === g)) ps.push({ tag: g, name: g.slice(1), n: n[g], arch: false }); });
@@ -324,14 +362,13 @@ function projList() {
 /* Väntar på är både en status och en lista i Google Tasks. Status styr: KC flyttar uppgiften till eller från listan i bakgrunden. */
 const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
 const homeList = src => { const ls = (S.data?.taskLists || []).filter(l => l._src === src && !l.waiting && !isConsume(l)); return ls.find(l => !/INBOX/i.test(l.title)) || ls[0]; };
-async function applyStatus(t, s) {
-  await patch(t, { notes: setStatusLine(t.notes, s?.name) });
-  if (s?.id === 'vantar' && !t.waiting) { const w = waitList(t._src); if (w) await moveToList(t.id, w.id, t._src); }
-  else if (s?.id !== 'vantar' && (S.data?.taskLists || []).find(l => l.id === t.listId)?.waiting) { const h = homeList(t._src); if (h) await moveToList(t.id, h.id, t._src); }
-}
+/** Samma regler som på telefonen: Väntar på och Delegerat flyttar till rätt lista och får en dag för uppföljning. */
+const applyStatus = (t, s) => satt(t, s?.id || '');
 function setStatus(t, id) {
   const cur = statusOf(t), s = statuses().find(x => x.id === id);
   const off = cur?.id === id;
+  if (!off && id === 'delegerad' && !personOf(t)) return import('../plan.js').then(m => m.delegateDialog(t));
+  if (!off && id === 'pagar') return import('../mob/ny.js').then(async m => { if (await m.platsForFler(t)) { applyStatus(findOpen(t.id) || t, s); toast(`Status: ${s.name}`); } });
   applyStatus(t, off ? null : s);
   toast(off ? 'Status borttagen' : `Status: ${s?.name}`);
 }
@@ -396,7 +433,7 @@ export function projClean(pre = []) {
   });
   draw(); d.showModal();
 }
-const rowOpen = k => pref('t2_row:' + k, false);
+export const rowOpen = k => pref('t2_row:' + k, false);
 /** Rad = etikett till vänster, val till höger; långa rader fälls ihop till de viktigaste med "+N" för resten. */
 function fRow(key, sym, label, items, cap, extra = '') {
   if (!items.length && !extra) return '';
@@ -429,7 +466,8 @@ function mobRows(v) {
 }
 const SEG = [['idag', 'Idag'], ['planerade', 'Planerade'], ['alla', 'Alla'], ['personer', 'Personer']];
 const isSeg = v => SEG.some(x => x[0] === v.raw);
-const isDeskU = () => matchMedia('(min-width: 900px)').matches;
+/** Mac och liggande iPad: tre spalter (js/mac/uppg.js). */
+export const isDeskU = () => matchMedia('(min-width: 900px)').matches && !isMob();
 /** iPhone: segmentknapp som i Apples appar. Övriga listor, kontexter och etiketter finns under Listor. */
 function mobBar(v) {
   const all = allOpen();
@@ -501,6 +539,7 @@ function sortFn(by) {
 
 let OPEN = null;   // uppgiften som är utfälld på plats
 function row(t, opt = {}) {
+  if (isDeskU()) return MAC.rad(t, { ...opt, vy: opt.vy || CUR?.kind }, { sel: SEL === t.id, ms: MS.has(t.id), open: OPEN === t.id });
   const done = opt.done || S.done[t.id];
   const l = (S.data?.taskLists || []).find(x => x.id === t.listId);
   const p = contactOf(t), mh = mailHref(t), rec = recurOf(t), sn = snippet(t);
@@ -679,7 +718,7 @@ const REV_EVERY = [[7, 'Varje vecka'], [14, 'Varannan vecka'], [30, 'Varje måna
 const revOf = g => (cfg().review || {})[g] || { every: 7, last: '' };
 const revNext = g => { const r = revOf(g); return r.last ? ymd(addDays(parseYmd(r.last), r.every || 7)) : ''; };
 function reviewProjects() { return projects().filter(p => p.tag && visible(p)); }
-function reviewDue() { const td = today(); return reviewProjects().filter(p => { const n = revNext(p.tag); return !n || n <= td; }); }
+export function reviewDue() { const td = today(); return reviewProjects().filter(p => { const n = revNext(p.tag); return !n || n <= td; }); }
 function reviewBody() {
   const due = reviewDue(), rest = reviewProjects().filter(p => !due.includes(p));
   const open = g => allOpenAll().filter(t => (t.tags || []).includes(g));
@@ -776,8 +815,8 @@ function bind(el, v) {
   el.querySelector('[data-t2view]')?.addEventListener('change', e => go('uppgifter/' + encodeURIComponent(e.target.value)));
   const s = el.querySelector('[data-t2q]');
   if (s) s.oninput = () => { setPref('t2_q', s.value); clearTimeout(s._t); s._t = setTimeout(() => { const p = s.selectionStart; emit('render'); const n = el.querySelector('[data-t2q]'); n.focus(); n.setSelectionRange(p, p); }, 220); };
-  el.querySelectorAll('[data-addsec]').forEach(b => b.onclick = () => addSection(v.val));
-  el.querySelector('[data-newsmart]')?.addEventListener('click', () => editSmart(null));
+  el.querySelectorAll('[data-addsec]').forEach(b => b.onclick = () => { POPOPEN = false; addSection(v.val); });
+  el.querySelectorAll('[data-newsmart]').forEach(b => b.onclick = () => editSmart(null));
   el.querySelector('[data-editsmart]')?.addEventListener('click', e => editSmart(e.target.dataset.editsmart));
   el.querySelectorAll('[data-secact]').forEach(b => b.onclick = () => sectionAction(v.val, b.dataset.secact, b.dataset.sid));
   el.querySelectorAll('[data-quickin]').forEach(b => b.onclick = () => openQuick({ listId: v.val, section: b.dataset.quickin }));
@@ -793,7 +832,7 @@ function bind(el, v) {
     el._tpcap = true;
     el.addEventListener('click', e => {
       // Klick på en rad fäller ut den på plats (inte i kanban, inte på avklarade). Knappar, länkar och fält fungerar som vanligt.
-      const rw = e.target.closest('.tprow');
+      const rw = e.target.closest('.tprow, .mkr');
       if (rw && !rw.dataset.isdone && !e.target.closest('input, select, textarea, .tpx, .editing') && (e.metaKey || e.ctrlKey || e.shiftKey || SELMODE)) {
         e.stopPropagation(); e.preventDefault();
         const id = rw.dataset.task;
@@ -801,13 +840,13 @@ function bind(el, v) {
         else { if (!MS.size && SEL && SEL !== id && !SELMODE) MS.add(SEL); MS.has(id) ? MS.delete(id) : MS.add(id); }
         SEL = id; OPEN = null; return emit('render');
       }
-      if (rw && !rw.dataset.isdone && !rw.closest('.tpboard') && !e.target.closest('button, a, input, select, textarea, label, .tpx, [data-due], .editing')) {
+      if (rw && !rw.dataset.isdone && (isDeskU() || !rw.closest('.tpboard')) && !e.target.closest('button, a, input, select, textarea, label, .tpx, [data-due], .editing')) {
         e.stopPropagation(); e.preventDefault();
         OPEN = OPEN === rw.dataset.task ? null : rw.dataset.task; SEL = rw.dataset.task; return emit('render');
       }
       if (e.target.closest('.tpx-sub .check')) { e.stopPropagation(); e.preventDefault(); return toggleDone(e.target.closest('.tpx-sub').dataset.task); }
-      const c = e.target.closest('.tprow .check'); if (!c) return;
-      const r = c.closest('.tprow');
+      const c = e.target.closest('.tprow .check, .mkr .check'); if (!c) return;
+      const r = c.closest('.tprow, .mkr');
       if (r.dataset.isdone) { e.stopPropagation(); e.preventDefault(); return reopen(r.dataset.task); }
       if (r.dataset.recur) { e.stopPropagation(); e.preventDefault(); return completeRecurring(r.dataset.task); }
     }, true);
@@ -823,6 +862,8 @@ function bind(el, v) {
   el.querySelectorAll('[data-droplist]').forEach(z => drop(z, e => { const ids = dragIds(e); bulk(ids, t => moveToList(t.id, z.dataset.droplist, z.dataset.src), ids.length > 1 ? `${ids.length} uppgifter flyttade` : ''); }));
   el.querySelectorAll('[data-dropstatus]').forEach(z => drop(z, e => { const s = statuses().find(x => x.id === z.dataset.dropstatus); bulk(dragIds(e), t => applyStatus(t, s), s ? `Status: ${s.name}` : 'Status borttagen'); }));
   el.querySelectorAll('[data-dropproj]').forEach(z => drop(z, e => { bulk(dragIds(e), t => setProject(t, z.dataset.dropproj), 'Flyttad till ' + z.dataset.dropproj.slice(1)); }));
+  el.querySelectorAll('[data-dropruta]').forEach(z => drop(z, e => bulk(dragIds(e), t => MAC.sattRuta(t, +z.dataset.dropruta), QUAD[+z.dataset.dropruta])));
+  el.querySelectorAll('[data-dropdag]').forEach(z => drop(z, e => bulk(dragIds(e), t => patch(t, { due: today() }), 'Flyttad till i dag')));
   el.querySelectorAll('[data-dropsec]').forEach(z => drop(z, e => {
     const sid = e.dataTransfer.getData('text/kc-sec');
     if (sid) return reorderSection(v.val, sid, z.dataset.dropsec);
@@ -835,13 +876,7 @@ function bind(el, v) {
 const findOpen = id => (S.data?.tasks || []).find(t => t.id === id);
 
 // ---------- utfälld uppgift: allt sparas direkt ----------
-async function patch(t, p) {
-  t = findOpen(t.id) || t;   // listan kan ha hämtats om sedan raden ritades
-  const before = { title: t.title, notes: t.notes, due: t.due };
-  Object.assign(t, p, { pending: true }); emit('render');
-  try { await api('updateTask', { listId: t.listId, taskId: t.id, ...p }, true, t._src); t.pending = false; emit('render'); }
-  catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); }
-}
+const patch = (t, p) => spara(findOpen(t.id) || t, p);   // en skrivning i taget per uppgift, med återställning om det inte går
 function bindExpand(el) {
   const x = el.querySelector('.tpx'); if (!x) return;
   const t = findOpen(x.dataset.tpx); if (!t) return;
@@ -881,7 +916,7 @@ function bindExpand(el) {
   on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
   on('[data-xrecbtn]', 'click', () => recDlg(recurOf(t), r => setRecur(t, r || '')));
   on('[data-xurl]', 'change', e => { const v = e.target.value.trim(); meta('Länk', v && !/^https?:\/\//.test(v) ? 'https://' + v : v); });
-  on('[data-xfull]', 'click', () => openTask(t.id));
+  on('[data-xfull]', 'click', () => openTask(t.id, { allt: true }));
   on('[data-xclose]', 'click', () => { OPEN = null; emit('render'); });
   const sf = x.querySelector('[data-xsub]');
   if (sf) sf.onsubmit = async e => {
@@ -898,10 +933,9 @@ async function moveToList(id, listId, src) {
   const t = findOpen(id); if (!t || t.listId === listId) return;
   if (src && t._src !== src) return toast('Kan inte flytta mellan jobb och privat');
   const l = (S.data.taskLists || []).find(x => x.id === listId);
-  const before = { listId: t.listId, list: t.list };
-  Object.assign(t, { listId, list: l?.title || t.list, pending: true }); emit('render');
-  try { const r = await api('updateTask', { listId: before.listId, taskId: t.id, newListId: listId }, true, t._src); if (r.id) t.id = r.id; t.pending = false; toast('Flyttad till ' + (l?.title || 'listan')); refresh(); }
-  catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte flytta – ' + e.message); }
+  const gammalt = t.id, ok = await spara(t, { listId });
+  if (OPEN === gammalt) OPEN = t.id; if (SEL === gammalt) SEL = t.id;
+  if (ok) toast('Flyttad till ' + cleanName(l?.title || 'listan'));
 }
 
 async function completeAny(id) {
@@ -1309,9 +1343,9 @@ export function key(e) {
     e.preventDefault();
     if (!ORDER.length) return;
     const i = ORDER.indexOf(SEL);
-    SEL = ORDER[k === 'ArrowDown' ? Math.min(ORDER.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1)];
+    SEL = ORDER[k === 'ArrowDown' ? Math.min(ORDER.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1)]; if (OPEN && isDeskU()) OPEN = SEL;
     emit('render');
-    document.querySelector(`.tprow[data-task="${CSS.escape(SEL)}"]`)?.scrollIntoView({ block: 'nearest' });
+    document.querySelector(`:is(.tprow, .mkr)[data-task="${CSS.escape(SEL)}"]`)?.scrollIntoView({ block: 'nearest' });
     return;
   }
   if (k === 'Escape') { if (MS.size || SELMODE) { MS.clear(); SELMODE = false; } else if (OPEN) OPEN = null; else SEL = null; emit('render'); return; }
@@ -1352,7 +1386,7 @@ function editTiles() {
   const d = document.createElement('dialog'); d.id = 'tpTilesDlg'; d.className = 'sheet tptiles-dlg'; document.body.appendChild(d);
   const draw = () => {
     const order = [...tiles, ...allK().filter(k => !tiles.includes(k))];
-    d.innerHTML = `<form method="dialog"><h2>Anpassa Uppgifter</h2><p class="tpt-hint">Översta raden är dina stora rutor: fäst smarta listor, statusar eller listor där. Pilarna ändrar ordningen. Du kan också fästa direkt med nålen som syns när du håller muspekaren över ett val.</p>
+    d.innerHTML = `<form method="dialog"><h2>Anpassa Uppgifter</h2><p class="tpt-hint">${isDeskU() ? 'Bocka i det som ska synas i spalten till vänster. Nålen och pilarna styr de stora rutorna på iPad och i smala fönster.' : 'Översta raden är dina stora rutor: fäst smarta listor, statusar eller listor där. Pilarna ändrar ordningen. Du kan också fästa direkt med nålen som syns när du håller muspekaren över ett val.'}</p>
       <div class="tpt-list">${order.map(k => { const [l, ic, col] = tileInfo(k), big = tiles.includes(k), shown = !hide.includes(k); return `<div class="tpt-r ${shown ? '' : 'off'}">
         <span class="tpdt-ic" style="--rc:${col}">${icon(ic, 13)}</span><span class="tpt-l">${esc(l)}</span>
         ${filt(k) ? `<label><input type="checkbox" data-tshow="${esc(k)}" ${shown ? 'checked' : ''}> Visa</label>` : `<span class="tpt-kind">${k.startsWith('status:') ? 'Status' : 'Lista'}</span>`}

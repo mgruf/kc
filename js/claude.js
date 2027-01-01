@@ -9,6 +9,8 @@ export const setContextProvider = f => { ctxFn = f; };
 
 /** Telefonen ritar sin egen ruta (js/mob/claude.js): { pa(), oppna(), rita(), stang() }. */
 export const MOBIL = {};
+/** ⌘K på Mac (js/mac/palett.js) visar samma samtal medan rutan är öppen: { pa(), rita() }. */
+export const RUTA = {};
 export const T = { msgs: [], pinned: null, busy: false, open: false };
 export const SUGGEST = {
   idag: [['Planera min dag', 'Lägg upp ett realistiskt upplägg för resten av dagen utifrån kalendern och det som brinner. Föreslå tidsblock.'], ['Vad ska jag ta först?', 'Vilka tre saker ska jag ta först, och varför? Kort.'], ['Vad kan jag släppa?', 'Vad av det här kan jag stryka, skjuta på eller lämna över till någon annan? Var konkret.']],
@@ -51,6 +53,7 @@ export const setDockProvider = fn => { DOCK = fn; };
 const TABS = [['claude', 'Claude', 'spark'], ['dag', 'Dagen', 'calendar'], ['vantar', 'Väntar', 'clock']];
 const tabsHtml = () => `<div class="dk-tabs" role="tablist">${TABS.map(([k, l, ic]) => `<button class="${T.tab === k ? 'on' : ''} ${k === 'claude' ? 'cl-t' : ''}" data-tab="${k}" role="tab">${icon(ic, 14)}${l}</button>`).join('')}</div>`;
 function draw() {
+  RUTA.rita?.();
   if (MOBIL.pa?.()) return MOBIL.rita();
   const el = $('#cl'); if (!el) return;
   T.tab ||= 'claude';
@@ -90,7 +93,7 @@ export const extUrl = q => claudeUrl(ctx().text + (T.msgs.length ? '\n\nHittills
 const underlagFor = () => { const c = ctx(); return `${T.pinned ? 'DET HAN FRÅGAR OM:\n' : `Han tittar på: ${c.label || 'KC'}.\n`}${T.pinned || !/^(idag|inkorg|uppgifter|mer)$/.test(S.route.view) ? String(c.text || '').slice(0, 5000) : ''}\n\n${underlag()}`; };
 export async function ask(q, show) {
   if (T.busy) return;
-  if (!T.open) open();
+  const ruta = RUTA.pa?.(); if (!T.open && !ruta) open();
   if (T.tab !== 'claude') { T.tab = 'claude'; draw(); }
   if (!canApi()) { window.open(extUrl(q), '_blank', 'noopener'); return; }
   T.msgs.push({ role: 'user', content: q, show }); T.busy = true; draw();
@@ -101,7 +104,7 @@ export async function ask(q, show) {
     T.msgs.pop();
     toast(e.message === 'nokey' ? 'Claude är inte kopplad – lägg in nyckeln under Koppla källor' : 'Claude svarade inte – ' + e.message);
   }
-  T.busy = false; draw(); $('#cl textarea')?.focus();
+  T.busy = false; draw(); if (!ruta) $('#cl textarea')?.focus();
 }
 
 /** Utför ett förslag, eller ångrar det om det redan är gjort. */

@@ -21,7 +21,7 @@ function franUppgift(t) {
     tid: metaLine(t, 'Tid') ? taskHoursOf(t) : 0, due: t.due || '', deadline: deadlineOf(t) || '', check: uppfoljning(t) || '', recur: recurOf(t) || '', viktig: jn(t, 'Viktig'), brad: jn(t, 'Brådskande'),
     block: metaLine(t, 'Blockerar'), lank: metaLine(t, 'Länk'), fokus: inFocus(t), clock: timeOf(t), listId: t.listId };
 }
-const tomt = () => ({ title: '', body: '', tags: [], rest: [], status: '', person: null, ctx: [], tid: 0, due: '', deadline: '', check: '', recur: '', viktig: null, brad: null, block: '', lank: '', fokus: false, clock: '', listId: '' });
+export const tomt = () => ({ title: '', body: '', tags: [], rest: [], status: '', person: null, ctx: [], tid: 0, due: '', deadline: '', check: '', recur: '', viktig: null, brad: null, block: '', lank: '', fokus: false, clock: '', listId: '' });
 /** Anteckningen med de rader som ändrats sedan D0. Allt annat i texten lämnas orört. */
 export function rader(notes, D, D0, t = {}) {
   let n = notes || ''; const ny = k => JSON.stringify(D[k] ?? '') !== JSON.stringify(D0[k] ?? '');
@@ -42,10 +42,17 @@ export function rader(notes, D, D0, t = {}) {
   if (ny('fokus')) n = setMetaLine(n, 'Fokus', D.fokus && !ANDRAS.has(D.status) ? todayStr() : '');
   return n;
 }
-const rubrik = D => [D.title.trim().replace(/\s*\n\s*/g, ' '), ...D.tags, ...D.rest].filter(Boolean).join(' ');
+export const rubrik = D => [D.title.trim().replace(/\s*\n\s*/g, ' '), ...D.tags, ...D.rest].filter(Boolean).join(' ');
 /** Utkastet som en låtsasuppgift, så att Viktig och Brådskande räknas som på en riktig. */
-const som = (D, t) => ({ ...(t || {}), title: rubrik(D), tags: [...D.tags, ...D.rest].map(x => x.toUpperCase()), due: D.due || null, notes: rader(t?.notes || '', D, t ? franUppgift(t) : tomt(), t || {}), waiting: D.status === 'vantar' });
-const varlden = () => { const near = new Set(nara().map(pkey)); return { kontexter: allContexts(), personer: [...nara().map(p => ({ ...p, nara: true })), ...people().filter(p => !near.has(pkey(p)))], projekt: valbaraProjekt().map(p => ({ tag: p.tag, name: p.name, aktiv: !!p.cfg })), projektFor }; };
+export const som = (D, t) => ({ ...(t || {}), title: rubrik(D), tags: [...D.tags, ...D.rest].map(x => x.toUpperCase()), due: D.due || null, notes: rader(t?.notes || '', D, t ? franUppgift(t) : tomt(), t || {}), waiting: D.status === 'vantar' });
+export const varlden = () => { const near = new Set(nara().map(pkey)); return { kontexter: allContexts(), personer: [...nara().map(p => ({ ...p, nara: true })), ...people().filter(p => !near.has(pkey(p)))], projekt: valbaraProjekt().map(p => ({ tag: p.tag, name: p.name, aktiv: !!p.cfg })), projektFor }; };
+
+/** Lägger det KC tolkat ur raden i utkastet. Det man själv valt (man) rörs inte. Används av telefonens rad och ⌘K på Mac. */
+export function fyll(D, man, T) {
+  for (const k of ['title', 'due', 'deadline', 'recur', 'clock', 'tid', 'tags', 'person', 'ctx', 'status', 'fokus']) if (!man[k]) D[k] = T[k];
+  if (!man.status && !D.status && (man.due || man.person || man.ctx || man.tid || man.deadline || man.tags)) D.status = 'nasta';
+}
+export const sparaNy = (D, src) => skapa({ title: rubrik(D), notes: rader('', D, tomt()), due: D.due, listId: D.listId || listaFor(src, '', D.status) || '', src });
 
 // ---------- öppna ----------
 export const oppna = id => { const t = find(id); if (t) return editor(t); };
@@ -66,9 +73,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
     // ---------- raden ----------
     const las = () => {
       T = tolka(rad, v);
-      const map = { title: T.title, due: T.due, deadline: T.deadline, recur: T.recur, clock: T.clock, tid: T.tid, tags: T.tags, person: T.person, ctx: T.ctx, status: T.status, fokus: T.fokus };
-      Object.entries(map).forEach(([k, x]) => { if (!man[k]) D[k] = x; });
-      if (!man.status && !D.status && (man.due || man.person || man.ctx || man.tid || man.deadline || man.tags)) D.status = 'nasta';
+      fyll(D, man, T);
     };
     // ---------- fälten ----------
     const val = (k, ikon, namn, v, extra = '') => `<button type="button" class="n-f" data-f="${k}">${fic(ikon)}<span>${namn}${extra ? `<small>${extra}</small>` : ''}</span><b class="${v ? '' : 'tom'}">${v || { upprepa: 'Aldrig', lank: 'Lägg till' }[k] || 'Ingen'}</b>${ic('chev', 18)}</button>`;
@@ -164,8 +169,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       if (D.fokus && !D0.fokus && !(await platsIFokus(t))) return;
       d.klar('sparad');
       if (ny) {
-        const notes = rader('', D, tomt()), listId = D.listId || listaFor(src, '', D.status) || '';
-        skapa({ title: rubrik(D), notes, due: D.due, listId, src });
+        sparaNy(D, src);
         kvitto(!D.status ? 'Sparad i Inkorg' : ANDRAS.has(D.status) ? 'Sparad i Jag väntar på andra' : D.due ? `Sparad till ${dagord(D.due)}` : 'Sparad');
       } else if (andrad()) {
         const nu = find(t.id) || t, notes = rader(nu.notes, D, D0, nu), title = rubrik(D), P = {};
