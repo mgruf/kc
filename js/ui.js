@@ -842,6 +842,7 @@ export function openAdd(k, preset = {}) {
     });
   }
   if (k === 'event') return openEvent(null, null, { title: preset.title || '', date: preset.date });
+  if ((k || 'task') === 'task') { closeAll(); if (HOOK.task?.(null, { ...(preset.title && { title: preset.title }), ...(preset.date && { due: preset.date }) })) return; }
   closeAll();
   $('#addForm').reset();
   setKind(k || 'task');
