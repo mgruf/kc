@@ -62,26 +62,24 @@ const VIEWS = {
 };
 const MOB = { idag: mIdag, inkorg: mInkorg, kalender: mKalender, uppgifter: mUppgifter, mer: mSok };
 const vy = v => (isMob() && MOB[v]) || VIEWS[v] || (isMob() ? mIdag : idag);
-HOOK.task = (id, preset) => { if (!isMob()) return false; if (id) { if (!S.data?.tasks.some(t => t.id === id)) return false; mNy.oppna(id); } else mNy.ny(preset || {}); return true; };
+HOOK.task = (id, preset) => { if (!isMob()) return !!id && !preset?.allt && uppgifter.visa(id); if (id) { if (!S.data?.tasks.some(t => t.id === id)) return false; mNy.oppna(id); } else mNy.ny(preset || {}); return true; };
+
+/** N och plusset: på Mac ⌘K i läget Ny (kalendern: en händelse, anteckningar: en anteckning). */
+function nyNagot() { const k = S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task'; return k === 'task' && uppgifter.isDeskU() ? openPalette('', 'fanga') : openAdd(k); }
 
 // ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
 const TB_LABEL = { las: 'Konsumera', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt', taggar: 'Taggar' };
-function drawTopbar() {
-  const tb = $('#topbar'); if (!tb) return;
-  const r = S.route, p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
-  const where = p ? `<i class="sw" style="color:${tagColor(p.tag)}">${icon('tag', 14)}</i>${esc(p.name)}` : esc(viewLabel(r.view) || TB_LABEL[r.view] || 'KC');
-  const sync = $('#sync')?.textContent || '';
-  const open = isClaudeOpen();
-  tb.innerHTML = `<button class="qb icon tb-side" data-sidetoggle title="Visa eller dölj sidolistens namn (⌘\\)">${icon('rail', 17)}</button><span class="tb-where">${where}</span><span class="sp"></span>
-    <div class="mode" role="group" aria-label="Läge"><button data-mode="jobb" class="${S.mode === 'jobb' ? 'on' : ''}">Jobb</button><button data-mode="privat" class="${S.mode === 'privat' ? 'on' : ''}">Privat</button></div>
-    <button class="tb-search" data-tbsearch>${icon('search', 14)}<span>Sök, fånga eller fråga</span><kbd>⌘K</kbd></button>
-    <button class="qb" data-tbnew title="Ny (N)">${icon('plus', 15)}Ny<kbd>N</kbd></button>
-    <button class="qb icon ${open ? 'on' : ''}" data-tbpanel title="Panelen: Claude, dagen, väntar (C)">${icon('panel', 17)}</button>`;
+/** Längst ned i sidolisten: läget, Claude, sök, ny. Ingen rad ovanför innehållet (Mathias jan 2027: "fyller vi hela rutan med innehåll"). */
+function drawFoot() {
+  const m = $('#rfMode'); if (!m) return;
+  const annat = S.mode === 'jobb' ? 'privat' : 'jobb', namn = { jobb: 'Jobb', privat: 'Privat' };
+  m.innerHTML = sideOpen() ? `<div class="mode" role="group" aria-label="Läge">${['jobb', 'privat'].map(x => `<button data-mode="${x}" class="${S.mode === x ? 'on' : ''}">${namn[x]}</button>`).join('')}</div>` : `<button class="rf-mode" data-mode="${annat}" data-tip="Byt till ${namn[annat]}" aria-label="Läge: ${namn[S.mode]}. Byt till ${namn[annat]}">${namn[S.mode]}</button>`;
+  $('[data-tbpanel]')?.classList.toggle('on', isClaudeOpen());
 }
 // ---------- sidolisten: utfälld med namn, eller smal ikonlist ----------
 const sideOpen = () => store.get('side2', 'rail') === 'open';   // ihopfälld ikonlist som standard (Mathias dec 2026); fälls ut med knappen eller ⌘\\
 const applySide = () => document.documentElement.classList.toggle('side-open', sideOpen());
-function toggleSide() { const h = document.documentElement; h.classList.add('side-anim'); setTimeout(() => h.classList.remove('side-anim'), 260); store.set('side2', sideOpen() ? 'rail' : 'open'); applySide(); drawSideCal(); }
+function toggleSide() { const h = document.documentElement; h.classList.add('side-anim'); setTimeout(() => h.classList.remove('side-anim'), 260); store.set('side2', sideOpen() ? 'rail' : 'open'); applySide(); drawSideCal(); drawFoot(); }
 applySide();
 let mcOff = 0;
 /** Liten månad i sidolisten: veckonummer, idag, prick på dagar med något i kalendern. Klick öppnar dagen. */
@@ -136,7 +134,7 @@ function renderNow() {
   $('#otherToggle').title = `${S.mode === 'jobb' ? 'Privat' : 'Jobb'} visas ${S.other === 'dolj' ? 'inte alls' : 'nedtonat'} (D)`;
   $('#nav').innerHTML = navHtml();
   drawSideCal();
-  drawTopbar();
+  drawFoot();
   const mobileMap = isMob() ? { inkorg: 'idag', anteckning: 'anteckningar', projekt: 'uppgifter', person: 'uppgifter', personer: 'uppgifter', plan: 'uppgifter', mote: 'kalender', vecka: 'kalender' } : { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', taggar: 'mer', anteckning: 'anteckningar', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
@@ -181,8 +179,8 @@ document.addEventListener('click', async ev => {
   if (b.id === 'capBar') { if (t.closest('.cb-mic')) return toggleClaude(); return openAdd('task'); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
   if (b.id === 'searchBtn' || b.matches('[data-tbsearch]')) return openPalette();
-  if (b.matches('[data-tbnew]')) return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
-  if (b.matches('[data-tbpanel]')) { toggleClaude(); store.set('dock', isClaudeOpen()); return drawTopbar(); }
+  if (b.matches('[data-tbnew]')) return nyNagot();
+  if (b.matches('[data-tbpanel]')) { toggleClaude(); store.set('dock', isClaudeOpen()); return drawFoot(); }
   if (b.matches('[data-sidetoggle]')) return toggleSide();
   if (b.matches('[data-mcnav]')) { mcOff += +b.dataset.mcnav; return drawSideCal(); }
   if (b.matches('[data-mctoday]')) { mcOff = 0; return drawSideCal(); }
@@ -212,7 +210,7 @@ document.addEventListener('dragstart', e => {
     const ms = window.KC_MSEL, many = ms?.has(r.dataset.task) && ms.size > 1;
     e.dataTransfer.setData('text/kc-task', r.dataset.task); if (many) e.dataTransfer.setData('text/kc-tasks', [...ms].join(','));
     e.dataTransfer.effectAllowed = 'copyMove'; r.classList.add('dragging');
-    if (many) { const g = document.createElement('div'); g.className = 'kc-dragn'; g.textContent = `${ms.size} uppgifter`; document.body.appendChild(g); e.dataTransfer.setDragImage(g, 20, 16); setTimeout(() => g.remove(), 0); document.querySelectorAll('.tprow.msel').forEach(x => x.classList.add('dragging')); }
+    if (many) { const g = document.createElement('div'); g.className = 'kc-dragn'; g.textContent = `${ms.size} uppgifter`; document.body.appendChild(g); e.dataTransfer.setDragImage(g, 20, 16); setTimeout(() => g.remove(), 0); document.querySelectorAll('.tprow.msel, .mkr.msel').forEach(x => x.classList.add('dragging')); }
   }
 });
 document.addEventListener('dragend', () => document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')));
@@ -231,7 +229,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (id === 'search2') return openPalette();
   if (id === 'side2') return toggleSide();
-  if (id === 'new') return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task');
+  if (id === 'new') return nyNagot();
   if (id === 'mode.jobb' || id === 'mode.privat') { S.mode = id.slice(5); store.set('mode', S.mode); return render(); }
   if (id === 'dim') { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (id === 'refresh') return refresh();
@@ -286,8 +284,8 @@ $('#mTillb').innerHTML = mobIc('back', 24) + 'Tillbaka'; $('#mTillb').onclick = 
 // Telefonens flikrad: en + i mitten för att fånga (ersätter fånga-fältet ovanför flikarna).
 document.querySelector('#tabs')?.insertAdjacentHTML('beforeend', `<button id="tabPlus" class="tab-plus" aria-label="Ny: fånga en tanke, uppgift eller händelse. Håll in för Snabbval">${icon('plus', 22)}</button>`);
 bindHold(document.getElementById('tabPlus'));
-document.getElementById('railFoot').innerHTML = `<button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök ⌘K" aria-label="Sök">${icon('search', 17)}</button><button data-opensetup data-tip="Inställningar" aria-label="Inställningar">${icon('gear', 17)}</button><span class="rf-sync" id="sync2"></span><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 17)}</button>`;
-if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawTopbar(); } }, 50);
+document.getElementById('railFoot').innerHTML = `<div class="rf-m" id="rfMode"></div><div class="rf-k"><button data-railmore class="rf-more" data-tip="Mer: samlingar, register" aria-label="Mer">${icon('dots', 18)}</button><button data-tbpanel data-tip="Claude, dagen, väntar (C)" aria-label="Panelen med Claude">${icon('spark', 18)}</button><button id="searchBtn2" data-tbsearch data-tip="Sök (⌘K)" aria-label="Sök">${icon('search', 18)}</button><button data-tbnew class="rf-ny" data-tip="Ny (N)" aria-label="Ny">${icon('plus', 18)}</button><button data-opensetup data-tip="Inställningar" aria-label="Inställningar">${icon('gear', 18)}</button><button data-sidetoggle class="rf-toggle" data-tip="Fäll ut (§)" aria-label="Fäll ut eller ihop sidolisten">${icon('rail', 18)}</button></div><span class="rf-sync" id="sync2"></span>`;
+if (store.get('dock', false) && window.matchMedia('(min-width: 1280px)').matches) setTimeout(() => { if (!isClaudeOpen()) { toggleClaude(); drawFoot(); } }, 50);
 document.getElementById('claudeBtn').innerHTML = icon('spark', 20);
 document.getElementById('addBtn').innerHTML = icon('plus', 22);
 { const cb = document.getElementById('capBar'); if (cb) { cb.querySelector('.cb-plus').innerHTML = icon('plus', 19); cb.querySelector('.cb-mic').innerHTML = icon('spark', 17); } }
@@ -300,7 +298,8 @@ window.kcCommand = name => {
   if (c === 'quick') return quickCapture(arg);
   if (c === 'planday') { go('idag'); return setTimeout(() => document.querySelector('[data-planday]')?.click(), 300); }
   if (c === 'go') return go(arg);
-  if (c === 'new') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
+  if (c === 'new') return uppgifter.isDeskU() ? nyNagot() : openAdd(S.route.view === 'kalender' ? 'event' : 'task');
+  if (c === 'capture' && uppgifter.isDeskU()) return openPalette('', 'fanga');
   if (c === 'capture') { if (S.route.view !== 'idag') go('idag'); return setTimeout(() => document.querySelector('[data-capture] input')?.focus(), 120); }
   if (c === 'search') return openPalette();
   if (c === 'refresh') return refresh();
