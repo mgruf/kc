@@ -3,6 +3,7 @@
    I webbläsaren gör den här filen ingenting. */
 import { S, store, tasks, eventsOnce, evOnDay, isShootDup, todayStr, ymd, addDays, cleanTitle, cleanName, hhmm,
   timeOf, deadlineOf, contactOf, isFire, sources, visible } from './core.js';
+import { recurOf } from './recur.js';
 
 const NATIVE = /KCApp\//.test(navigator.userAgent);
 const post = msg => { try { window.webkit.messageHandlers.kc.postMessage(JSON.parse(JSON.stringify(msg))); } catch {} };
@@ -46,12 +47,15 @@ export function notifyPlan() {
   const open = (S.data.tasks || []).filter(x => !S.done[x.id]);
   open.forEach(x => {
     const who = contactOf(x)?.name, where = [cleanName(x.list || ''), who].filter(Boolean).join(' · ');
+    // Det appen behöver för knapparna Klar, Om en timme och I morgon (även på klockan). En återkommande uppgift
+    // bockas av av sidan, som också skapar nästa gång (kcCommand('klar:…')).
+    const task = { id: x.id, listId: x.listId, src: x._src || 'jobb', recur: !!recurOf(x) };
     const tm = timeOf(x);
-    if (notifType('uppgifter') && x.due && tm && x.due <= horizon) out.push({ id: 't-' + x.id, at: at(x.due, tm), title: cleanTitle(x.title), body: where, link: 'kc://uppgifter/idag' });
+    if (notifType('uppgifter') && x.due && tm && x.due <= horizon) out.push({ id: 't-' + x.id, at: at(x.due, tm), title: cleanTitle(x.title), body: where, link: 'kc://uppgifter/idag', task });
     const dl = deadlineOf(x);
     if (notifType('deadlines') && dl && dl <= horizon) {
-      out.push({ id: 'd0-' + x.id, at: at(dl, '09:00'), title: 'Deadline idag', body: cleanTitle(x.title), link: 'kc://uppgifter/forsenade' });
-      out.push({ id: 'd1-' + x.id, at: at(ymd(addDays(new Date(dl + 'T12:00:00'), -1)), '09:00'), title: 'Deadline imorgon', body: cleanTitle(x.title), link: 'kc://uppgifter/alla' });
+      out.push({ id: 'd0-' + x.id, at: at(dl, '09:00'), title: 'Deadline idag', body: cleanTitle(x.title), link: 'kc://uppgifter/forsenade', task });
+      out.push({ id: 'd1-' + x.id, at: at(ymd(addDays(new Date(dl + 'T12:00:00'), -1)), '09:00'), title: 'Deadline imorgon', body: cleanTitle(x.title), link: 'kc://uppgifter/alla', task });
     }
   });
   // Morgonläget: en notis per morgon de närmaste dagarna, med det som är känt nu (uppdateras varje gång KC hämtar nytt).
@@ -78,13 +82,16 @@ export function notifyPlan() {
   return out.filter(x => x.at > now).sort((a, b) => a.at - b.at).slice(0, 55);
 }
 
+/** Öppna uppgifter. Appen tar bort notiser och uppskjutna påminnelser för allt annat. */
+export const openIds = () => (S.data?.tasks || []).filter(x => !S.done[x.id]).map(x => x.id);
+
 let timer = null, lastSrc = '';
 /** Skickar läget till appen (högst var tredje sekund). */
 export function syncNative(summaryJson) {
   if (!NATIVE || !S.data) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const msg = { notify: notifyPlan() };
+    const msg = { notify: notifyPlan(), open: openIds() };
     try { const s = JSON.parse(summaryJson()); if (s.ok) msg.summary = { ...s, t: Date.now() }; } catch {}
     const src = sources().filter(s => !s.native && s.url && s.key).map(s => ({ id: s.id, label: s.label || s.id, url: s.url, key: s.key }));
     const sig = JSON.stringify(src); if (sig !== lastSrc) { lastSrc = sig; msg.sources = src; }
