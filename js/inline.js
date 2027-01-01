@@ -52,7 +52,7 @@ export function initInline() {
   // Fångas före skalets klick så att raden inte öppnar dialogen.
   document.addEventListener('click', e => {
     if (pop && !e.target.closest('.ipop')) closePop();
-    if (e.target.closest('dialog, .editing, .dboard.editing')) return;
+    if (e.target.closest('dialog, .editing, .dboard.editing, .selmode') || e.metaKey || e.ctrlKey || e.shiftKey) return;   // när man väljer flera markerar ett klick raden, var man än trycker
     const row = e.target.closest('[data-task]'); if (!row) return;
     const t = find(row.dataset.task); if (!t || S.done[t.id] || t.pending) return;
     const due = e.target.closest('[data-due]');
