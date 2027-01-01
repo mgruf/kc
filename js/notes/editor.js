@@ -5,6 +5,7 @@ import { mdToHtml, htmlToMd, tcChip } from './md.js';
 import * as tcx from './tc.js';
 import * as draw from './draw.js';
 import * as annot from './annotate.js';
+import { createOutline } from './outline.js';
 
 const BLOCK = 'P,DIV,H1,H2,H3,LI,PRE,BLOCKQUOTE,TD,TH';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS/.test(navigator.userAgent);
@@ -20,9 +21,9 @@ export function createEditor(host, o) {
   host.appendChild(ed);
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, false); } catch {}
 
-  let sketch = null, lastMd = o.md || '', t = null;
+  let sketch = null, lastMd = o.md || '', t = null, outline = null;
   const changed = (now) => {
-    clearTimeout(t);
+    clearTimeout(t); outline?.refresh();
     const go = () => { normalize(); const md = htmlToMd(ed); if (md !== lastMd) { lastMd = md; o.onChange?.(md); } };
     now ? go() : (t = setTimeout(go, 500));
   };
@@ -302,6 +303,8 @@ export function createEditor(host, o) {
       }
     }
     if (e.inputType === 'insertParagraph') {
+      // Ny rad efter en ihopfälld rubrik: öppna den, annars skriver man i något som inte syns.
+      const b0 = curBlock()?.previousElementSibling; if (b0?.classList.contains('folded')) outline.fold(b0, false);
       const li = curBlock()?.closest?.('li'); if (li && li.dataset.done === '1' && !li.textContent.trim()) li.dataset.done = '0';
     }
     if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') { sanitizePaste(); hydrate(); }
@@ -318,7 +321,8 @@ export function createEditor(host, o) {
   ed.addEventListener('drop', e => { const files = [...(e.dataTransfer?.files || [])]; if (files.length) { e.preventDefault(); attach(files); } });
   function sanitizePaste() {
     ed.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(n => n.remove());
-    ed.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up,a.kc-att,span.kc-aud,span.kc-tag,span.kc-ring,span.kc-tc') && a.name === 'class')) n.removeAttribute(a.name); }); });
+    // Det som redan låg i anteckningen ska stå kvar orört: PDF-kortet, ritningar, ljud och ihopfällda rubriker.
+    ed.querySelectorAll('*').forEach(n => { if (n.matches('.folded, .kne-hid') || n.closest('figure.kc-pdf, figure.kc-draw, span.kc-aud, span.kc-tc')) return; [...n.attributes].forEach(a => { if (/^on|^style$|^class$|^id$|^width$|^height$/.test(a.name) && !(n.matches('ul.chk,figure.kc-draw,a.kc-wl,img.kne-up,a.kc-att,span.kc-aud,span.kc-tag,span.kc-ring,span.kc-tc') && a.name === 'class')) n.removeAttribute(a.name); }); });
     ed.querySelectorAll('h4,h5,h6').forEach(h => { const n = document.createElement('h3'); n.innerHTML = h.innerHTML; h.replaceWith(n); });
   }
 
@@ -394,8 +398,6 @@ export function createEditor(host, o) {
       const r = li.getBoundingClientRect();
       if (e.clientX < r.left + 26) { e.preventDefault(); toggleCheck(li); return; }
     }
-    const h = e.target.closest?.('h1,h2,h3');
-    if (h && h.parentNode === ed && e.clientX < h.getBoundingClientRect().left) { e.preventDefault(); fold(h); return; }
   });
   ed.addEventListener('click', e => {
     const fig = tapFig; tapFig = null;
@@ -406,13 +408,6 @@ export function createEditor(host, o) {
     e.preventDefault();
     if (/^(kc|mailpro):/.test(href)) location.href = href; else window.open(href, '_blank', 'noopener');
   });
-  function fold(h) {
-    const lvl = +h.tagName[1], on = !h.classList.contains('folded');
-    h.classList.toggle('folded', on);
-    let n = h.nextElementSibling;
-    while (n && !(/^H[1-3]$/.test(n.tagName) && +n.tagName[1] <= lvl)) { n.classList.toggle('kne-hid', on); if (!n.classList.length) n.removeAttribute('class'); n = n.nextElementSibling; }
-  }
-
   // ---------- [[länk]]-förslag ----------
   const wiki = { open: false, el: null, i: 0, items: [], q: '' };
   function wikiPopup() {
@@ -453,6 +448,7 @@ export function createEditor(host, o) {
     wikiClose(); changed(true);
   }
   ed.addEventListener('blur', () => setTimeout(wikiClose, 150));
+  outline = createOutline(host, ed, { readOnly: o.readOnly, changed: () => changed(true), open: o.tocOpen, setOpen: o.setTocOpen, moved: o.onMoved });
 
   return {
     el: ed, state, setBlock, inline, indent, table, tableOp, link, linkNote, mark, checks, image, attach, audio, save,
@@ -468,7 +464,7 @@ export function createEditor(host, o) {
       if (!l || l.tagName !== 'P' || l.textContent.trim() || l.querySelector('img,figure,a')) ed.appendChild(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
       const r = document.createRange(); r.setStart(ed.lastElementChild, 0); r.collapse(true); ed.focus({ preventScroll: true }); sel().removeAllRanges(); sel().addRange(r); save();
     },
-    destroy() { clearTimeout(t); sketch?.close(); wikiClose(); },
+    destroy() { clearTimeout(t); outline.destroy(); sketch?.close(); wikiClose(); },
   };
 }
 const escH = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -477,6 +473,7 @@ const escA = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;
 /** HTML för utskrift/PDF: bilder och ritningar bäddas in så att de följer med. */
 export async function printableHtml(ed, title) {
   const c = ed.cloneNode(true);
+  c.removeAttribute('style');
   c.querySelectorAll('.kne-hid').forEach(n => n.classList.remove('kne-hid'));
   const figs = ed.querySelectorAll('figure.kc-draw'), cf = c.querySelectorAll('figure.kc-draw');
   figs.forEach((f, i) => { const cv = f.querySelector('canvas'); cf[i].innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="width:100%">` : ''; });
