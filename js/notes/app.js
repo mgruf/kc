@@ -10,6 +10,7 @@ import { titleOf } from './md.js';
 import * as lk from './lock.js';
 import * as tc from './tc.js';
 import * as pdfn from './pdfnotes.js';
+import * as mob from './mobil.js';
 
 // ---------- smarta mappar och taggar (som i Apple Notes) ----------
 const smarts = () => S.data?.layouts?._KNSMART || [];
@@ -58,13 +59,15 @@ function folderLabel(f) {
 
 export function render(el, args) {
   const src = args[0], id = args[1] ? decodeURIComponent(args[1]) : '';
-  const mobile = matchMedia('(max-width: 760px)').matches;
+  const mobile = mob.isMobile();
+  mob.init({ onLayout: () => { cur = null; emit('render'); } });
   if (!el.querySelector(':scope > .kn')) {
     el.innerHTML = `<div class="kn"><aside class="kn-side"></aside><section class="kn-list"></section><section class="kn-ed"></section></div>`;
     cur = null; E?.destroy(); E = null;
   }
   const root = el.querySelector('.kn');
   root.classList.toggle('folded', !!pref('kn_fold', false));
+  if (mobile && !id && root.classList.contains('has-note')) mob.backToListPos();
   root.classList.toggle('has-note', !!id);
   root.classList.toggle('m-folders', mobile && !id && pref('kn_mview', 'list') === 'folders');
   side(root.querySelector('.kn-side'));
@@ -78,20 +81,20 @@ function side(box) {
   const all = st.kcNotes();
   const row = (key, label, n, ico = 'folder', extra = '') => `<button class="kn-f ${f === key ? 'on' : ''}" data-f="${esc(key)}"${extra}>${icon(ico, 15)}<span>${esc(label)}</span><small>${n || ''}</small></button>`;
   let h = `<div class="kn-sh"><b>Mappar</b><span class="sp"></span><button class="kn-ib" data-newfolder title="Ny mapp" aria-label="Ny mapp">${icon('plus', 15)}</button><button class="kn-ib" data-fold title="Fäll in (⌘\\\\)" aria-label="Fäll in mapparna">${icon('rail', 15)}</button></div>`;
-  h += `<div class="kn-fs">${row('alla', 'Alla anteckningar', all.length, 'note')}`;
+  h += `<div class="kn-fs"><div class="kn-card">${row('alla', 'Alla anteckningar', all.length, 'note')}</div>`;
   st.noteSources().forEach(s => {
     const mine = all.filter(n => n._src === s.id);
-    h += `<div class="kn-acc ${modeCls(s.id === 'privat' ? 'privat' : 'jobb') || ''}"><div class="kn-ah">${esc(ACC[s.id] || s.label)}</div>${row(s.id + ':', 'Anteckningar', mine.filter(n => !n.folder).length)}${st.kcFolders(s.id).map(fn => row(s.id + ':' + fn, fn, mine.filter(n => n.folder === fn).length)).join('')}</div>`;
+    h += `<div class="kn-acc ${modeCls(s.id === 'privat' ? 'privat' : 'jobb') || ''}"><div class="kn-ah">${esc(ACC[s.id] || s.label)}</div><div class="kn-card">${row(s.id + ':', 'Anteckningar', mine.filter(n => !n.folder).length)}${st.kcFolders(s.id).map(fn => row(s.id + ':' + fn, fn, mine.filter(n => n.folder === fn).length)).join('')}</div></div>`;
   });
   const sm = smarts();
-  h += `<div class="kn-acc"><div class="kn-ah kn-ahb"><span>Smarta mappar</span><button class="kn-ib" data-newsmart title="Ny smart mapp" aria-label="Ny smart mapp">${icon('plus', 13)}</button></div>${sm.map(x => row('smart:' + x.id, x.name, kcInFolder('smart:' + x.id).length, 'target')).join('') || '<p class="kn-hint">Samla anteckningar efter taggar, datum, checklistor eller bilagor.</p>'}</div>`;
+  h += `<div class="kn-acc"><div class="kn-ah kn-ahb"><span>Smarta mappar</span><button class="kn-ib" data-newsmart title="Ny smart mapp" aria-label="Ny smart mapp">${icon('plus', 13)}</button></div>${sm.length ? `<div class="kn-card">${sm.map(x => row('smart:' + x.id, x.name, kcInFolder('smart:' + x.id).length, 'target')).join('')}</div>` : '<p class="kn-hint">Samla anteckningar efter taggar, datum, checklistor eller bilagor.</p>'}</div>`;
   const tg = allTags();
   if (tg.length) h += `<div class="kn-acc"><div class="kn-ah">Taggar</div><div class="kn-tags">${tg.map(([k, l, n]) => `<button class="kn-tagc ${f === 'tag:' + k ? 'on' : ''}" data-f="tag:${esc(k)}">#${esc(l)}<small>${n}</small></button>`).join('')}</div></div>`;
   const ap = appleNotes();
   if (ap.length) {
     const fl = {}; ap.forEach(n => fl[n.folder] = (fl[n.folder] || 0) + 1);
     const open = pref('kn_apple_open', false);
-    h += `<div class="kn-acc"><button class="kn-ah kn-tog" data-appletog aria-expanded="${open}">${icon('left', 12)}<span>Apple Notes · arkiv</span></button>${open ? row('apple:', 'Alla i Apple Notes', ap.length) + Object.keys(fl).sort((a, b) => a.localeCompare(b, 'sv')).map(k => row('apple:' + k, cleanName(k), fl[k])).join('') : ''}</div>`;
+    h += `<div class="kn-acc"><button class="kn-ah kn-tog" data-appletog aria-expanded="${open}">${icon('left', 12)}<span>Apple Notes · arkiv</span></button>${open ? '<div class="kn-card">' + row('apple:', 'Alla i Apple Notes', ap.length) + Object.keys(fl).sort((a, b) => a.localeCompare(b, 'sv')).map(k => row('apple:' + k, cleanName(k), fl[k])).join('') + '</div>' : ''}</div>`;
   }
   const ls = st.listState();
   h += `</div>${ls.error && !/ej kopplad/.test(ls.error) ? `<p class="kn-err">${esc(/notesList|okänd|Unknown/i.test(ls.error) ? 'Backend behöver uppdateras för KC-anteckningar.' : ls.error)}</p>` : ''}`;
@@ -131,49 +134,67 @@ function list(box, src, id) {
   }
   ns = ns.filter(n => modeCls(n.mode) !== null).sort((a, b) => String(b.modified || '').localeCompare(String(a.modified || '')));
   const pinned = apple ? [] : ns.filter(n => n.pinned), rest = ns.filter(n => apple || !n.pinned);
+  const M = mob.isMobile();
   const item = n => {
     const key = n._src + '/' + n.id;
     const sel = n._src === src && n.id === id;
     const ex = (n.excerpt || '').replace(/\[ritning\]/g, '✎ Ritning').replace(/\[bild\]/g, '▣ Bild');
-    return `<a class="kn-it ${sel ? 'on' : ''} ${modeCls(n.mode) || ''}" href="#/anteckningar/${n._src}/${encodeURIComponent(n.id)}" data-key="${esc(key)}">
+    const a = `<a class="kn-it ${sel ? 'on' : ''} ${modeCls(n.mode) || ''}" href="#/anteckningar/${n._src}/${encodeURIComponent(n.id)}" data-key="${esc(key)}">
       <b>${!apple && st.noteInfo(n).lock ? `<i class="kn-lk">${LOCK_IC}</i>` : ''}${esc(n.title || 'Ny anteckning')}</b>
       <span class="kn-meta"><time>${esc(when(n.modified))}</time><span class="kn-ex">${esc(ex || 'Ingen ytterligare text')}</span></span>
-      ${f === 'alla' || f.endsWith(':') ? `<span class="kn-fo">${icon('folder', 11)}${esc(n._src === 'apple' ? cleanName(n.folder) : (n.folder || 'Anteckningar'))}${f === 'alla' && st.noteSources().length > 1 ? ` · ${ACC[n._src]}` : ''}</span>` : ''}
-      ${n.unsaved ? '<i class="kn-dot" title="Inte sparad i Drive än"></i>' : ''}${n.pinned ? `<i class="kn-pin" title="Fäst">${icon('flag', 11)}</i>` : ''}</a>`;
+      ${(f === 'alla' || f.endsWith(':')) && (!M || n.folder) ? `<span class="kn-fo">${icon('folder', 11)}${esc(n._src === 'apple' ? cleanName(n.folder) : (n.folder || 'Anteckningar'))}${f === 'alla' && st.noteSources().length > 1 ? ` · ${ACC[n._src]}` : ''}</span>` : ''}
+      ${n.unsaved ? '<i class="kn-dot" title="Inte sparad i Drive än"></i>' : ''}${n.pinned ? `<i class="kn-pin" title="Fäst">${icon(M ? 'pin' : 'flag', M ? 13 : 11)}</i>` : ''}</a>`;
+    if (!M || apple) return a;
+    return `<div class="kn-sw" data-sw="${esc(key)}"><span class="kn-swl">${icon('pin', 20)}${n.pinned ? 'Lossa' : 'Fäst'}</span>${a}<span class="kn-swr"><button type="button" data-swmove>${icon('folder', 20)}Flytta</button><button type="button" data-swdel>${icon('trash', 20)}Radera</button></span></div>`;
   };
   let body = '';
-  if (pinned.length) body += `<div class="kn-g"><h4>${icon('flag', 12)} Fästa</h4>${pinned.map(item).join('')}</div>`;
+  if (pinned.length) body += `<div class="kn-g"><h4>${icon(M ? 'pin' : 'flag', 12)} Fästa</h4><div class="kn-card">${pinned.map(item).join('')}</div></div>`;
   let g = null, grp = '';
-  rest.forEach(n => { const x = groupOf(n.modified); if (x !== g) { if (g !== null) grp += '</div>'; grp += `<div class="kn-g"><h4>${esc(x)}</h4>`; g = x; } grp += item(n); });
-  if (g !== null) grp += '</div>';
+  rest.forEach(n => { const x = groupOf(n.modified); if (x !== g) { if (g !== null) grp += '</div></div>'; grp += `<div class="kn-g"><h4>${esc(x)}</h4><div class="kn-card">`; g = x; } grp += item(n); });
+  if (g !== null) grp += '</div></div>';
   body += grp;
   const loading = !apple && st.listState().loading;
   if (!ns.length) body = `<div class="kn-empty">${loading ? 'Hämtar anteckningar …' : q ? `Inget matchar ”${esc(q)}”.` : apple ? 'Inga anteckningar här.' : `<p>Inga anteckningar här än.</p><button class="btn solid" data-new>${icon('note', 14)} Ny anteckning</button>`}</div>`;
   const focused = document.activeElement?.matches?.('[data-knq]');
   const pos = focused ? document.activeElement.selectionStart : 0;
-  box.innerHTML = `<div class="kn-lh">
+  const count = `${ns.length} ${ns.length === 1 ? 'anteckning' : 'anteckningar'}`;
+  const pdfB = `<button class="kn-ib kn-pdfnew" data-newpdf title="Anteckna i en PDF (manus, schema …)" aria-label="Anteckna i en PDF"><span>PDF</span></button>`;
+  const smartB = f.startsWith('smart:') ? `<button class="kn-ib" data-editsmart title="Redigera den smarta mappen" aria-label="Redigera">${icon('edit', 15)}</button>` : '';
+  // iPhone: navigeringsrad med Mappar till vänster, stor rubrik under som krymper in i raden. Ny anteckning = + i flikraden.
+  const top = M ? `<div class="kn-nav"><button class="kn-navb" data-mfolders>${icon('left', 22)}Mappar</button><b class="kn-navt">${esc(folderLabel(f))}</b><span class="kn-nava">${smartB}${apple ? '' : pdfB}</span></div>
+    <div class="kn-big"><h1>${esc(folderLabel(f))}</h1><small>${count}</small></div>` : `<div class="kn-lh">
       <button class="kn-ib kn-showside" data-unfold title="Visa mappar" aria-label="Visa mappar">${icon('rail', 15)}</button>
       <button class="kn-ib kn-mback" data-mfolders aria-label="Mappar">${icon('left', 16)}</button>
-      <div class="kn-lt"><b>${esc(folderLabel(f))}</b><small>${ns.length} ${ns.length === 1 ? 'anteckning' : 'anteckningar'}</small></div>
-      ${f.startsWith('smart:') ? `<button class="kn-ib" data-editsmart title="Redigera den smarta mappen" aria-label="Redigera">${icon('edit', 15)}</button>` : ''}
-      ${apple ? '' : `<button class="kn-ib kn-pdfnew" data-newpdf title="Anteckna i en PDF (manus, schema …)" aria-label="Anteckna i en PDF"><span>PDF</span></button><button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>`}
-    </div>
-    <label class="kn-q">${icon('search', 14)}<input data-knq value="${esc(q)}" placeholder="Sök" aria-label="Sök i anteckningar">${q ? `<button data-qx aria-label="Rensa">${icon('x', 12)}</button>` : ''}</label>
+      <div class="kn-lt"><b>${esc(folderLabel(f))}</b><small>${count}</small></div>
+      ${smartB}
+      ${apple ? '' : `${pdfB}<button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>`}
+    </div>`;
+  box.innerHTML = `${top}
+    <label class="kn-q">${icon('search', 14)}<input data-knq type="text" inputmode="search" enterkeyhint="search" autocomplete="off" value="${esc(q)}" placeholder="Sök" aria-label="Sök i anteckningar">${q ? `<button data-qx aria-label="Rensa">${icon('x', 12)}</button>` : ''}</label>
     <div class="kn-items">${body}</div>`;
   const qi = box.querySelector('[data-knq]');
   if (focused) { qi.focus(); qi.setSelectionRange(pos, pos); }
   qi.oninput = () => { clearTimeout(qi._t); qi._t = setTimeout(() => { setPref('kn_q', qi.value); emit('render'); }, 160); };
-  qi.onkeydown = e => { if (e.key === 'Escape') { setPref('kn_q', ''); emit('render'); } if (e.key === 'Enter') box.querySelector('.kn-it')?.click(); };
+  qi.onkeydown = e => { if (e.key === 'Escape') { setPref('kn_q', ''); emit('render'); } if (e.key === 'Enter') { if (mob.isMobile()) qi.blur(); else box.querySelector('.kn-it')?.click(); } };
   box.querySelector('[data-qx]')?.addEventListener('click', () => { setPref('kn_q', ''); emit('render'); });
   box.querySelectorAll('[data-new]').forEach(b => b.onclick = () => newNote());
   box.querySelector('[data-newpdf]')?.addEventListener('click', () => pdfPicker());
   box.querySelector('[data-editsmart]')?.addEventListener('click', () => smartDlg(smarts().find(x => x.id === f.slice(6))));
-  box.querySelector('[data-unfold]').onclick = () => { setPref('kn_fold', false); emit('render'); };
+  const uf = box.querySelector('[data-unfold]'); if (uf) uf.onclick = () => { setPref('kn_fold', false); emit('render'); };
   box.querySelector('[data-mfolders]').onclick = () => { setPref('kn_mview', 'folders'); emit('render'); };
-  box.querySelector('.kn-it.on')?.scrollIntoView?.({ block: 'nearest' });
+  if (!M) { box.querySelector('.kn-it.on')?.scrollIntoView?.({ block: 'nearest' }); return; }
+  box.querySelectorAll('.kn-it').forEach(a => a.addEventListener('click', mob.keepListPos));
+  box.querySelectorAll('.kn-sw').forEach(r => {
+    const n = ns.find(x => x._src + '/' + x.id === r.dataset.sw); if (!n) return;
+    // Texten måste finnas här innan något sparas, annars skulle anteckningen sparas tom.
+    const withText = fn => async () => { if (await st.ensureText(n._src, n.id)) fn(); else toast('Kunde inte hämta anteckningen. Försök igen när du har nät.'); };
+    mob.swipeRow(r, { pin: withText(() => st.setPinned(n, !n.pinned)) });
+    r.querySelector('[data-swmove]').onclick = withText(() => moveDlg(n));
+    r.querySelector('[data-swdel]').onclick = () => { if (confirm(`Radera ”${n.title}”? Den hamnar i papperskorgen i Drive.`)) st.remove(n._src, st.renamed[n.id] || n.id); };
+  });
 }
 
-function newNote() {
+export function newNote() {
   const f = folderPref(), srcs = st.noteSources();
   if (!srcs.length) return toast('Koppla ett konto först (Inställningar)');
   const virt = /^(tag|smart):/.test(f);
@@ -420,6 +441,7 @@ function meta(box, src, id) {
   const n = st.kcNotes().find(x => x.id === id && x._src === src);
   const d = box.querySelector('.kn-date');
   if (d) d.textContent = n?.modified ? new Date(n.modified).toLocaleString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (n.unsaved ? ' · sparas …' : '') : '';
+  const nt = box.querySelector('.kn-tb .kn-navt'); if (nt) nt.textContent = n?.title || 'Ny anteckning';
   const back = box.querySelector('.kn-back');
   if (back && n) {
     const t = (n.title || '').toLowerCase();
@@ -467,11 +489,8 @@ function toolbar(box, src, id, waiting) {
   const tb = box.querySelector('.kn-tb');
   const pencil = pref('kn_pencil', 'draw'), ann = pref('kn_ann', { tool: 'marker', k: 'y' });
   box.classList.toggle('kn-annotating', pencil === 'annotate');
-  tb.innerHTML = `<a class="kn-ib kn-mback" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 18)}<span>${esc(folderLabel(folderPref()))}</span></a>
-    <span class="sp"></span>
-    <div class="kn-tools" ${waiting ? 'hidden' : ''}>
-      <details class="kn-pop" data-aa><summary class="kn-ib" title="Format" aria-label="Format">${svg(IC.aa)}</summary>
-        <div class="kn-aam">
+  const fmtPop = `<details class="kn-pop" data-aa><summary class="kn-ib" title="Format" aria-label="Format">${svg(IC.aa)}</summary>
+        <div class="kn-aam"><div class="kn-shh"><b>Format</b><button type="button" data-shx aria-label="Stäng">${icon('x', 16)}</button></div>
           <div class="kn-st">${STYLES.map(([k, l, s]) => `<button type="button" data-blk="${k}" class="kn-s-${k}" title="${l} (⌘⇧${s})">${l}</button>`).join('')}</div>
           <div class="kn-row">
             <button type="button" data-inl="bold" title="Fet (⌘B)"><b>B</b></button><button type="button" data-inl="italic" title="Kursiv (⌘I)"><i>I</i></button><button type="button" data-inl="underline" title="Understruken (⌘U)"><u>U</u></button><button type="button" data-inl="strike" title="Genomstruken (⌘⇧X)"><s>S</s></button>
@@ -484,14 +503,19 @@ function toolbar(box, src, id, waiting) {
             <button type="button" data-ind="-1" title="Minska indrag (⌘[)">${svg('<path d="M20 6H9M20 12h-8M20 18H9M7 9l-3 3 3 3"/>')}</button>
             <button type="button" data-ind="1" title="Öka indrag (⌘])">${svg('<path d="M20 6H9M20 12h-8M20 18H9M4 9l3 3-3 3"/>')}</button>
           </div>
-        </div></details>
-      <button class="kn-ib" data-blk="chk" title="Checklista (⌘⇧L)" aria-label="Checklista">${svg(IC.chk)}</button>
-      <details class="kn-pop" data-tbl><summary class="kn-ib" title="Tabell" aria-label="Tabell">${svg(IC.table)}</summary>
-        <div class="kn-aam kn-tblm">
+        </div></details>`;
+  const tblPop = `<details class="kn-pop" data-tbl><summary class="kn-ib" title="Tabell" aria-label="Tabell">${svg(IC.table)}</summary>
+        <div class="kn-aam kn-tblm"><div class="kn-shh"><b>Tabell</b><button type="button" data-shx aria-label="Stäng">${icon('x', 16)}</button></div>
           <button type="button" data-tnew>Ny tabell</button><hr>
           <button type="button" data-t="row">Lägg till rad</button><button type="button" data-t="col">Lägg till kolumn</button>
           <button type="button" data-t="delrow">Ta bort rad</button><button type="button" data-t="delcol">Ta bort kolumn</button><button type="button" data-t="deltable" class="danger">Ta bort tabellen</button>
-        </div></details>
+        </div></details>`;
+  const desk = () => `<a class="kn-ib kn-mback" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 18)}<span>${esc(folderLabel(folderPref()))}</span></a>
+    <span class="sp"></span>
+    <div class="kn-tools" ${waiting ? 'hidden' : ''}>
+      ${fmtPop}
+      <button class="kn-ib" data-blk="chk" title="Checklista (⌘⇧L)" aria-label="Checklista">${svg(IC.chk)}</button>
+      ${tblPop}
       <label class="kn-ib" title="Bild" aria-label="Lägg till bild">${svg(IC.img)}<input type="file" accept="image/*" multiple hidden data-img></label>
       <label class="kn-ib" title="Bifoga fil (eller dra in den)" aria-label="Bifoga fil">${svg('<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/>')}<input type="file" multiple hidden data-att></label>
       <button class="kn-ib kn-rec ${REC ? 'rec' : ''}" data-rec title="Spela in ljud" aria-label="Spela in ljud">${svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button>
@@ -529,20 +553,86 @@ function toolbar(box, src, id, waiting) {
         <button type="button" data-pencil>${svg(IC.scribble)} <span>${pencil === 'text' ? 'Pennan ritar (nu: skriver text)' : 'Pennan skriver text (nu: ' + (pencil === 'annotate' ? 'annoterar' : 'ritar') + ')'}</span></button>
         <hr><button type="button" data-del class="danger">${icon('x', 14)} Radera</button>
       </div></details>`;
+  const ATT = '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/>', MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>';
+  /* iPhone: tillbaka och Mer överst, verktygen i en rad längst ned (ovanpå tangentbordet när man skriver).
+     Det som läggs in i texten ligger samlat under +, så att allt får plats utan att raden rullar. */
+  const phone = () => `<a class="kn-navb" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 22)}<span>${esc(folderLabel(folderPref()))}</span></a><b class="kn-navt"></b>
+    <div class="kn-nava"><details class="kn-pop kn-more" ${waiting ? 'hidden' : ''}><summary class="kn-ib" aria-label="Mer">${svg(IC.more)}</summary>
+      <div class="kn-aam kn-menu">
+        <div class="kn-quick">
+          <button type="button" data-pin>${icon('pin', 20)}<span></span></button>
+          <button type="button" data-lock>${LOCK_IC.replace(/12/g, '20')}<span>${box._locked ? 'Ta bort lås' : 'Lås'}</span></button>
+          <button type="button" data-move>${icon('folder', 20)}<span>Flytta</span></button>
+          <button type="button" data-del class="danger">${icon('trash', 20)}<span>Radera</span></button>
+        </div>
+        <div class="kn-card">
+          <button type="button" data-task>${icon('check', 20)} Skapa uppgift härifrån</button>
+          <button type="button" data-claude>${icon('spark', 20)} Fråga Claude</button>
+          <button type="button" data-pdf>${icon('doc', 20)} Spara som PDF</button>
+          <button type="button" data-copy>${icon('template', 20)} Kopiera som Markdown</button>
+          ${lk.unlocked() ? `<button type="button" data-lockall>${LOCK_IC.replace(/12/g, '20')} Lås alla nu</button>` : ''}
+        </div>
+        <div class="kn-card kn-chkonly">
+          <button type="button" data-chk="sort">${icon('down', 20)} Flytta avbockade nederst</button>
+          <button type="button" data-chk="all">${icon('done', 20)} Bocka alla</button>
+          <button type="button" data-chk="none">${icon('repeat', 20)} Avbocka alla</button>
+        </div>
+        <div class="kn-card">
+          <button type="button" data-tcon>${icon('clock', 20)} <span>${box._tc ? 'Tidskoder: på' : 'Tidskoder: av'}</span></button>
+          ${box._tc ? `<button type="button" data-tcsort>${icon('down', 20)} Sortera efter tidskod</button>
+          <button type="button" data-tcavid>${icon('doc', 20)} Markörer till Avid …</button>
+          <button type="button" data-tccsv>${icon('doc', 20)} Tidskoder som CSV</button>
+          <label class="kn-tcstart">Tidslinjen börjar på <input data-tcstart value="${esc(pref('tc_start', '00:00:00:00'))}" inputmode="numeric" spellcheck="false"></label>` : ''}
+        </div>
+      </div></details>
+      <button type="button" class="kn-klar" data-klar>Klar</button></div>
+    <div class="kn-tools" ${waiting ? 'hidden' : ''}>
+      ${fmtPop}
+      <button class="kn-ib" data-blk="chk" aria-label="Checklista">${svg(IC.chk)}</button>
+      ${tblPop}
+      <details class="kn-pop" data-plus><summary class="kn-ib" aria-label="Lägg in">${svg(ATT)}</summary>
+        <div class="kn-aam kn-menu"><div class="kn-shh"><b>Lägg in</b><button type="button" data-shx aria-label="Stäng">${icon('x', 16)}</button></div>
+          <div class="kn-card">
+            <label class="kn-mi">${svg(IC.img)} Foto eller bild<input type="file" accept="image/*" multiple hidden data-img></label>
+            <label class="kn-mi">${svg(ATT)} Fil<input type="file" multiple hidden data-att></label>
+            <button type="button" data-rec>${svg(MIC)} Spela in ljud</button>
+          </div>
+          <div class="kn-card">
+            <button type="button" data-wlink>${svg('<path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/><path d="M10 14h5M12.5 11.5 15 14l-2.5 2.5"/>')} Länk till anteckning</button>
+            <button type="button" data-link>${svg(IC.link)} Webblänk</button>
+          </div>
+        </div></details>
+      <button class="kn-ib" data-draw aria-label="Ny ritning">${svg(IC.pen)}</button>
+      <button class="kn-ib kn-rec kn-reclive ${REC ? 'rec' : ''}" data-rec aria-label="Stoppa inspelningen">${svg(MIC)}</button>
+      <button class="kn-ib kn-newb" data-newn aria-label="Ny anteckning">${svg('<path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M10 14l.6-2.8L18 3.800a1.55 1.55 0 0 1 2.200 2.200L12.800 13.400z"/>')}</button>
+    </div>`;
+  const M = mob.isMobile();
+  tb.innerHTML = M ? phone() : desk();
+  box.classList.toggle('kn-mobtb', M);
   const n = () => { const rid = st.renamed[id] || id; return st.kcNotes().find(x => x.id === rid && x._src === src) || { id: rid, _src: src, title: 'Ny anteckning' }; };
   const pinB = tb.querySelector('[data-pin] span'); pinB.textContent = n().pinned ? 'Lossa' : 'Fäst';
   // Knapparna får inte ta fokus från texten (markeringen ska ligga kvar).
-  tb.addEventListener('pointerdown', e => { if (e.target.closest('button') && E) { E.save(); e.preventDefault(); } });
+  tb.addEventListener('pointerdown', e => { if (e.target.closest(M ? 'button, summary' : 'button') && E) { E.save(); e.preventDefault(); } });
   tb.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (d.open) tb.querySelectorAll('details').forEach(x => x !== d && (x.open = false)); }));
   const close = () => tb.querySelectorAll('details').forEach(d => d.open = false);
-  tb.querySelectorAll('[data-blk]').forEach(b => b.onclick = () => { E?.setBlock(b.dataset.blk); if (!b.closest('.kn-row')) close(); });
+  tb.querySelectorAll('[data-shx]').forEach(b => b.onclick = close);
+  if (M) {
+    if (E) mob.formatPanel(tb.querySelector('[data-aa]'), E.el);
+    tb.querySelector('[data-klar]').onclick = () => { close(); E?.el?.blur(); };
+    tb.querySelector('[data-newn]').onclick = () => newNote();
+    tb.querySelector('.kn-more').addEventListener('toggle', e => e.target.querySelector('.kn-chkonly')?.toggleAttribute('hidden', !E?.el?.querySelector('ul.chk')));
+    // Trycker man på ett verktyg utan att ha markören i texten hamnar det nya sist, inte i rubriken.
+    tb.querySelector('.kn-tools').addEventListener('click', e => { if (e.target.closest('[data-blk], [data-tnew], [data-draw], [data-link], [data-wlink], .kn-mi')) E?.ensureCaret(); }, true);
+    tb.querySelectorAll('[data-plus] .kn-card button').forEach(b => b.addEventListener('click', close));
+  }
+  tb.querySelectorAll('[data-blk]').forEach(b => b.onclick = () => { E?.setBlock(b.dataset.blk); if (!M && !b.closest('.kn-row')) close(); });
   tb.querySelectorAll('[data-inl]').forEach(b => b.onclick = () => E?.inline(b.dataset.inl));
   tb.querySelectorAll('[data-ind]').forEach(b => b.onclick = () => E?.indent(+b.dataset.ind));
   tb.querySelector('[data-tnew]').onclick = () => { E?.table(); close(); };
   tb.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { E?.tableOp(b.dataset.t); close(); });
-  tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; };
-  tb.querySelector('[data-att]').onchange = e => { E?.attach([...e.target.files]); e.target.value = ''; };
-  tb.querySelector('[data-rec]').onclick = e => toggleRec(e.currentTarget);
+  tb.querySelector('[data-img]').onchange = e => { E?.image([...e.target.files]); e.target.value = ''; if (M) close(); };
+  tb.querySelector('[data-att]').onchange = e => { E?.attach([...e.target.files]); e.target.value = ''; if (M) close(); };
+  tb.querySelectorAll('[data-rec]').forEach(b => b.onclick = e => toggleRec(e.currentTarget));
   tb.querySelector('[data-lock]').onclick = () => { close(); toggleLock(box, src, id); };
   tb.querySelector('[data-tcon]').onclick = () => {
     close(); const m = { ...pref('kn_tc', {}) }; m[st.renamed[id] || id] = !box._tc; setPref('kn_tc', m);
@@ -558,7 +648,7 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-draw]').onclick = () => E?.drawing();
   tb.querySelector('[data-link]').onclick = () => E?.link();
   tb.querySelector('[data-wlink]').onclick = () => E?.linkNote();
-  tb.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => { E?.mark(b.dataset.hl); close(); });
+  tb.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => { E?.mark(b.dataset.hl); if (!M) close(); });
   tb.querySelectorAll('[data-chk]').forEach(b => b.onclick = () => { close(); E?.checks(b.dataset.chk); toast({ sort: 'Avbockade flyttade nederst', none: 'Alla avbockade', all: 'Alla bockade' }[b.dataset.chk]); });
   // Annotera: klick på valt verktyg igen, på ikonen när läget är på, Escape eller att börja skriva = tillbaka till tangentbordet.
   const annOff = () => { if (pref('kn_pencil', 'draw') !== 'annotate') return; setPref('kn_pencil', pref('kn_pencil_prev', 'draw')); close(); toolbar(box, src, id); toast('Tangentbordet igen'); E?.el?.focus?.(); };
@@ -573,7 +663,7 @@ function toolbar(box, src, id, waiting) {
   tb.querySelector('[data-copy]').onclick = async () => { close(); try { await navigator.clipboard.writeText(E.getMd()); toast('Kopierad som Markdown'); } catch { toast('Kunde inte kopiera'); } };
   tb.querySelector('[data-task]').onclick = () => { close(); const s = getSelection().toString().trim(); openTask(null, { title: s.slice(0, 120) || n().title }); };
   tb.querySelector('[data-claude]').onclick = () => { close(); import('../claude.js').then(c => c.open({ label: n().title, text: `Anteckning "${n().title}":\n` + (E?.getMd() || '').slice(0, 12000) })); };
-  tb.querySelector('[data-pencil]').onclick = () => { close(); setPref('kn_pencil', pencil === 'text' ? 'draw' : 'text'); toast(pencil === 'text' ? 'Apple Pencil ritar i anteckningen' : 'Apple Pencil skriver text (Scribble)'); toolbar(box, src, id); };
+  const pcl = tb.querySelector('[data-pencil]'); if (pcl) pcl.onclick = () => { close(); setPref('kn_pencil', pencil === 'text' ? 'draw' : 'text'); toast(pencil === 'text' ? 'Apple Pencil ritar i anteckningen' : 'Apple Pencil skriver text (Scribble)'); toolbar(box, src, id); };
   tb.querySelector('[data-del]').onclick = () => { close(); if (!confirm(`Radera ”${n().title}”? Den hamnar i papperskorgen i Drive.`)) return; E?.destroy(); E = null; cur = null; st.remove(src, st.renamed[id] || id); location.hash = '#/anteckningar'; };
 }
 function paintState(box, s) {
@@ -611,9 +701,11 @@ function appleNote(box, id) {
   if (text === undefined) loadNoteText(n).then(() => { if (cur === 'apple/' + id) { cur = null; emit('render'); } });
   const priv = n.mode === 'privat' && !n.excerpt;
   const lines = String(text || n.excerpt || '').replace(/[ \t]*￼[ \t]*/g, '').split('\n'); if (lines[0]?.trim() === n.title.trim()) lines.shift();
-  box.innerHTML = `<div class="kn-tb"><a class="kn-ib kn-mback" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 18)}<span>${esc(folderLabel(folderPref()))}</span></a><span class="kn-arch">Apple Notes · ${esc(cleanName(n.folder))} · bara läsning</span><span class="sp"></span>
-      ${priv ? '' : `<button class="btn" data-import title="Kopiera in den i KC så att du kan skriva i den här">${icon('note', 14)} Flytta in i KC</button>`}<a class="btn" href="${esc(notesUrl(n))}">Öppna i Notes</a><a class="btn" href="#/anteckning/${encodeURIComponent(n.id)}" title="Länkar, bakåtlänkar och graf">Kopplingar</a></div>
-    <div class="kn-scroll"><div class="kn-date">${n.modified ? esc(new Date(n.modified).toLocaleString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''}</div>
+  const M = mob.isMobile(), when2 = n.modified ? esc(new Date(n.modified).toLocaleString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : '';
+  box.classList.toggle('kn-mobtb', M);
+  box.innerHTML = `<div class="kn-tb">${M ? `<a class="kn-navb" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 22)}<span>${esc(folderLabel(folderPref()))}</span></a><b class="kn-navt">${esc(n.title)}</b><span class="kn-nava"></span><div class="kn-tools kn-txt">${priv ? '' : '<button data-import>Flytta in i KC</button>'}<a href="${esc(notesUrl(n))}">Öppna i Notes</a><a href="#/anteckning/${encodeURIComponent(n.id)}">Kopplingar</a></div></div>` : `<a class="kn-ib kn-mback" href="#/anteckningar" aria-label="Tillbaka">${icon('left', 18)}<span>${esc(folderLabel(folderPref()))}</span></a><span class="kn-arch">Apple Notes · ${esc(cleanName(n.folder))} · bara läsning</span><span class="sp"></span>
+      ${priv ? '' : `<button class="btn" data-import title="Kopiera in den i KC så att du kan skriva i den här">${icon('note', 14)} Flytta in i KC</button>`}<a class="btn" href="${esc(notesUrl(n))}">Öppna i Notes</a><a class="btn" href="#/anteckning/${encodeURIComponent(n.id)}" title="Länkar, bakåtlänkar och graf">Kopplingar</a></div>`}
+    <div class="kn-scroll"><div class="kn-date">${when2}${M ? ' · bara läsning' : ''}</div>
       <div class="kne-doc kne-ro"><h1>${esc(n.title)}</h1>${priv ? '<p class="empty">Privat anteckning – texten lämnar aldrig Macen. Öppna den i Notes.</p>' : `<div class="prose">${richText(lines.join('\n').replace(/^\s*\n+/, ''))}</div>${text === undefined ? '<p class="kn-wait">Hämtar hela texten …</p>' : ''}`}</div></div>`;
   box.querySelector('[data-import]')?.addEventListener('click', async () => {
     const full = S.noteText[n.id] ?? await loadNoteText(n);

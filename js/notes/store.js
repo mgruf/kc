@@ -48,6 +48,12 @@ export function noteText(src, id, onFresh) {
   return c;
 }
 
+/** Ser till att texten finns lokalt innan något annat i anteckningen ändras (fästa, flytta från listan). */
+export async function ensureText(src, id) {
+  if (cachedText(id) != null) return true;
+  try { const r = await api('noteGet', { id }, false, src); if (r?.content == null) return false; put('t_' + id, { content: r.content, modified: r.modified }); return true; } catch { return false; }
+}
+
 // ---------- spara ----------
 const timers = {};
 export const renamed = {};
@@ -133,8 +139,8 @@ export async function remove(src, id) {
   if (String(id).startsWith('ny-')) return;
   try { await api('noteDelete', { id }, true, src); toast('Flyttad till papperskorgen i Drive'); } catch (e) { toast('Kunde inte ta bort – ' + e.message); put('gone', g); emit('render'); }
 }
-export function setPinned(n, pinned) { edit(n._src, n.id, { title: n.title, pinned, content: noteText(n._src, n.id)?.content ?? '' }); emit('render'); }
-export function moveTo(n, folder) { edit(n._src, n.id, { title: n.title, folder, content: noteText(n._src, n.id)?.content ?? '' }); emit('render'); }
+export function setPinned(n, pinned) { edit(n._src, n.id, { title: n.title, excerpt: n.excerpt || '', pinned, content: noteText(n._src, n.id)?.content ?? '' }); emit('render'); }
+export function moveTo(n, folder) { edit(n._src, n.id, { title: n.title, excerpt: n.excerpt || '', folder, content: noteText(n._src, n.id)?.content ?? '' }); emit('render'); }
 export async function newFolder(src, name) {
   put('newfolders_' + src, [...get('newfolders_' + src, []), name]);
   emit('render');

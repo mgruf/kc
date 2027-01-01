@@ -52,6 +52,9 @@ export function createEditor(host, o) {
     if (!ed.firstElementChild) ed.innerHTML = '<h1><br></h1>';
   }
 
+  // Jämför med texten så som den skrivs ut härifrån. Annars sparas en anteckning om (och hamnar överst) bara för att den öppnats.
+  normalize(); lastMd = htmlToMd(ed);
+
   // ---------- markering ----------
   const sel = () => getSelection();
   const blockAt = (node) => { let n = node?.nodeType === 3 ? node.parentNode : node; while (n && n !== ed) { if (n.matches?.(BLOCK) && n.parentNode) { if (n.tagName === 'DIV' && n.parentNode !== ed) { n = n.parentNode; continue; } return n; } n = n.parentNode; } return null; };
@@ -359,10 +362,14 @@ export function createEditor(host, o) {
   });
 
   // ---------- tryck: checklistor, länkar, ritningar, ihopfällning ----------
+  let tapFig = null;
   ed.addEventListener('pointerdown', e => {
+    tapFig = null;
     const fig = e.target.closest?.('figure.kc-draw');
     if (fig) {
       if (fig.classList.contains('editing')) return;
+      // Finger: öppna först vid ett riktigt tryck, annars fastnar man i ritningen när man rullar förbi.
+      if (e.pointerType === 'touch') { tapFig = fig; return; }
       if (e.pointerType === 'pen' || !o.readOnly) { e.preventDefault(); editDrawing(fig, e.pointerType === 'pen' ? e : null); }
       return;
     }
@@ -391,6 +398,8 @@ export function createEditor(host, o) {
     if (h && h.parentNode === ed && e.clientX < h.getBoundingClientRect().left) { e.preventDefault(); fold(h); return; }
   });
   ed.addEventListener('click', e => {
+    const fig = tapFig; tapFig = null;
+    if (fig && !o.readOnly && e.target.closest?.('figure.kc-draw') === fig) { e.preventDefault(); return editDrawing(fig, null); }
     const a = e.target.closest?.('a'); if (!a) return;
     if (a.classList.contains('kc-wl')) { e.preventDefault(); o.onLink?.(a.dataset.wl); return; }
     const href = a.getAttribute('href'); if (!href || href === '#') return;
@@ -452,6 +461,13 @@ export function createEditor(host, o) {
     flush: (force) => { if (force) lastMd = null; changed(true); },
     focusEnd() { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel().removeAllRanges(); sel().addRange(r); },
     focusStart() { ed.focus(); const r = document.createRange(); r.setStart(ed.firstElementChild || ed, 0); r.collapse(true); sel().removeAllRanges(); sel().addRange(r); },
+    /** Ingen markör än: lägg den på en tom rad sist. */
+    ensureCaret() {
+      if (inEd() || (saved && ed.contains(saved.startContainer))) return;
+      const l = ed.lastElementChild;
+      if (!l || l.tagName !== 'P' || l.textContent.trim() || l.querySelector('img,figure,a')) ed.appendChild(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
+      const r = document.createRange(); r.setStart(ed.lastElementChild, 0); r.collapse(true); ed.focus({ preventScroll: true }); sel().removeAllRanges(); sel().addRange(r); save();
+    },
     destroy() { clearTimeout(t); sketch?.close(); wikiClose(); },
   };
 }
