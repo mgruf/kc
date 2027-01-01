@@ -170,7 +170,10 @@ const findTask = id => (S.data?.tasks || []).find(t => t.id === id);
 let TASK = null, TTAGS = [];
 
 /** Öppnar en uppgift. id = null skapar ny; preset = { due, tag, title, listId, contact }. */
+/** Telefonens egna rutor (js/mob/) tar över här. task(id, preset) ger true om den öppnade något. */
+export const HOOK = {};
 export function openTask(id, preset = {}) {
+  if (HOOK.task?.(id, preset)) return;
   const t = id ? findTask(id) : null;
   if (id && !t) return;
   TASK = t || { id: null, title: preset.title || '', notes: '', due: preset.due || null, listId: preset.listId || '', _src: preset.src || 'jobb', mode: S.mode, tags: [] };
@@ -839,6 +842,7 @@ export function openAdd(k, preset = {}) {
     });
   }
   if (k === 'event') return openEvent(null, null, { title: preset.title || '', date: preset.date });
+  if ((k || 'task') === 'task') { closeAll(); if (HOOK.task?.(null, { ...(preset.title && { title: preset.title }), ...(preset.date && { due: preset.date }) })) return; }
   closeAll();
   $('#addForm').reset();
   setKind(k || 'task');
@@ -924,6 +928,12 @@ export async function toggleDone(id) {
   emit('render');
   try { await completeTask(t, done); if (!done) await undoNext(t); else if (S.done[id]) await afterComplete(t); }
   catch (e) { if (done) delete S.done[id]; else S.done[id] = true; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
+}
+
+/** Ångra en klarmarkering, även om uppgiften hunnit försvinna ur listan vid en hämtning. */
+export async function reopenTask(t) {
+  if (!(S.data?.tasks || []).some(x => x.id === t.id)) S.data.tasks.push(t);
+  S.done[t.id] = true; return toggleDone(t.id);
 }
 
 // ---------- vyhuvud ----------

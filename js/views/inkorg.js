@@ -2,7 +2,7 @@
    Instagram, iMessage/SMS, Google Chat …), uppgifter och påminnelser i inkorgslistorna,
    anteckningar i inkorgsmappen, mejl i inkorgen (öppnas i MailPro) och det du sparat för att läsa, titta,
    lyssna på eller köpa. Rutorna överst är filter; listan under visar det valda. Målet är inkorg noll. */
-import { S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
+import { statusOf, S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
 import { setNotifySource, notifType } from '../notify.js';
@@ -11,7 +11,7 @@ import { openMail, openDeck, mailAct, isHandled, cleanMailText, MP_ACTS, OPS, mo
 import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlOf, siteOf, strayLink, fileStray } from '../navet.js';
 
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
-const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting);
+const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting && !statusOf(t));
 /** Uppgifter i inkorgen, utom delade länkar – de visas under Sparat och flyttas till rätt fack. */
 export const inboxTasks = () => inboxAll().filter(t => !strayLink(t));
 export const strayLinks = () => inboxAll().filter(t => strayLink(t));
@@ -36,7 +36,7 @@ const invWhen = x => x.allDay ? dayLabel(String(x.start).slice(0, 10)) : `${dayL
 const invRow = x => `<div class="ik-inv" data-inv="${esc(x.eventId)}"><span class="ik-inv-d"><b>${new Date(x.allDay ? x.start + 'T12:00' : x.start).getDate()}</b><i>${esc(new Date(x.allDay ? x.start + 'T12:00' : x.start).toLocaleDateString('sv-SE', { month: 'short' }))}</i></span>
   <div class="main"><div class="title">${esc(x.title)}${x.recurringEventId ? ' <em>återkommande</em>' : ''}</div><div class="sub">${esc(invWhen(x))}${x.organizer ? ' · från ' + esc(x.organizer) : ''}${x.location ? ' · ' + esc(String(x.location).split(',')[0]) : ''}</div></div>
   <span class="ik-inv-a"><button class="chip" data-rsvp2="accepted">Ja</button><button class="chip" data-rsvp2="tentative">Kanske</button><button class="chip" data-rsvp2="declined">Nej</button></span></div>`;
-async function answerInvite(id, status) {
+export async function answerInvite(id, status) {
   const x = invites().find(i => i.eventId === id); if (!x) return;
   INV.list = invites().filter(i => i !== x); emit('render');
   try { await api('rsvp', { calendarId: x.calendarId, eventId: x.eventId, recurringEventId: x.recurringEventId, status, all: !!x.recurringEventId }, true); toast(`Svarat ${({ accepted: 'ja', tentative: 'kanske', declined: 'nej' })[status]}: ${x.title}`); refresh(); }

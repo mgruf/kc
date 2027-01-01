@@ -6,6 +6,7 @@ import {
 } from './core.js';
 import { onlyPerson } from './person.js';
 import { openTask, openEvent, openAdd, openSetup } from './ui.js';
+import { isMob } from './mob/bas.js';
 
 const COMMANDS = [
   ['Ny uppgift', () => openTask(null, {})],
@@ -78,7 +79,7 @@ function remoteSearch(q) {
     REMOTE.items = rs.filter(r => r.status === 'fulfilled').flatMap(r => r.value).filter(x => modeCls(x.mode) !== null)
       .sort((a, b) => (a.k === b.k ? 0 : (a.k === 'Drive') === !who ? -1 : 1) || (who && a.date && b.date ? String(b.date).localeCompare(String(a.date)) : 0) || (a.mode === S.mode ? 0 : 1) - (b.mode === S.mode ? 0 : 1));
     REMOTE.busy = false;
-    if (!$('#palette').hidden) draw();
+    if (!$('#palette').hidden) draw(); RITA?.();
   }, 350);
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -114,6 +115,10 @@ function search(q) {
   const at = Math.min(strong, 3);
   return [...hits.slice(0, at), ...cap, ...hits.slice(at)].concat(REMOTE.q === q ? REMOTE.items : []);
 }
+/** Telefonens söksida (js/mob/sok.js) ritar själv. rita() körs när svaren från Drive och mejl kommer. */
+let RITA = null;
+export const nySok = () => { idx = null; };
+export function sokAllt(q, rita) { RITA = rita; remoteSearch(q); return { rader: q.trim() ? search(q) : [], letar: REMOTE.busy && REMOTE.q === q.trim() }; }
 const CAP = {}; import('./views/idag.js').then(m => { CAP.hint = m.captureHint; }).catch(() => {});
 
 // ---------- lägen, filter och sparade sökningar (v3, som MailPros ⌘K) ----------
@@ -212,6 +217,7 @@ function choose(i) {
 
 /** Öppnar fönstret. mode: 'sok' (standard), 'fanga' eller 'claude'. */
 export function openPalette(prefix = '', mode = 'sok') {
+  if (isMob() && mode === 'sok' && !prefix) return import('./mob/sok.js').then(m => m.oppnaSok(true));
   idx = null; MODE = mode; TOK = [];
   $('#palette').hidden = false;
   const i = $('#pInput'); i.value = prefix; sel = 0; draw(); setTimeout(() => i.focus(), 10);

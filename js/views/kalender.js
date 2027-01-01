@@ -176,6 +176,10 @@ function freeSlots(days, len) {
   return out;
 }
 
+// Telefonens kalender (js/mob/kalender.js) ritar själv men räknar på samma data.
+export const visaSet = () => { SHOWN = shownCals(); };
+export { timedOn, allDayOn, birthdaysOn, shootOn, layout, edge, evs, activeSet, openPanelSheet };
+
 // ---------- rendering ----------
 export function render(el, args) {
   _cals = null; pullSets();   // räknas om en gång per omritning
