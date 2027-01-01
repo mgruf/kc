@@ -547,6 +547,9 @@ const tagged = (tags: unknown, tag: string) => Array.isArray(tags) && tags.some(
 
 type Note = { id: string; raw: string; source: "KC" | "Apple Notes"; account: string; title: string; folder: string; modified: string; tags: string[]; excerpt: string; closed: string };
 
+/** KC:s utdrag har tappat kodstaketen och är avhugget, så PDF-noternas koordinater tas bort från "kcpdf {" till slutet. */
+const noteExcerpt = (v: unknown) => String(v ?? "").replace(/\bkcpdf\s*\{[\s\S]*$/, "[PDF med noter]");
+
 /** KC:s egna anteckningar. Id:n från Claude prövas mot den här listan, eftersom noteGet annars öppnar vilken Drive-fil som helst. */
 async function kcNotes(accounts: Source[]): Promise<{ notes: Note[]; failed: string[] }> {
   const results = await Promise.allSettled(accounts.map((s) => kc(s, "notesList")));
@@ -557,7 +560,7 @@ async function kcNotes(accounts: Source[]): Promise<{ notes: Note[]; failed: str
     for (const n of r.value.notes ?? []) {
       notes.push({
         id: `kc:${account}:${n.id}`, raw: n.id, source: "KC", account, title: n.title, folder: n.folder ?? "", modified: n.modified ?? "", tags: n.tags ?? [],
-        excerpt: n.lock ? "" : n.excerpt ?? "", closed: n.lock ? "Anteckningen är låst och kan bara läsas i KC." : "",
+        excerpt: n.lock ? "" : noteExcerpt(n.excerpt), closed: n.lock ? "Anteckningen är låst och kan bara läsas i KC." : "",
       });
     }
   });
@@ -622,7 +625,7 @@ async function getNote(args: Args) {
     body = kind === "kc" ? String((await kc(src, "noteGet", { id: note.raw })).content ?? "") : String((await kc(src, "note", { id: note.raw })).note?.excerpt ?? "");
     // Låset avgörs av texten: flaggan i listan kan vara äldre.
     if (/^\s*```kclock\b/.test(body)) { note.closed = "Anteckningen är låst och kan bara läsas i KC."; body = ""; }
-    body = body.replace(/```ritning[\s\S]*?(```|$)/g, "[ritning]");
+    body = body.replace(/```ritning[\s\S]*?(```|$)/g, "[ritning]").replace(/```kcpdf[\s\S]*?(```|$)/g, "[PDF med noter]");
   }
   const start = Math.max(Math.trunc(Number(args.offset)) || 0, 0), end = start + NOTE_CHARS;
   const { excerpt: _, ...meta } = noteView(note) as Args;
@@ -986,7 +989,7 @@ async function handleMessage(msg: any): Promise<unknown | null> {
       return rpcResult(msg.id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "kc", title: "KC", version: "1.1.0" },
+        serverInfo: { name: "kc", title: "KC", version: "1.1.1" },
         instructions: INSTRUCTIONS,
       });
     case "ping":
