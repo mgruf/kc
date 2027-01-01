@@ -137,8 +137,8 @@ export function merge() {
     const inUrl = new Set((urls.join(' ').match(TAG_RE) || []).map(g => g.toUpperCase())), own = new Set((txt.replace(/[a-z][\w+.-]*:\/\/\S+/gi, ' ').match(TAG_RE) || []).map(g => g.toUpperCase()));
     x.tags = x.tags.filter(g => !inUrl.has(g.toUpperCase()) || own.has(g.toUpperCase()));
   });
-  // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista.
-  out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '')) t.waiting = true; });
+  // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista. Ett mejl man gjort en uppgift av ("Från Erik …") ska man göra själv.
+  out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '') && !/^\s*Från\s/m.test(t.notes || '')) t.waiting = true; });
   S.data = Object.keys(S.raw).length ? out : null;
   return S.data;
 }

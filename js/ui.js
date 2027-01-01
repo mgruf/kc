@@ -170,7 +170,10 @@ const findTask = id => (S.data?.tasks || []).find(t => t.id === id);
 let TASK = null, TTAGS = [];
 
 /** Öppnar en uppgift. id = null skapar ny; preset = { due, tag, title, listId, contact }. */
+/** Telefonens egna rutor (js/mob/) tar över här. task(id, preset) ger true om den öppnade något. */
+export const HOOK = {};
 export function openTask(id, preset = {}) {
+  if (HOOK.task?.(id, preset)) return;
   const t = id ? findTask(id) : null;
   if (id && !t) return;
   TASK = t || { id: null, title: preset.title || '', notes: '', due: preset.due || null, listId: preset.listId || '', _src: preset.src || 'jobb', mode: S.mode, tags: [] };

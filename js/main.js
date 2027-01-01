@@ -5,7 +5,7 @@ import {
   fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
   afterPress, pressed, releasePress,
 } from './core.js';
-import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
+import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone, HOOK } from './ui.js';
 import { openPalette } from './search.js';
 import { bindHold } from './snabbval.js';
 import { comboOf, actionFor } from './keys.js';
@@ -29,6 +29,14 @@ import { navHtml, viewLabel, initNavMenu } from './meny.js';
 import * as ekonomi from './views/ekonomi.js';
 import * as hjarnan from './views/hjarnan.js';
 import * as mer from './views/mer.js';
+// Telefonen har egna vyer (js/mob/). iPad och Mac ritar som vanligt.
+import { isMob, ic as mobIc } from './mob/bas.js';
+import * as mIdag from './mob/idag.js';
+import * as mInkorg from './mob/inkorg.js';
+import * as mKalender from './mob/kalender.js';
+import * as mUppgifter from './mob/uppgifter.js';
+import * as mSok from './mob/sok.js';
+import * as mNy from './mob/ny.js';
 import { contractFire } from './views/team.js';
 import { delegationFire } from './plan.js';
 import { mailFireItems, loadWaiting, waitingThreads, syncWaitingTasks } from './mejl.js';
@@ -51,6 +59,9 @@ const VIEWS = {
   personer, person: personer,
   projekt, taggar, samling, mote, vecka, mall, plan, inkorg, hjarnan, las, ekonomi, mer,
 };
+const MOB = { idag: mIdag, inkorg: mInkorg, kalender: mKalender, uppgifter: mUppgifter, mer: mSok };
+const vy = v => (isMob() && MOB[v]) || VIEWS[v] || (isMob() ? mIdag : idag);
+HOOK.task = (id, preset) => { if (!isMob()) return false; if (id) { if (!S.data?.tasks.some(t => t.id === id)) return false; mNy.oppna(id); } else mNy.ny(preset || {}); return true; };
 
 // ---------- navigering: menyn byggs i meny.js och kan anpassas inifrån KC ----------
 const TB_LABEL = { las: 'Konsumera', ekonomi: 'Ekonomi', inkorg: 'Inkorg', hjarnan: 'Andra hjärnan', idag: 'Idag', kalender: 'Kalender', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckning', personer: 'Personer', person: 'Person', horisont: 'Horisont', samling: 'Samling', mote: 'Möte', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplan', projekt: 'Projekt', taggar: 'Taggar' };
@@ -125,12 +136,13 @@ function renderNow() {
   $('#nav').innerHTML = navHtml();
   drawSideCal();
   drawTopbar();
-  const mobileMap = { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', taggar: 'mer', anteckning: 'anteckningar', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
+  const mobileMap = isMob() ? { inkorg: 'idag', anteckning: 'anteckningar', projekt: 'uppgifter', person: 'uppgifter', personer: 'uppgifter', plan: 'uppgifter', mote: 'kalender', vecka: 'kalender' } : { las: 'inkorg', ekonomi: 'mer', projekt: 'mer', taggar: 'mer', anteckning: 'anteckningar', personer: 'mer', person: 'mer', samling: 'mer', horisont: 'mer' };
   $$('#tabs [data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === (mobileMap[r.view] || r.view)));
   const n = S.data ? fireCount() : 0;
   const badge = $('#fireBadge'); badge.hidden = !n; badge.textContent = n;
   { const ib = $('#inboxBadge'), c = S.data ? inkorg.inboxCount() : 0; if (ib) { ib.hidden = !c; ib.textContent = c; } }
-  const view = VIEWS[r.view] || idag;
+  $('#mTillb').hidden = !isMob() || !!MOB[r.view] || /^anteckning/.test(r.view) || !VIEWS[r.view];
+  const view = vy(r.view);
   const el = $('#view');
   if (lastView !== r.view + '/' + r.args.join('/')) { el.className = 'view v-' + r.view; lastView = r.view + '/' + r.args.join('/'); }
   // Skriver man i en textruta i vyn ritas den inte om (bakgrundshämtningar skulle annars sudda texten).
@@ -163,6 +175,7 @@ document.addEventListener('click', async ev => {
   if (b.id === 'otherToggle' || b.matches('[data-dimtoggle]')) { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (b.matches('[data-occlaude]')) return toggleClaude();
   if (b.id === 'tabPlus' && S.route.view === 'anteckningar') return import('./notes/app.js').then(m => m.newNote());   // i mappen man står i
+  if (b.id === 'tabPlus' && isMob() && !/^anteckning/.test(S.route.view)) return S.route.view === 'kalender' ? openEvent(null, null, mKalender.nyTid()) : mNy.ny(mUppgifter.forNy());
   if (b.id === 'tabPlus') return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task');
   if (b.id === 'capBar') { if (t.closest('.cb-mic')) return toggleClaude(); return openAdd('task'); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');
@@ -238,7 +251,7 @@ function openMore() {
 // ---------- start ----------
 const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter', anteckningar: 'Anteckningar', anteckning: 'Anteckningen', personer: 'Personer', person: 'Personen', horisont: 'Horisonten', samling: 'Samlingen', mote: 'Mötet', vecka: 'Veckan', mall: 'Mallar', plan: 'Produktionsplanen', taggar: 'Taggar' };
 setContextProvider(() => {
-  const r = S.route, view = VIEWS[r.view] || idag;
+  const r = S.route, view = vy(r.view);
   let text = ''; try { text = (view.context ? view.context(r.args) : idag.context()) || ''; } catch {}
   const p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
@@ -267,6 +280,8 @@ setDockProvider(tab => {
 document.querySelector('.brand').insertAdjacentHTML('beforeend', `<button id="setupBtn" title="Koppla källor och Claude" aria-label="Koppla källor">${icon('gear', 16)}</button>`);
 document.getElementById('searchBtn').insertAdjacentHTML('afterbegin', icon('search', 15));
 (() => { const ic = { idag: ['sun', '#E8833A'], kalender: ['calendar', '#E5484D'], uppgifter: ['check', '#3A78D6'], anteckningar: ['note', '#E0A100'], projekt: ['folder', '#A0703C'], inkorg: ['inbox', '#8A63D2'], mer: ['dots', 'var(--ink)'] }; document.querySelectorAll('#tabs > [data-v]').forEach(a => { const [n, c] = ic[a.dataset.v] || ['dots', 'var(--ink)']; a.style.setProperty('--ic', c); a.insertAdjacentHTML('afterbegin', `<span class="tic">${icon(n, 22)}</span>`); }); })();
+document.querySelectorAll('#tabs > [data-v]').forEach(a => { const n = { idag: 'sol', kalender: 'vecka', uppgifter: 'upp', anteckningar: 'ant' }[a.dataset.v]; if (n) a.insertAdjacentHTML('beforeend', `<i class="mic">${mobIc(n, 23)}</i><span class="mlb">${TB_LABEL[a.dataset.v]}</span>`); });
+$('#mTillb').innerHTML = mobIc('back', 24) + 'Tillbaka'; $('#mTillb').onclick = () => history.length > 1 ? history.back() : go('mer');
 // Telefonens flikrad: en + i mitten för att fånga (ersätter fånga-fältet ovanför flikarna).
 document.querySelector('#tabs')?.insertAdjacentHTML('beforeend', `<button id="tabPlus" class="tab-plus" aria-label="Ny: fånga en tanke, uppgift eller händelse. Håll in för Snabbval">${icon('plus', 22)}</button>`);
 bindHold(document.getElementById('tabPlus'));

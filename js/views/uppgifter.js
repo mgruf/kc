@@ -6,10 +6,11 @@ import {
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
   personByEmail, personByKey,
-  afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks,
+  afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks, isImportant, isUrgent,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask, toggleDone, reopenDlg } from '../ui.js';
 import { icon } from '../icons.js';
+import { taskHoursOf } from '../plan.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture, statusIn } from '../capture.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
@@ -37,9 +38,9 @@ function doneList() {
   return out.filter(t => visible(t) && !reopened.has(t.id)).sort((a, b) => String(b.completed).localeCompare(String(a.completed)));
 }
 const UNDONE = {};                         // optimistiskt återöppnade
-const lists = () => (S.data?.taskLists || []).filter(l => visible({ mode: l.mode }));
+export const lists = () => (S.data?.taskLists || []).filter(l => visible({ mode: l.mode }));
 const listColor = l => tagColor('lista:' + (l?.title || l));
-const allTags = () => {
+export const allTags = () => {
   const c = {};
   allOpen().forEach(t => (t.tags || []).filter(g => !isDateTag(g)).forEach(g => c[g] = (c[g] || 0) + 1));
   return Object.entries(c).sort((a, b) => b[1] - a[1]);
@@ -50,8 +51,8 @@ const hasLink = t => (t.links || []).some(l => l.type !== 'email') || /https?:\/
 const snippet = t => noteBody(t.notes).split('\n').map(x => x.trim()).filter(x => x && !/^https?:\/\//.test(x)).join(' · ').slice(0, 140);
 
 // ---------- konfiguration som följer med mellan enheter ----------
-const cfg = () => (S.data?.layouts || {})._TASKS || { smart: [] };
-async function saveCfg(c) {
+export const cfg = () => (S.data?.layouts || {})._TASKS || { smart: [] };
+export async function saveCfg(c) {
   (S.data.layouts ||= {})._TASKS = c; emit('render');
   try { await api('setLayout', { tag: '_TASKS', layout: c }, true); } catch { toast('Kunde inte spara'); }
 }
@@ -68,7 +69,7 @@ const BUILTIN = [
   ['idag', 'Idag', icon('sun', 15)], ['planerade', 'Planerade', icon('calendar', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['fokus', 'Fokus idag', icon('target', 15)], ['svara', 'Svara', icon('chat', 15)], ['flaggade', 'Flaggade', icon('flag', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
   ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['projekt', 'Projekt', icon('folder', 15)], ['senare', 'Visas senare', icon('clock', 15)], ['granska', 'Granska', icon('done', 15)], ['klart', 'Avklarade', icon('done', 15)],
 ];
-function parseView(arg) {
+export function parseView(arg) {
   let a = decodeURIComponent(arg || pref('t2_last', 'idag')); if (a === 'status:fokus' || a === 'status:svara') a = a.slice(7);   // de gamla statusarna
   const i = a.indexOf(':');
   return i < 0 ? { kind: a, val: null, raw: a } : { kind: a.slice(0, i), val: a.slice(i + 1), raw: a };
@@ -89,10 +90,10 @@ function inBuiltin(kind, t) {
     default: return true;
   }
 }
-function ruleMatch(r, t) {
+export function ruleMatch(r, t) {
   const d = t.due, td = today(), v = String(r.value || '');
   switch (r.kind) {
-    case 'label': return (t.tags || []).includes(v.toUpperCase().replace(/^([^#])/, '#$1'));
+    case 'label': return v.split(',').some(x => (t.tags || []).includes(x.trim().toUpperCase().replace(/^([^#])/, '#$1')));
     case 'list': return t.listId === v || t.list === v;
     case 'date':
       if (v === 'forsenad') return d && d < td;
@@ -102,13 +103,20 @@ function ruleMatch(r, t) {
       if (v.startsWith('fore:')) return d && d < v.slice(5);
       if (v.startsWith('efter:')) return d && d > v.slice(6);
       return true;
-    case 'status': return v === 'vantar' ? statusOf(t)?.id === 'vantar' : v === 'aterkommande' ? !!recurOf(t) : v === 'ingen' ? !statusOf(t) : v === 'oppen' ? !t.waiting : statusOf(t)?.id === v;
+    case 'status':
+      if (v.includes(',')) return v.split(',').includes(statusOf(t)?.id || 'ingen');
+      return v === 'vantar' ? statusOf(t)?.id === 'vantar' : v === 'aterkommande' ? !!recurOf(t) : v === 'ingen' ? !statusOf(t) : v === 'oppen' ? !t.waiting : statusOf(t)?.id === v;
+    case 'viktig': return isImportant(t) === (v !== 'nej');
+    case 'bradskande': return isUrgent(t) === (v !== 'nej');
+    case 'blockerar': return blocks(t) === (v !== 'nej');
+    case 'kontext': { const c = ctxOf(t).map(x => x.toLowerCase()); return v.split(',').some(x => c.includes(x.trim().toLowerCase())); }
+    case 'tid': return !!metaLine(t, 'Tid') && taskHoursOf(t) <= (parseFloat(v) || 8) + .01;
     case 'kontakt': return v === 'ja' ? !!contactOf(t) : !contactOf(t);
     case 'mail': return v === 'ja' ? !!mailHref(t) : !mailHref(t);
   }
   return true;
 }
-function viewTasks(v) {
+export function viewTasks(v) {
   const all = allOpen();
   if (v.kind === 'klart') return doneList();
   if (v.kind === 'personer' || v.kind === 'granska') return [];
@@ -127,7 +135,7 @@ function viewTasks(v) {
   }
   return all.filter(t => inBuiltin(v.kind, t));
 }
-function viewTitle(v) {
+export function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'personer') return 'Personer';
   if (v.kind === 'status') return v.val === 'ingen' ? 'Utan status' : statuses().find(s => s.id === v.val)?.name || 'Status';
@@ -903,7 +911,7 @@ async function completeAny(id) {
 async function completeRecurring(id) {
   return toggleDone(id);   // skapar nästa, och tar bort den igen om man ångrar sig
 }
-async function reopen(id) {
+export async function reopen(id) {
   const t = doneList().find(x => x.id === id); if (!t) return;
   UNDONE[id] = true; emit('render');
   try { await completeTask(t, false); await undoNext(t); toast('Återöppnad'); await refresh(); delete UNDONE[id]; }
@@ -996,19 +1004,22 @@ async function setRecur(t, rule) {
 }
 
 // ---------- smarta listor ----------
-const RULE_KINDS = [['label', 'Etikett'], ['list', 'Lista'], ['date', 'Datum'], ['status', 'Status'], ['kontakt', 'Har kontakt'], ['mail', 'Har mail']];
+const RULE_KINDS = [['label', 'Etikett'], ['list', 'Lista'], ['date', 'Datum'], ['status', 'Status'], ['viktig', 'Viktig'], ['bradskande', 'Brådskande'], ['blockerar', 'Blockerar någon'], ['kontext', 'Kontext'], ['tid', 'Tid, högst'], ['kontakt', 'Har kontakt'], ['mail', 'Har mail']];
 function ruleValueInput(r, i) {
   const o = (v, l) => `<option value="${esc(v)}" ${String(r.value) === v ? 'selected' : ''}>${esc(l)}</option>`;
-  if (r.kind === 'label') return `<select data-rv="${i}">${allTags().map(([g]) => o(g.slice(1), g)).join('')}</select>`;
+  const flera = l => String(r.value).includes(',') ? o(String(r.value), l(String(r.value).split(',')).join(', ')) : '';   // flera värden sätts på telefonen, här visas de och kan bytas mot ett
+  if (r.kind === 'kontext') return `<select data-rv="${i}">${flera(a => a)}${allContexts().map(c => o(c, c)).join('')}</select>`;
+  if (r.kind === 'tid') return `<select data-rv="${i}">${[['0.25', '15 min'], ['0.5', '30 min'], ['1', '1 timme'], ['2', '2 timmar'], ['4', 'Halvdag']].map(([v, l]) => o(v, l)).join('')}</select>`;
+  if (r.kind === 'label') return `<select data-rv="${i}">${flera(a => a.map(x => '#' + x))}${allTags().map(([g]) => o(g.slice(1), g)).join('')}</select>`;
   if (r.kind === 'list') return `<select data-rv="${i}">${lists().map(l => o(l.id, l.title)).join('')}</select>`;
   if (r.kind === 'date') {
     const pre = String(r.value).split(':')[0];
     return `<select data-rv="${i}" data-rdate>${[['forsenad', 'Försenad'], ['idag', 'Idag'], ['vecka', 'Kommande 7 dagar'], ['utan', 'Utan datum'], ['fore', 'Före…'], ['efter', 'Efter…']].map(([v, l]) => `<option value="${v}" ${pre === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${pre === 'fore' || pre === 'efter' ? `<input type="date" data-rd="${i}" value="${esc(String(r.value).split(':')[1] || today())}">` : ''}`;
   }
-  if (r.kind === 'status') return `<select data-rv="${i}">${o('oppen', 'Väntar inte på andra')}${statuses().map(s => o(s.id, s.name)).join('')}${o('ingen', 'Utan status')}${o('aterkommande', 'Återkommande')}</select>`;
+  if (r.kind === 'status') return `<select data-rv="${i}">${flera(a => a.map(x => statuses().find(s => s.id === x)?.name || x))}${o('oppen', 'Väntar inte på andra')}${statuses().map(s => o(s.id, s.name)).join('')}${o('ingen', 'Utan status')}${o('aterkommande', 'Återkommande')}</select>`;
   return `<select data-rv="${i}">${o('ja', 'Ja')}${o('nej', 'Nej')}</select>`;
 }
-const defaultValue = k => k === 'label' ? (allTags()[0]?.[0] || '#').slice(1) : k === 'list' ? lists()[0]?.id || '' : k === 'date' ? 'forsenad' : k === 'status' ? 'oppen' : 'ja';
+const defaultValue = k => k === 'label' ? (allTags()[0]?.[0] || '#').slice(1) : k === 'list' ? lists()[0]?.id || '' : k === 'date' ? 'forsenad' : k === 'status' ? 'oppen' : k === 'kontext' ? allContexts()[0] || '' : k === 'tid' ? '0.5' : 'ja';
 let SM = null;
 function editSmart(id) {
   const ex = (cfg().smart || []).find(x => x.id === id);
