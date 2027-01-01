@@ -146,6 +146,7 @@ document.addEventListener('click', async ev => {
   if (b.matches('.mode button')) { S.mode = b.dataset.mode; store.set('mode', S.mode); return render(); }
   if (b.id === 'otherToggle' || b.matches('[data-dimtoggle]')) { S.other = S.other === 'dolj' ? 'ton' : 'dolj'; store.set('other', S.other); return render(); }
   if (b.matches('[data-occlaude]')) return toggleClaude();
+  if (b.id === 'tabPlus' && S.route.view === 'anteckningar') return import('./notes/app.js').then(m => m.newNote());   // i mappen man står i
   if (b.id === 'tabPlus') return openAdd(S.route.view === 'kalender' ? 'event' : /^anteckning/.test(S.route.view) ? 'note' : 'task');
   if (b.id === 'capBar') { if (t.closest('.cb-mic')) return toggleClaude(); return openAdd('task'); }
   if (b.id === 'addBtn') return openAdd(S.route.view === 'kalender' ? 'event' : 'task');

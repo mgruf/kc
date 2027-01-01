@@ -1,0 +1,192 @@
+/* =====================================================================
+   ANTECKNINGAR PÅ IPHONE (2027-01-01, Mathias: "den känns inte anpassad för iOS")
+   Grupperade listor, stor rubrik som krymper, formatrad ovanpå tangentbordet, menyer som blad nedifrån.
+   Laddas sist. Skriv nya regler med :root.v3 först.
+   ===================================================================== */
+:root { --sheet: #F4F4F8; --sheet-c: #FFFFFF; }
+:root:where(.dark) { --sheet: #1C1C21; --sheet-c: #29292F; }
+
+/* Menyerna ska gå att läsa oavsett vad som ligger under (gäller även Mac). */
+:root.v3 :is(.kn-aam, .kne-wiki, dialog.kn-move, .kd-tray) { background: var(--sheet); }
+.kn-shh { display: none; }
+
+@media (max-width: 760px) {
+  :root.v3 .v-anteckningar.view { padding: 0 !important; }
+  :root.v3 main:has(.v-anteckningar) { padding-left: 0 !important; padding-right: 0 !important; }
+  :root.v3 :is(.kn, .kn.folded) { display: block; height: auto; margin: 0 !important; --kn-pad: 16px; }
+  :root.v3 .kn > :is(section, aside) { height: auto; min-height: 0; overflow: visible; }
+  :root.v3 .view .kn > :is(.kn-side, .kn-list, .kn-ed) { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+  :root.v3 .kn-items { overflow: visible; padding: 0 var(--kn-pad); }
+  :root.v3 .kn :is(button, a, summary, label) { -webkit-tap-highlight-color: transparent; }
+
+  /* ---------- navigeringsraden ---------- */
+  :root.v3 :is(.kn-nav, .kn-mobtb .kn-tb) { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; min-height: 44px; padding: env(safe-area-inset-top) 6px 0; margin-top: calc(-1 * env(safe-area-inset-top)); }
+  /* Glaset ligger i ett eget lager: ett filter på själva raden skulle flytta med sig bladen och formatraden. */
+  :root.v3 :is(.kn-nav, .kn-mobtb .kn-tb)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--base) 90%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border-bottom: .5px solid var(--line-2); opacity: 0; transition: opacity .18s; }
+  :root.v3 .kn-scrolled :is(.kn-nav, .kn-tb)::before { opacity: 1; }
+  :root.v3 .kn-navb { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0 8px 0 0; border: 0; background: none; color: var(--kn-y); font: inherit; font-size: 17px; text-decoration: none; white-space: nowrap; }
+  :root.v3 .kn-navb svg { flex: none; }
+  :root.v3 .kn-navb span { overflow: hidden; text-overflow: ellipsis; }
+  :root.v3 .kn-navt { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .18s; pointer-events: none; }
+  :root.v3 .kn-scrolled .kn-navt { opacity: 1; }
+  :root.v3 .kn-mobtb .kn-tb { grid-template-columns: minmax(0, 1fr) auto; }
+  :root.v3 .kn-mobtb .kn-navt { position: absolute; left: 52px; right: 52px; bottom: 11px; }
+  :root.v3 .kn-typing .kn-mobtb .kn-navt { right: 112px; }
+  :root.v3 .kn-scrolled.has-note .kn-navb span { display: none; }
+  :root.v3 .kn-nava { justify-self: end; display: flex; align-items: center; }
+  :root.v3 .kn-nava .kn-ib { width: 44px; height: 44px; color: var(--kn-y); background: none !important; }
+  :root.v3 .kn-nava .kn-ib svg { width: 24px; height: 24px; }
+  :root.v3 .kn-pdfnew span { font-size: 10.5px; padding: 4px 5px; border-radius: 5px; }
+  :root.v3 .kn-klar { display: none; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--kn-y); font: inherit; font-size: 17px; font-weight: 600; }
+  :root.v3 .kn-typing .kn-klar { display: block; }
+
+  /* ---------- listan ---------- */
+  :root.v3 .kn-big { padding: 2px var(--kn-pad) 10px; }
+  :root.v3 .kn-big h1, :root.v3 .kn-sh b { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -.03em; color: var(--ink); overflow-wrap: anywhere; text-transform: none; }
+  :root.v3 .kn-big small { display: block; margin-top: 2px; font-size: 14px; color: var(--ink-3); }
+  :root.v3 .kn-list .kn-q { height: 40px; margin: 0 var(--kn-pad) 4px; padding: 0 10px; border: 0 !important; border-radius: 12px; background: var(--sel) !important; color: var(--ink-3); }
+  :root.v3 .kn-list .kn-q input { height: 100%; padding: 0; border-radius: 0; background: none !important; box-shadow: none !important; font-size: 17px; }
+  :root.v3 .kn-q button { width: 36px; height: 40px; margin-right: -8px; }
+  :root.v3 .kn-g h4 { position: static; padding: 18px 4px 7px; background: none !important; font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+  :root.v3 .kn-g h4 svg { color: var(--kn-y); }
+  :root.v3 .kn-card { border-radius: 16px; background: var(--cell-h); box-shadow: inset 0 0 0 1px var(--cell-bd); overflow: hidden; }
+  :root.v3 .kn-sw { position: relative; touch-action: pan-y; }
+  :root.v3 .kn-it { padding: 11px 16px 12px; border-radius: 0; background: none !important; -webkit-touch-callout: none; }
+  :root.v3 .kn-it:active, :root.v3 .kn-f:active { background: var(--sel) !important; }
+  :root.v3 .kn-it + .kn-it::before { left: 16px; right: 0; border-color: var(--hair) !important; }
+  :root.v3 .kn-sw + .kn-sw::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; border-top: 1px solid var(--hair); }
+  :root.v3 .kn-it b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; padding-right: 22px; }
+  :root.v3 .kn-meta { font-size: 15px; margin-top: 2px; }
+  :root.v3 .kn-fo { font-size: 13px; margin-top: 4px; }
+  :root.v3 .kn-pin { display: none; }
+  :root.v3 .kn-dot { top: 18px; right: 16px; }
+  :root.v3 .kn-swl { position: absolute; top: 0; bottom: 0; right: 100%; width: 100vw; padding-right: 24px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 3px; background: #D9A21B; color: #fff; font-size: 12px; font-weight: 600; opacity: .8; }
+  :root.v3 .kn-sw.go .kn-swl { opacity: 1; }
+  :root.v3 .kn-swr { position: absolute; top: 0; bottom: 0; left: 100%; width: 260px; display: flex; background: #D63B36; }
+  :root.v3 .kn-swr button { width: 76px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: #D63B36; color: #fff; font: inherit; font-size: 12px; font-weight: 600; }
+  :root.v3 .kn-swr button:first-child { background: #5B6BD6; }
+  :root.v3 .kn-empty { padding: 64px 24px; font-size: 17px; }
+  :root.v3 .kn-empty .btn { display: none; }
+
+  /* ---------- mapparna ---------- */
+  :root.v3 .kn.m-folders .kn-side { padding: 44px var(--kn-pad) 0; }
+  :root.v3 .kn-sh { padding: 2px 0 10px; }
+  :root.v3 .kn-side .kn-ib { width: 44px; height: 44px; color: var(--kn-y); }
+  :root.v3 .kn-sh .kn-ib svg { width: 24px; height: 24px; }
+  :root.v3 .kn-sh .kn-ib { margin-right: -10px; }
+  :root.v3 .kn-acc { margin-top: 20px; }
+  :root.v3 .kn-ah { min-height: 30px; padding: 0 4px 5px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+  :root.v3 .kn-ahb .kn-ib { margin: -8px -10px -8px 0; }
+  :root.v3 .kn-tog { min-height: 44px; }
+  :root.v3 .kn-f { position: relative; min-height: 48px; padding: 0 14px 0 16px; gap: 14px; border-radius: 0; font-size: 17px; background: none !important; }
+  :root.v3 .kn-f svg { width: 21px; height: 21px; }
+  :root.v3 .kn-f small { font-size: 16px; }
+  :root.v3 .kn-f::after { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--ink-4); border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); opacity: .7; flex: none; }
+  :root.v3 .kn-f + .kn-f::before { content: ""; position: absolute; left: 51px; right: 0; top: 0; border-top: 1px solid var(--hair); }
+  :root.v3 .kn-hint { margin: 0 4px; font-size: 15px; line-height: 1.4; }
+  :root.v3 .kn-tags { gap: 8px; padding: 2px 0; }
+  :root.v3 .kn-tagc { height: 36px; padding: 0 13px; border-radius: 18px; font-size: 15px; background: var(--cell-h); box-shadow: inset 0 0 0 1px var(--cell-bd); }
+  :root.v3 .kn-tagc.on, :root.v3 .kn-tagc:has(input:checked) { background: var(--kn-y, #D9A21B); color: #fff; }
+
+  /* ---------- skrivytan: hela skärmen, utan flikrad ---------- */
+  body:has(.kn.has-note) .tabs { display: none !important; }
+  :root.v3 main:has(.kn.has-note) { padding-bottom: 0; }
+  :root.v3 .kn.has-note { height: auto !important; }
+  :root.v3 .kn.has-note .kn-ed { display: block; min-height: 100dvh; }
+  :root.v3 .kn-scroll { overflow: visible; padding: 2px 0 calc(var(--kb, 0px) + env(safe-area-inset-bottom) + 84px); }
+  :root.v3 :is(.kn-host, .kn-scroll > .kne-ro, .kn-back) { padding-left: 20px; padding-right: 20px; }
+  :root.v3 .kn-date { font-size: 13px; padding: 0 16px 10px; }
+  :root.v3 .kne-doc { font-size: 17px; line-height: 1.47; min-height: 55vh; }
+  :root.v3 .kne-doc h1 { font-size: 28px; }
+  :root.v3 .kne-doc h2 { font-size: 22px; }
+  :root.v3 .kne-doc h3 { font-size: 18px; }
+  :root.v3 .kne-doc ul.chk li { padding-left: 34px; margin: .3em 0; }
+  :root.v3 .kne-doc ul.chk li::before { width: 23px; height: 23px; top: .05em; }
+  :root.v3 .kne-doc ul.chk li[data-done="1"]::after { left: 8.500px; top: calc(.05em + 4.500px); width: 6px; height: 11px; }
+  :root.v3 .kn-back a { min-height: 40px; font-size: 15px; }
+
+  /* ---------- formatraden ---------- */
+  :root.v3 .kn-mobtb .kn-tools { position: fixed; z-index: 21; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 6px); height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 0; padding: 0 8px; }
+  :root.v3 .kn-mobtb .kn-tools[hidden], :root.v3 .kn-more[hidden] { display: none; }
+  :root.v3 .kn-mobtb .kn-tools::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 20px; background: color-mix(in srgb, var(--sheet) 93%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 0 0 .5px var(--line-2), 0 8px 24px rgba(20,20,40,.12); }
+  :root.v3.kn-kb .kn-mobtb .kn-tools { left: 0; right: 0; bottom: var(--kb); height: 48px; }
+  :root.v3.kn-kb .kn-mobtb .kn-tools::before { border-radius: 0; box-shadow: 0 -.5px 0 var(--line-2); }
+  :root.v3 .kn-mobtb .kn-tools .kn-ib { width: 48px; height: 44px; min-width: 0 !important; color: var(--ink); border-radius: 12px; }
+  :root.v3 .kn-mobtb .kn-tools .kn-ib svg { width: 24px; height: 24px; }
+  :root.v3 .kn-mobtb .kn-tools .kn-ib.on { color: var(--kn-y); }
+  :root.v3 .kn-tools .kn-newb { color: var(--kn-y) !important; }
+  :root.v3 .kn-typing .kn-newb, :root.v3 .kn-reclive:not(.rec) { display: none; }
+  :root.v3 .kn-reclive.rec { display: inline-flex; align-items: center; gap: 4px; width: auto !important; padding: 0 10px; color: #fff !important; }
+  :root.v3 .kn-reclive.rec[data-t]::after { position: static; transform: none; margin: 0; color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
+  :root.v3 .kn-reclive.rec ~ .kn-newb { display: none; }
+  :root.v3 .kn-mobtb .kn-txt { justify-content: space-around; }
+  :root.v3 .kn-txt :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--kn-y); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+
+  /* ---------- blad nedifrån (Mer, Tabell, Lägg in) och formatpanelen ---------- */
+  :root.v3 .kn-mobtb .kn-pop { position: static; }
+  :root.v3 .kn-mobtb .kn-pop[open]:not([data-aa]) > summary::before { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(10,10,20,.28); animation: kn-in .18s; }
+  :root.v3 .kn-mobtb .kn-pop .kn-aam { position: fixed; z-index: 30; left: 0 !important; right: 0 !important; top: auto; bottom: 0; width: auto; min-width: 0; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px 16px calc(env(safe-area-inset-bottom) + 18px); border-radius: 24px 24px 0 0; background: var(--sheet); box-shadow: 0 -10px 40px rgba(10,10,30,.18); animation: kn-up .26s cubic-bezier(.2,.8,.2,1); }
+  :root.v3.kn-kb .kn-mobtb .kn-pop .kn-aam { bottom: var(--kb); max-height: calc(82dvh - var(--kb)); padding-bottom: 16px; }
+  :root.v3 .kn-shh { display: flex; align-items: center; justify-content: space-between; }
+  :root.v3 .kn-shh b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  :root.v3 .kn-shh button { width: 32px !important; min-height: 32px !important; height: 32px; padding: 0 !important; border-radius: 50%; display: grid !important; place-items: center; background: var(--sel) !important; color: var(--ink-2); position: relative; }
+  :root.v3 .kn-shh button::after { content: ""; position: absolute; inset: -6px; }
+  :root.v3 .kn-aam .kn-card { flex: none; background: var(--sheet-c); box-shadow: none; border-radius: 14px; }
+  :root.v3 .kn-aam .kn-card[hidden] { display: none; }
+  :root.v3 .kn-aam .kn-card > :is(button, label) { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 16px; box-sizing: border-box; border: 0; border-radius: 0; background: none; font: inherit; font-size: 17px; text-align: left; color: var(--ink); }
+  :root.v3 .kn-aam .kn-card > :is(button, label) + :is(button, label)::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; border-top: 1px solid var(--hair); }
+  :root.v3 .kn-aam .kn-card svg { width: 20px; height: 20px; flex: none; color: var(--ink-2); }
+  :root.v3 .kn-aam .kn-card > :is(button, label):active { background: var(--sel); }
+  :root.v3 .kn-card > .kn-tcstart { justify-content: space-between; font-size: 16px; }
+  :root.v3 .kn-card > .kn-tcstart input { width: 124px; font-size: 16px; background: var(--sel); border: 0; color: var(--ink); }
+  :root.v3 .kn-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  :root.v3 .kn-quick button { flex-direction: column; justify-content: center; gap: 6px; min-height: 68px; padding: 8px 2px; border-radius: 14px; background: var(--sheet-c); font-size: 13px; font-weight: 500; text-align: center; }
+  :root.v3 .kn-tblm { gap: 0 !important; }
+  :root.v3 .kn-tblm .kn-shh { margin-bottom: 12px; }
+  :root.v3 .kn-tblm > button { flex: none; min-height: 50px; padding: 0 16px; border-radius: 0; background: var(--sheet-c); font-size: 17px; box-shadow: inset 0 -1px 0 var(--hair); }
+  :root.v3 .kn-tblm > button[data-tnew] { border-radius: 14px; box-shadow: none; }
+  :root.v3 .kn-tblm hr { border: 0; margin: 7px 0; }
+  :root.v3 .kn-tblm > button[data-t="row"] { border-radius: 14px 14px 0 0; }
+  :root.v3 .kn-tblm > button[data-t="deltable"] { border-radius: 0 0 14px 14px; box-shadow: none; }
+  /* Formatpanelen: texten ovanför syns och går att markera medan man väljer. */
+  :root.v3 [data-aa] .kn-aam { gap: 10px !important; }
+  :root.v3 .kn-aam .kn-st { flex: none; flex-direction: row; align-items: center; gap: 4px; margin: 0 -16px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+  :root.v3 .kn-st::-webkit-scrollbar { display: none; }
+  :root.v3 .kn-st button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; white-space: nowrap; }
+  :root.v3 .kn-st button.on { background: var(--kn-y); color: #fff; }
+  :root.v3 .kn-aam .kn-row { flex: none; margin: 0; gap: 2px; }
+  :root.v3 .kn-aam .kn-row button { height: 46px; border-radius: 4px; background: var(--sheet-c); font-size: 19px; }
+  :root.v3 .kn-aam .kn-row button:first-child { border-radius: 14px 4px 4px 14px; }
+  :root.v3 .kn-aam .kn-row button:last-child { border-radius: 4px 14px 14px 4px; }
+  :root.v3 .kn-aam .kn-row button.on { background: var(--kn-y); color: #fff; }
+  :root.v3 .kn-aam .kn-hl { padding: 0; }
+  :root.v3 .kn-aam .kn-hl i { width: 24px; height: 24px; }
+
+  /* ---------- dialoger: blad, och 16 px i fälten så att iOS inte zoomar in ---------- */
+  :root.v3 dialog:is(.kn-move, .kn-pdfdlg, .kn-smartdlg, .kn-pwdlg) { position: fixed; inset: auto 0 0 0 !important; width: 100% !important; max-width: none !important; max-height: 88dvh; margin: 0 !important; padding: 20px 16px calc(env(safe-area-inset-bottom) + 18px) !important; box-sizing: border-box; border: 0; border-radius: 24px 24px 0 0 !important; background: var(--sheet) !important; overflow-y: auto; animation: kn-up .26s cubic-bezier(.2,.8,.2,1); }
+  :root.v3.kn-kb dialog:is(.kn-pdfdlg, .kn-smartdlg, .kn-pwdlg) { bottom: var(--kb) !important; max-height: calc(92dvh - var(--kb)); padding-bottom: 16px !important; }
+  :root.v3 :is(.kn-smartdlg, .kn-pwdlg) form { padding: 0; min-width: 0; }
+  :root.v3 :is(.kn-move, .kn-pdfdlg, .kn-smartdlg, .kn-pwdlg) h3 { font-size: 20px; letter-spacing: -.02em; }
+  :root.v3 :is(.kn-pdfdlg, .kn-smartdlg, .kn-pwdlg, .kn-lock) :is(input:not([type=checkbox]), select) { min-height: 44px; font-size: 17px; }
+  :root.v3 :is(.kn-move, .kn-pdfdlg, .kn-smartdlg, .kn-pwdlg) .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
+  :root.v3 .kn-ml { gap: 0; border-radius: 14px; background: var(--sheet-c); }
+  :root.v3 .kn-ml button { min-height: 50px; padding: 0 16px; gap: 14px; border-radius: 0; font-size: 17px; flex: none; }
+  :root.v3 .kn-ml button + button { box-shadow: inset 0 1px 0 var(--hair); }
+  :root.v3 .kn-sf-c { grid-template-columns: 1fr; gap: 0; font-size: 17px; }
+  :root.v3 .kn-sf-c label { min-height: 44px; }
+  :root.v3 .kn-sf-c input[type=checkbox] { width: 22px !important; height: 22px; }
+  :root.v3 .kn-lock { padding-top: 16vh; }
+  :root.v3 .kn-lock form { flex-direction: column; }
+  :root.v3 .kn-lock input { flex: none; }
+  :root.v3 .kn-lock .btn { min-height: 48px; justify-content: center; font-size: 17px; }
+  :root.v3 .kne-wiki { left: 12px !important; right: 12px; max-width: none; }
+  :root.v3 .kne-wiki button { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  /* Anteckningen skjuts in från höger, listan kommer tillbaka från vänster. Bara innehållet rörs, raderna ligger still. */
+  :root.v3 .kn.has-note .kn-scroll { animation: kn-push .26s cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes kn-in { from { opacity: 0; } }
+@keyframes kn-up { from { transform: translateY(60%); opacity: .4; } }
+@keyframes kn-push { from { transform: translateX(56px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kn-aam, dialog { animation: none !important; } }
