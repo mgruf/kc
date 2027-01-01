@@ -211,6 +211,14 @@ test('sök anteckningar', async () => {
   down.notes = 'privat';
   assert.match((await call('search_notes', { search: 'regn' })).warning, /kontot privat/);
 });
+test('PDF-noter: koordinaterna visas aldrig, den läsbara listan gör det', async () => {
+  await withNotes();
+  const json = '{"file":"fil1","ann":[{"p":1,"x":0.2}]}';
+  kcn.jobb.push({ id: 'n4', title: 'Manusnoter', folder: '', modified: '2026-12-22T10:00:00Z', tags: [], excerpt: 'Läst klart kcpdf { "file":"fil1","ann": {"p":1,"x":0.2', content: `Läst klart\n\`\`\`kcpdf\n${json}\n\`\`\`\n## Noter i PDF:en\n- Sid 1: stryk` });
+  const [n] = (await call('search_notes', { search: 'manusnoter' })).notes;
+  assert.equal(n.excerpt, 'Läst klart [PDF med noter]');
+  assert.equal((await call('get_note', { id: 'kc:jobb:n4' })).text, 'Läst klart\n[PDF med noter]\n## Noter i PDF:en\n- Sid 1: stryk');
+});
 test('läs en anteckning, men aldrig en låst eller en främmande fil', async () => {
   await withNotes();
   assert.equal((await call('get_note', { id: 'kc:jobb:n1' })).text, 'Vi pratade om slutscenen.\n[ritning]\nKlart.');
