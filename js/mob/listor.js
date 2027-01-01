@@ -53,7 +53,7 @@ const rita = () => { OPPEN?.(); emit('render'); };
 akt({
   'ls-ctx': async b => {
     const c0 = b.dataset.id; let i = ctxIcon(c0), col = ctxColor(c0); const IK = Object.keys(KI).filter(k => k !== 'etikett' || i === 'etikett');
-    const r = await blad(`<form class="m-bh"><i class="ls-i"></i><input class="m-inp" value="${esc(c0)}" aria-label="Namn" autocomplete="off" enterkeyhint="done"><button class="m-btn mork liten">Klar</button></form><h3>Ikon</h3><div class="fi"></div><h3>Färg</h3><div class="ff"></div><p class="m-txt">Svart är utan färg. Det är så en ny kontext börjar.</p>`, { bind: d => {
+    const r = await blad(`<form class="m-bh"><i class="ls-i"></i><input class="m-inp" value="${esc(c0)}" aria-label="Namn" autocomplete="off" enterkeyhint="done"><button class="m-btn mork liten">Klar</button></form><h3>Ikon</h3><div class="fi"></div><h3>Färg</h3><div class="ff"></div><p class="m-txt">Den första är utan färg. Det är så en ny kontext börjar.</p>`, { bind: d => {
       const ri = () => { d.querySelector('.ls-i').innerHTML = svg(KI[i], 28, 1.9, col); const f = d.querySelector('.fi'); f.innerHTML = ikoner(i, IK); f.style.setProperty('--c', col || 'var(--m-ink)'); d.querySelector('.ff').innerHTML = farger(col); }; ri();
       d.querySelector('.fi').onclick = e => { const x = e.target.closest('[data-i]'); if (x) { i = x.dataset.i; ri(); } }; d.querySelector('.ff').onclick = e => { const x = e.target.closest('[data-c]'); if (x) { col = x.dataset.c === SVART ? '' : x.dataset.c; ri(); } };
       d.querySelector('form').onsubmit = e => { e.preventDefault(); d.klar(d.querySelector('input').value); };
