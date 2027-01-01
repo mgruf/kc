@@ -1,6 +1,6 @@
 /* IDAG – dashboarden. Widgets i ett rutnät som man väljer, flyttar och storleksändrar själv (Anpassa).
    Layouten sparas i Apps Script under '_IDAG' och följer med mellan dator och telefon. */
-import { vanor, vanorHtml, bindVanor, doneOn } from '../vanor.js';
+import { vanor, vanorHtml, bindVanor, doneOn, addHabit } from '../vanor.js';
 import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
   S, store, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
@@ -182,20 +182,20 @@ export function render(el) {
   const q = window.KC_QUOTES || [];
   const qi = q.length ? q[Math.floor((parseYmd(t) - new Date(2026, 0, 1)) / 864e5) % q.length] : null;
   const privOn = modeCls('privat') !== null;
-  const mf = followUpHtml();
+  const mf = followUpHtml(), mob = isMob();
   el.innerHTML = `<div class="os mp bento">
     ${cover(dayline())}
     <div class="bn">
       ${hero}
-      ${(() => { const n = inboxCount(); return numTile('inbox', 'Inkorg', n, n ? 'att gå igenom' : 'inkorg noll', '#/inkorg'); })()}
+      ${(() => { const n = inboxCount(); return mob && !n && !EDIT ? '' : numTile('inbox', 'Inkorg', n, n ? 'att gå igenom' : 'inkorg noll', '#/inkorg'); })()}
       ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
-      ${late ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
+      ${late && !mob ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
       ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${mf ? `<div class="bt bt-mf" data-bt="follow">${mf}</div>` : ''}
       ${f.length ? `<section class="bt bt-need" data-bt="need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3><span class="mp-n">${f.length}</span><span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför?">Vad tar jag först?</button></header><div class="bt-b">${fireRows}</div></section>` : ''}
-      ${tile('todo', 'bt-todo r2', 'Att göra idag', 'check', tt.list.length, (todoRows.slice(0, 9).map(x => taskRow(x)).join('') || emptyLine('Inget mer att göra idag', 'done')) + (todoRows.length > 3 ? `<a class="oc-more bt-more" data-n3="${todoRows.length - 3}" data-n9="${Math.max(0, todoRows.length - 9)}" href="#/uppgifter/idag"></a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
+      ${tile('todo', 'bt-todo r2', 'Att göra idag', 'check', tt.list.length, (todoRows.slice(0, 9).map(x => taskRow(x, { noToday: mob })).join('') || emptyLine('Inget mer att göra idag', 'done')) + (todoRows.length > 3 ? `<a class="oc-more bt-more" data-n3="${todoRows.length - 3}" data-n9="${Math.max(0, todoRows.length - 9)}" href="#/uppgifter/idag"></a>` : ''), `<button class="qb icon sm" data-dnewtask title="Ny uppgift">${icon('plus', 14)}</button>`)}
       ${tile('cal', 'bt-cal r2', 'Dagen', 'calendar', 0, agenda(), `<a class="qb icon sm" href="#/kalender/dag/${t}" title="Öppna dagen">${icon('out', 13)}</a>`)}
-      ${privOn ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
+      ${privOn && (!mob || EDIT || vanor().habits.length) ? `<div class="${modeCls('privat')} bt-wrap">${tile('vanor', 'bt-vanor', 'Vanor', 'repeat', (() => { const v = vanor(); return v.habits.filter(h => doneOn(h.id, t, v)).length; })(), vanorHtml())}</div>` : ''}
       ${projTiles()}
       ${noteTile()}
       ${qi ? `<blockquote class="bt bt-quote" data-bt="quote"><p>${esc(qi[0])}</p><cite>${esc(qi[1])}</cite></blockquote>` : ''}
@@ -219,7 +219,8 @@ function filesStrip(fs) {
 }
 function cover(mid = '') {
   const now = new Date(), t = todayStr(), w = S.weather, h = now.getHours();
-  const bdays = (S.data?.birthdays || []).filter(b => b.date === t);
+  // iPhone: rutan Fyller år visar redan dagens födelsedagar, om den inte är dold.
+  const bdays = isMob() && !bLayout().bday?.h ? [] : (S.data?.birthdays || []).filter(b => b.date === t);
   const hello = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
   const eve = h >= 15;
   return `<header class="os-cover ${h < 10 ? 'morn' : eve ? 'eve' : 'day'}">
@@ -265,8 +266,9 @@ function bindEdit(el) {
   const write = fn => { const l = bLayout(); tiles().forEach((b, i) => { l[b.dataset.bt] = { ...(l[b.dataset.bt] || {}), o: i }; }); fn(l); saveLayoutLocal(l); applyLayout(el); pack(el); };
   const bar = document.createElement('div');
   bar.className = 'bt-editbar';
-  bar.innerHTML = `<span>${matchMedia('(pointer: coarse)').matches ? 'Använd knapparna på varje ruta: flytta, storlek, färg och dölj.' : 'Dra rutorna, eller använd knapparna på varje ruta.'} Ändringarna gäller ${matchMedia('(max-width: 899px)').matches ? 'telefonen' : 'datorn och surfplattan'}.</span><button class="btn" data-btreset>Återställ</button><button class="btn solid" data-btdone>Klar</button>`;
+  bar.innerHTML = `<span>${matchMedia('(pointer: coarse)').matches ? 'Använd knapparna på varje ruta: flytta, storlek, färg och dölj.' : 'Dra rutorna, eller använd knapparna på varje ruta.'} Ändringarna gäller ${matchMedia('(max-width: 899px)').matches ? 'telefonen' : 'datorn och surfplattan'}.</span>${isMob() && !vanor().habits.length && modeCls('privat') !== null ? '<button class="btn" data-btvana>Ny vana</button>' : ''}<button class="btn" data-btreset>Återställ</button><button class="btn solid" data-btdone>Klar</button>`;
   g.before(bar);
+  bar.querySelector('[data-btvana]')?.addEventListener('click', () => { const n = prompt('Vad vill du göra regelbundet?'); if (n?.trim()) { addHabit(n); EDIT = false; emit('render'); } });
   bar.querySelector('[data-btdone]').onclick = () => { EDIT = false; emit('render'); };
   bar.querySelector('[data-btreset]').onclick = () => { saveLayoutLocal({}); applyLayout(el); pack(el); emit('render'); };
   tiles().forEach(b => {
