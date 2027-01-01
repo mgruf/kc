@@ -1,6 +1,7 @@
 # KC i Claude (MCP)
 
 Claude kan läsa, skapa, ändra och klarmarkera uppgifterna i KC, även i mobilappen.
+Anteckningar, projekt och samlingar (till exempel Beslut och Veckologg) går att läsa, men inte ändra.
 Uppgifterna ligger kvar i Google Tasks. Kopplingen går via KC:s Apps Script, så Kod.gs behöver inte ändras.
 
 - Adress: `https://zwinyqcgpbzzkedophzn.supabase.co/functions/v1/kc-mcp`
@@ -8,8 +9,16 @@ Uppgifterna ligger kvar i Google Tasks. Kopplingen går via KC:s Apps Script, s�
 - Test: `node --test test/kc-mcp.test.mjs`
 
 ## Verktyg
-`list_tasks`, `get_task`, `get_task_options`, `create_task`, `update_task`, `complete_task`.
+Uppgifter: `list_tasks`, `get_task`, `get_task_options`, `create_task`, `update_task`, `complete_task`.
+
+Bara läsning: `search_notes`, `get_note`, `get_project`, `query_collection`.
+
 Det finns inget verktyg för att radera.
+
+- `search_notes` söker i KC:s egna anteckningar (hela texten) och i Apple Notes (titel, mapp, taggar och de första 300 tecknen).
+- Låsta anteckningar och privata Apple-anteckningar syns med titel, men texten lämnas aldrig ut.
+- `get_note` öppnar bara filer som finns i KC:s lista över anteckningar, aldrig andra filer i Drive.
+- Budgeten i ett projekt visas inte.
 
 ## Inloggning
 Funktionen ligger i Lookets Supabase-projekt och använder samma inloggning (`looket/oauth.html`, kod från
