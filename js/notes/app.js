@@ -257,6 +257,7 @@ function mount(box, src, id, md, locked) {
       } else { st.edit(src, id, { title: titleOf(m), content: m, excerpt: st.excerptOf(m) }); paintListItem(src, st.renamed[id] || id, titleOf(m), m); }
     },
     onSelection: s => paintState(box, s),
+    tocOpen: () => pref('kn_toc', true), setTocOpen: v => setPref('kn_toc', v),
     onLink: title => openByTitle(title),
     titles: () => [...new Set([...st.kcNotes().map(x => x.title), ...appleNotes().map(x => x.title)])],
     image: imgId => st.imageUrl(src, imgId),
@@ -274,18 +275,26 @@ function mount(box, src, id, md, locked) {
 
 /* ---------- PDF-noter (som Scriptation) ---------- */
 let OPEN_PDF = null;
-async function openPdf(box, src, id, fig) {
+let PV = null;
+function openPdf(box, src, id, fig) {
   let data = {}; try { data = JSON.parse(fig.dataset.json || '{}'); } catch {}
   if (!data.file) return toast('PDF:en saknas');
-  toast('Öppnar ' + (data.name || 'PDF') + ' …');
-  const url = await st.imageUrl(src, data.file);
-  if (!url) return toast('Kunde inte hämta PDF:en från Drive');
-  const apply = d => { if (!E) return; const md = pdfn.writeMd(E.getMd(), d); remount(box, src, id, md); };
-  pdfn.open({ url, data, title: data.name, toast, onSave: apply, onClose: apply,
+  PV?.close();
+  const here = () => cur === src + '/' + (st.renamed[id] || id) || cur === src + '/' + id;
+  const locked = box._locked; let md = E.getMd(), late = false;
+  const save = async d => {
+    if (here() && E) { md = pdfn.writeMd(E.getMd(), d); remount(box, src, id, md); return; }
+    // Anteckningen är inte längre framme: spara i den ändå, aldrig i den som råkar vara öppen.
+    md = pdfn.writeMd(md, d); st.edit(src, id, { title: titleOf(md), content: locked ? await lk.lock(md) : md, excerpt: locked ? 'Låst anteckning' : st.excerptOf(md) }); late = true;
+  };
+  PV = pdfn.open({ data, title: data.name, toast, onSave: save, onClose: () => { PV = null; if (late) emit('render'); },
+    load: () => st.fileBytes(src, data.file),
     pickFile: () => choosePdf(src, 'Ny version av manuset', 'Välj den nya PDF:en. Markeringarna letas upp i den nya texten, och noter och ritningar följer sin scen.'),
-    fileBytes: async fid => { const u = await st.imageUrl(src, fid); if (!u) throw new Error('kunde inte hämta från Drive'); return (await fetch(u)).arrayBuffer(); },
+    fileBytes: fid => st.fileBytes(src, fid),
     saveFile: async (blob, name) => { await st.uploadFile(src, new File([blob], name, { type: 'application/pdf' })); } });
 }
+// Går man någon annanstans (tillbaka, en länk) stängs läsaren och noterna sparas.
+addEventListener('hashchange', () => { if (PV && !(cur && location.hash === `#/anteckningar/${cur.split('/')[0]}/${encodeURIComponent(cur.split('/').slice(1).join('/'))}`)) PV.close(); });
 const guessTag = name => { const pre = String(name).toUpperCase().split(/[_\s.-]/)[0]; const p = projects().find(x => x.tag.replace('#', '') === pre || String(x.cfg?.short || '').toUpperCase() === pre); return p ? p.tag : ''; };
 function pdfPicker() {
   const f0 = folderPref(), srcs = st.noteSources();
@@ -296,6 +305,9 @@ function pdfPicker() {
   const fo = f0.includes(':') && !virt && !f0.startsWith('apple') ? f0.split(':').slice(1).join(':') : '';
   choosePdf(src).then(f => f && create(f));
   function create(file) {
+    // Samma PDF en gång till: öppna noterna som redan finns i stället för att börja om.
+    const old = st.kcNotes().find(n => n._src === src && pdfn.readMd(st.cachedText(n.id))?.file === file.id);
+    if (old) { OPEN_PDF = old.id; const h = `#/anteckningar/${src}/${encodeURIComponent(old.id)}`; if (location.hash === h) { cur = null; emit('render'); } else location.hash = h; return; }
     const nid = st.newNote(src, fo);
     const md = pdfn.newNoteMd(file, guessTag(file.name));
     st.edit(src, nid, { title: titleOf(md), content: md, excerpt: st.excerptOf(md) });
@@ -311,13 +323,13 @@ function choosePdf(src, title = 'Anteckna i en PDF', hint = 'Välj ett manus, et
   d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><p class="kn-mh">${esc(hint)}</p>
     <label class="kn-q">${icon('search', 14)}<input data-pq placeholder="Sök PDF på Drive" aria-label="Sök PDF på Drive"></label>
     <div class="kn-pl" data-pl><p class="kn-pw">Hämtar senaste PDF:er …</p></div>
-    <div class="kn-ma"><label class="btn">${icon('doc', 14)} Från datorn …<input type="file" accept="application/pdf,.pdf" hidden data-pf></label><span class="sp"></span><button value="x" class="btn">Avbryt</button></div></form>`;
+    <div class="kn-ma"><label class="btn">${icon('doc', 14)} ${mob.isMobile() ? 'Från Filer' : 'Från datorn'} …<input type="file" accept="application/pdf,.pdf" hidden data-pf></label><span class="sp"></span><button value="x" class="btn">Avbryt</button></div></form>`;
   // Över PDF-visaren (den ligger i ett eget lager).
   document.body.appendChild(d); d.showModal();
   d.addEventListener('close', () => { d.remove(); resolve(picked); });
   const pick = f => { picked = f; d.close(); };
   const list = d.querySelector('[data-pl]');
-  const paint = fs => { const pdfs = fs.filter(f => /pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name)); list.innerHTML = pdfs.length ? pdfs.map((f, i) => `<button type="button" data-i="${i}"><span class="kc-pdfi">PDF</span><span><b>${esc(f.name)}</b><small>${esc(relTime(f.updated || f.modified || ''))}</small></span></button>`).join('') : '<p class="kn-pw">Inga PDF:er hittades.</p>'; list.querySelectorAll('[data-i]').forEach(b => b.onclick = () => pick(pdfs[+b.dataset.i])); };
+  const paint = fs => { const pdfs = fs.filter(f => /pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name)); list.innerHTML = pdfs.length ? pdfs.map((f, i) => `<button type="button" data-i="${i}"><span class="kc-pdfi">PDF</span><span><b>${esc(f.name)}</b><small>${f.updated || f.modified ? esc(relTime(f.updated || f.modified)) : ''}</small></span></button>`).join('') : '<p class="kn-pw">Inga PDF:er hittades.</p>'; list.querySelectorAll('[data-i]').forEach(b => b.onclick = () => pick(pdfs[+b.dataset.i])); };
   api('driveRecent', { max: 40 }, false, src).then(r => paint(r.files || [])).catch(() => { list.innerHTML = '<p class="kn-pw">Kunde inte hämta från Drive. Sök eller välj från datorn.</p>'; });
   const q = d.querySelector('[data-pq]');
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(() => { const v = q.value.trim(); if (v.length < 2) return; list.innerHTML = '<p class="kn-pw">Söker …</p>'; api('driveSearch', { q: v + ' pdf', max: 25 }, false, src).then(r => r.files?.length ? r.files : api('driveSearch', { q: v, max: 25 }, false, src).then(x => x.files || [])).then(paint).catch(() => paint([])); }, 300); };

@@ -34,7 +34,7 @@ export function tcChip(ap, st, en, lead) {
   return `<span class="kc-tc${ap ? ' ca' : ''}${lead ? ' lead' : ''}" contenteditable="false" data-tc="${st}" title="Klicka för att kopiera tidskoden">${ap ? '<em>~</em>' : ''}<b>${st}</b>${en ? `<i>–${en}</i>` : ''}</span>`;
 }
 const leadTc = h => /^((?:<mark[^>]*>|<b>)?)<span class="kc-tc/.test(h) ? h.replace(/^((?:<mark[^>]*>|<b>)?)<span class="kc-tc/, '$1<span class="kc-tc lead').replace(/<\/span> /, '</span>') : h;
-const listRe = /^(\s*)([-*+]|\d+[.)])\s+(\[( |x|X)\]\s+)?(.*)$/;
+const listRe = /^(\s*)([-*+]|\d+[.)])\s+(\[( |x|X)\](?:\s+|$))?(.*)$/;
 export function mdToHtml(md) {
   const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
@@ -49,7 +49,7 @@ export function mdToHtml(md) {
       i++;
       if (fence[1] === 'ritning') out.push(`<figure class="kc-draw" contenteditable="false" data-json="${esc(buf.join('\n'))}"></figure>`);
       else if (fence[1] === 'kcpdf') out.push(`<figure class="kc-pdf" contenteditable="false" data-json="${esc(buf.join('\n'))}"></figure>`);
-      else out.push(`<pre>${esc(buf.join('\n'))}</pre>`);
+      else out.push(`<pre${fence[1] ? ` data-lang="${fence[1]}"` : ''}>${esc(buf.join('\n'))}</pre>`);
       continue;
     }
     if (!l.trim()) { i++; continue; }
@@ -61,7 +61,7 @@ export function mdToHtml(md) {
       out.push(`<blockquote>${buf.map(inline).join('<br>')}</blockquote>`); continue;
     }
     if (/^\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1])) {
-      const row = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const row = r => r.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
       const head = row(l); i += 2; const rows = [];
       while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(row(lines[i++]));
       out.push(`<table><thead><tr>${head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${head.map((_, k) => `<td>${inline(r[k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
@@ -70,8 +70,15 @@ export function mdToHtml(md) {
     if (listRe.test(l)) {
       // Listor, även nästlade (två mellanslag per nivå).
       const items = [];
-      while (i < lines.length && listRe.test(lines[i])) { const m = listRe.exec(lines[i]); items.push({ ind: Math.floor(m[1].replace(/\t/g, '  ').length / 2), ord: /\d/.test(m[2]), chk: m[4] !== undefined ? (m[4].toLowerCase() === 'x' ? 1 : 0) : null, text: m[5] }); i++; }
-      out.push(buildList(items, 0, 0).html);
+      while (i < lines.length) {
+        const m = listRe.exec(lines[i]);
+        if (m) items.push({ ind: Math.floor(m[1].replace(/\t/g, '  ').length / 2), ord: /\d/.test(m[2]), no: parseInt(m[2], 10) || 1, chk: m[4] !== undefined ? (m[4].toLowerCase() === 'x' ? 1 : 0) : null, text: m[5] });
+        else if (/^\s{2,}\S/.test(lines[i])) items[items.length - 1].text += ' ' + lines[i].trim();       // punkten fortsätter på nästa rad
+        else break;
+        i++;
+      }
+      // Byter listan sort (punkter, sedan checklista) blir det flera listor efter varandra. Inget får falla bort.
+      for (let k = 0; k < items.length;) { const r = buildList(items, k, items[k].ind); out.push(r.html); k = r.next; }
       continue;
     }
     // Stycke: rader fram till tom rad eller annat block.
@@ -85,7 +92,7 @@ function buildList(items, start, depth) {
   let i = start, html = '';
   const first = items[i];
   const tag = first.ord ? 'ol' : 'ul', cls = first.chk !== null ? ' class="chk"' : '';
-  html += `<${tag}${cls}>`;
+  html += `<${tag}${cls}${first.ord && first.no > 1 ? ` start="${first.no}"` : ''}>`;
   while (i < items.length && items[i].ind >= depth) {
     const it = items[i];
     if (it.ind > depth) { const sub = buildList(items, i, it.ind); html = html.replace(/<\/li>$/, sub.html + '</li>'); i = sub.next; continue; }
@@ -125,7 +132,7 @@ function inl(node) {
 }
 function listMd(el, depth) {
   const out = [];
-  let n = 1;
+  let n = el.tagName === 'OL' && el.start > 1 ? el.start : 1;
   const chk = el.classList.contains('chk');
   [...el.children].forEach(li => {
     // Webbläsaren lägger ibland en indragen lista direkt i listan i stället för i punkten ovanför.
@@ -156,7 +163,7 @@ export function htmlToMd(root) {
     if (/^H[1-6]$/.test(t)) out.push('#'.repeat(Math.min(3, +t[1])) + ' ' + inl(n).replace(/\n+/g, ' ').trim());
     else if (t === 'UL' || t === 'OL') out.push(listMd(n, 0));
     else if (t === 'BLOCKQUOTE') out.push(inl(n).split('\n').map(x => '> ' + x).join('\n'));
-    else if (t === 'PRE') out.push('```\n' + n.textContent.replace(/\n$/, '') + '\n```');
+    else if (t === 'PRE') out.push('```' + (/^\w+$/.test(n.dataset.lang || '') ? n.dataset.lang : '') + '\n' + n.textContent.replace(/\n$/, '') + '\n```');
     else if (t === 'HR') out.push('---');
     else if (t === 'FIGURE' && n.classList.contains('kc-pdf')) { if (n.dataset.json) out.push('```kcpdf\n' + n.dataset.json + '\n```'); }
     else if (t === 'FIGURE' && n.classList.contains('kc-draw')) { const j = n.dataset.json; if (j && j.length > 20) out.push('```ritning\n' + j + '\n```'); }
@@ -168,7 +175,7 @@ export function htmlToMd(root) {
   };
   root.childNodes.forEach(block);
   // Tomma stycken blir luft, men aldrig mer än en tom rad.
-  return out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  return out.join('\n\n').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\n+$/g, '') + '\n';
 }
 /** Titeln är första raden, som i Apple Notes. */
 export function titleOf(md) {
