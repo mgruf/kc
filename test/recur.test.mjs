@@ -15,3 +15,9 @@ test('slutet stör inte resten av regeln', () => {
   const r = parseRule('varannan vecka mån, ons · 1 gång till');
   assert.deepEqual([r.f, r.n, r.days, r.count], ['w', 2, [1, 3], 1]);
 });
+
+test('den 31 hoppar tillbaka till den 31 efter en kort månad', async () => {
+  const { nextDate } = await import('../js/recur.js');
+  assert.equal(nextDate('2027-01-31', 'varje månad den 31'), '2027-02-28');
+  assert.equal(nextDate('2027-02-28', 'varje månad den 31'), '2027-03-31');
+});
