@@ -1,6 +1,7 @@
 /* KC – smartare fångst. Plockar ut "@person" och "senast fre"/"deadline 12/12" ur en rad innan datum och
    taggar tolkas, och ger tillbaka anteckningsrader (Kontakt, Deadline) som följer med uppgiften. */
-import { people, ymd, allContexts } from './core.js';
+import { people, ymd, allContexts, statusByPrefix, todayStr } from './core.js';
+import { normRule } from './recur.js';
 import { parseQuick } from './quickparse.js';
 
 const WORD = '[A-Za-zÅÄÖåäöÉéÜü][\\wÅÄÖåäöÉéÜü.-]*';
@@ -42,5 +43,18 @@ export function preCapture(raw) {
   if (person) lines.push(`Kontakt: ${person.name} <${person.email}>`);
   if (deadline) lines.push(`Deadline: ${deadline}`);
   return { text, deadline, person, personText, prio, flag, clock, contexts: [...new Set(contexts)], notes: lines.join('\n') };
+}
+/** En rad text → allt som behövs för addTask. Samma tolkning överallt där man skriver en ny uppgift:
+    datum, klockslag, #projekt, @person, :kontext, !status, senast fre, varje vecka. */
+export function taskFrom(raw) {
+  let status = null;
+  const src = String(raw || '').replace(/(^|\s)!([A-Za-zÅÄÖåäö][0-9A-Za-zÅÄÖåäö_]*)/, (m, a, w) => { const s = statusByPrefix(w); if (!s) return m; status = s; return a; });
+  const pc = preCapture(src);
+  let r = {}; try { r = parseQuick(pc.text, { kind: 'task', now: new Date() }) || {}; } catch {}
+  const tags = [...new Set((r.tags?.length ? r.tags : pc.text.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()))];
+  const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
+  const clock = pc.clock || r.time || '', recur = r.recur ? normRule(r.recur) : null;
+  const notes = joinNotes(pc.notes, clock && !pc.clock ? `Klockan: ${clock}` : '', recur ? `Upprepa: ${recur}` : '', status ? `Status: ${status.name}` : '');
+  return { title: [base, ...tags].filter(Boolean).join(' '), base, tags, notes, due: r.date || (clock || recur ? todayStr() : ''), clock, recur, status, pc, r };
 }
 export const joinNotes = (...xs) => xs.filter(Boolean).join('\n');

@@ -7,11 +7,11 @@ import {
   completeTask,
   personByEmail, personByKey,
 } from '../core.js';
-import { empty, head, seg, pref, setPref, openTask } from '../ui.js';
+import { empty, head, seg, pref, setPref, openTask, toggleDone } from '../ui.js';
 import { icon } from '../icons.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture } from '../capture.js';
-import { RULES, recurOf, withRule, afterComplete, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
+import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 
 // ---------- data ----------
 // Antal öppna deluppgifter per förälder – räknas en gång per omritning (förut: alla uppgifter genomsöktes för varje rad).
@@ -793,7 +793,7 @@ function bind(el, v) {
         e.stopPropagation(); e.preventDefault();
         OPEN = OPEN === rw.dataset.task ? null : rw.dataset.task; SEL = rw.dataset.task; return emit('render');
       }
-      if (e.target.closest('.tpx-sub .check')) { e.stopPropagation(); e.preventDefault(); return completeAny(e.target.closest('.tpx-sub').dataset.task); }
+      if (e.target.closest('.tpx-sub .check')) { e.stopPropagation(); e.preventDefault(); return toggleDone(e.target.closest('.tpx-sub').dataset.task); }
       const c = e.target.closest('.tprow .check'); if (!c) return;
       const r = c.closest('.tprow');
       if (r.dataset.isdone) { e.stopPropagation(); e.preventDefault(); return reopen(r.dataset.task); }
@@ -824,6 +824,7 @@ const findOpen = id => (S.data?.tasks || []).find(t => t.id === id);
 
 // ---------- utfälld uppgift: allt sparas direkt ----------
 async function patch(t, p) {
+  t = findOpen(t.id) || t;   // listan kan ha hämtats om sedan raden ritades
   const before = { title: t.title, notes: t.notes, due: t.due };
   Object.assign(t, p, { pending: true }); emit('render');
   try { await api('updateTask', { listId: t.listId, taskId: t.id, ...p }, true, t._src); t.pending = false; emit('render'); }
@@ -887,26 +888,15 @@ async function moveToList(id, listId, src) {
 
 async function completeAny(id) {
   const t = findOpen(id); if (!t) return;
-  if (recurOf(t)) return completeRecurring(id);
-  S.done[id] = true; emit('render');
-  try { await completeTask(t, true); }
-  catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
+  if (!S.done[id]) await toggleDone(id);
 }
 async function completeRecurring(id) {
-  const t = findOpen(id); if (!t) return;
-  if (S.done[id]) {   // ångra innan nästa skapats är inte möjligt – återöppna bara
-    delete S.done[id]; emit('render');
-    try { await completeTask(t, false); } catch {}
-    return;
-  }
-  S.done[id] = true; emit('render');
-  try { await completeTask(t, true); } catch (e) { delete S.done[id]; emit('render'); return toast('Kunde inte bocka av – ' + e.message); }
-  await afterComplete(t);
+  return toggleDone(id);   // skapar nästa, och tar bort den igen om man ångrar sig
 }
 async function reopen(id) {
   const t = doneList().find(x => x.id === id); if (!t) return;
   UNDONE[id] = true; emit('render');
-  try { await completeTask(t, false); toast('Återöppnad'); await refresh(); delete UNDONE[id]; }
+  try { await completeTask(t, false); await undoNext(t); toast('Återöppnad'); await refresh(); delete UNDONE[id]; }
   catch (e) { delete UNDONE[id]; emit('render'); toast('Kunde inte återöppna – ' + e.message); }
 }
 
@@ -1005,7 +995,7 @@ function ruleValueInput(r, i) {
     const pre = String(r.value).split(':')[0];
     return `<select data-rv="${i}" data-rdate>${[['forsenad', 'Försenad'], ['idag', 'Idag'], ['vecka', 'Kommande 7 dagar'], ['utan', 'Utan datum'], ['fore', 'Före…'], ['efter', 'Efter…']].map(([v, l]) => `<option value="${v}" ${pre === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${pre === 'fore' || pre === 'efter' ? `<input type="date" data-rd="${i}" value="${esc(String(r.value).split(':')[1] || today())}">` : ''}`;
   }
-  if (r.kind === 'status') return `<select data-rv="${i}">${o('oppen', 'Öppen')}${o('vantar', 'Väntar på andra')}${o('aterkommande', 'Återkommande')}</select>`;
+  if (r.kind === 'status') return `<select data-rv="${i}">${o('oppen', 'Väntar inte på andra')}${statuses().map(s => o(s.id, s.name)).join('')}${o('ingen', 'Utan status')}${o('aterkommande', 'Återkommande')}</select>`;
   return `<select data-rv="${i}">${o('ja', 'Ja')}${o('nej', 'Nej')}</select>`;
 }
 const defaultValue = k => k === 'label' ? (allTags()[0]?.[0] || '#').slice(1) : k === 'list' ? lists()[0]?.id || '' : k === 'date' ? 'forsenad' : k === 'status' ? 'oppen' : 'ja';
@@ -1131,6 +1121,7 @@ function quickParse(text) {
   if (!r.date && CUR?.kind === 'idag') r.date = today();
   r.title = String(r.title || '').replace(TAG_RE, ' ').replace(/\s+/g, ' ').trim();
   r.tags = [...new Set([...(r.tags || []), ...(raw.match(TAG_RE) || []).filter(t => !isDateTag(t))].map(t => t.toUpperCase()))];
+  if (r.time && !pc.clock) { pc.clock = r.time; pc.notes = [pc.notes, 'Klockan: ' + r.time].filter(Boolean).join('\n'); }
   r.pc = pc; r.status = status;
   return r;
 }

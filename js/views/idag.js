@@ -5,10 +5,10 @@ import { recentFiles, recentCached, fileGlyph, kindOf } from '../drive.js';
 import {
   S, store, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, week, hhmm, DAYS, MONTHS, shortDate, dayLabel, monday, relTime, sources,
   tasks, eventsOnce as events, notes, evOnDay, tagDate, fireList, cfgProjects, visible, projects, activeProjects, WX, modeCls, tagHtml, tagColor, isFire, isWaitingLong, waitedDays,
-  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor, joinChip, videoOf,
+  cleanTitle, contactOf, initials, firstName, claudeUrl, SHOOT_EV, isShootDup, isLate, deadlineOf, cleanName, evColor, joinChip, videoOf, inboxFor,
 } from '../core.js';
 import { waitingThreads } from '../mejl.js';
-import { preCapture, joinNotes } from '../capture.js';
+import { preCapture, taskFrom } from '../capture.js';
 import { planDay, endDay, addArea } from '../ritual.js';
 import { taskRow, eventRow, noteRow, empty, pref, setPref, openTask } from '../ui.js';
 import { icon } from '../icons.js';
@@ -80,7 +80,7 @@ const ring = (done, total, size = 34) => {
 function todayTasks() {
   const t = todayStr();
   const open = tasks().filter(x => !S.done[x.id] && x.due && x.due <= t && modeCls(x.mode) !== null);
-  const done = (S.data?.doneTasks || []).filter(x => String(x.completed || '').slice(0, 10) === t && modeCls(x.mode) !== null).length + Object.keys(S.done).length;
+  const done = (S.data?.doneTasks || []).filter(x => String(x.completed || '').slice(0, 10) === t && modeCls(x.mode) !== null).length + Object.values(S.done).filter(Boolean).length;
   const fire = tasks().filter(x => isFire(x) && modeCls(x.mode) !== null);
   const list = [...fire, ...open.filter(x => !fire.includes(x))].sort((a, b) => ((a.mode === S.mode) ? 0 : 1) - ((b.mode === S.mode) ? 0 : 1) || (isFire(b) - isFire(a)) || (isLate(b) - isLate(a)) || String(a.due).localeCompare(String(b.due)));
   return { list, done, total: open.length + done };
@@ -189,7 +189,7 @@ export function render(el) {
       ${hero}
       ${(() => { const n = inboxCount(); return mob && !n && !EDIT ? '' : numTile('inbox', 'Inkorg', n, n ? 'att gå igenom' : 'inkorg noll', '#/inkorg'); })()}
       ${w.n ? numTile('wait', 'Väntar på svar', w.n, oldest > 0 ? `äldst ${oldest} ${oldest === 1 ? 'dag' : 'dagar'}` : 'sedan i dag', '#/uppgifter/vantar') : ''}
-      ${late && !mob ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/idag') : ''}
+      ${late && !mob ? numTile('late', 'Försenat', late, late === 1 ? 'uppgift' : 'uppgifter', '#/uppgifter/forsenade') : ''}
       ${soon.length ? `<section class="bt w2 bt-bday" data-bt="bday"><span class="bt-k">${icon('gift', 14)}Fyller år</span><div class="bt-bl">${soon.map(b => `<div><b>${esc(firstName(b.title))}</b><span>${b.date === t ? 'i dag' : esc(dayLabel(b.date))}</span></div>`).join('')}</div></section>` : ''}
       ${mf ? `<div class="bt bt-mf" data-bt="follow">${mf}</div>` : ''}
       ${f.length ? `<section class="bt bt-need" data-bt="need"><header class="mp-h"><span class="mp-ic clt">${icon('spark', 15)}</span><h3>Det här behöver dig</h3><span class="mp-n">${f.length}</span><span class="sp"></span><button class="qb sm" data-clask="Vilka tre saker ska jag ta först, och varför?">Vad tar jag först?</button></header><div class="bt-b">${fireRows}</div></section>` : ''}
@@ -520,7 +520,7 @@ function widget(id, size) {
       const mon = monday(now), monS = ymd(mon), sunS = ymd(addDays(mon, 6));
       const doneWeek = (S.data.doneTasks || []).filter(x => x.completed && ymd(new Date(x.completed)) >= monS).filter(visible).length;
       const meet = events().filter(e => !e.allDay && evDay(e) >= monS && evDay(e) <= sunS).reduce((s, e) => s + (new Date(e.end) - new Date(e.start)) / 36e5, 0);
-      const open = tasks().length, over = tasks().filter(isFire).length;
+      const open = tasks().filter(x => !S.done[x.id]).length, over = tasks().filter(x => isFire(x) || isLate(x)).length;
       return `<div class="stats">
         <div><b class="num">${doneWeek}</b><span>klara i veckan</span></div>
         <div><b class="num">${open}</b><span>öppna</span></div>
@@ -722,12 +722,8 @@ export async function captureRaw(raw) {
   if (/\?$/.test(raw)) { askClaude(raw); return true; }
   const lk = linkCapture(raw);
   if (lk) { try { await saveLink(lk.url, lk.fack, null, lk.title); return true; } catch (err) { toast('Kunde inte spara – ' + err.message); return false; } }
-  const pc = preCapture(raw), r = parse(pc.text);
-  const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
-  const title = [base + (r.time ? ' kl ' + r.time : ''), ...(r.tags || [])].join(' ');
-  const notes = joinNotes(pc.notes, r.recur ? `Upprepa: ${r.recur}` : '');
-  const inbox = (S.data.taskLists || []).find(l => /INBOX/i.test(l.title) && l._src === 'jobb');
-  try { await api('addTask', { title, notes, due: r.date || '', listId: inbox?.id || '' }, true); toast('I inkorgen' + (r.date ? ' · ' + dayLabel(r.date) : '') + (pc.deadline ? ' · deadline ' + dayLabel(pc.deadline).toLowerCase() : '') + (pc.person ? ' · ' + pc.person.name : '')); refresh(); return true; }
+  const { title, notes, due, pc } = taskFrom(raw), inbox = inboxFor();
+  try { await api('addTask', { title, notes, due, listId: inbox?.id || '' }, true, inbox?._src || 'jobb'); toast('I inkorgen' + (due ? ' · ' + dayLabel(due) : '') + (pc.deadline ? ' · deadline ' + dayLabel(pc.deadline).toLowerCase() : '') + (pc.person ? ' · ' + pc.person.name : '')); refresh(); return true; }
   catch (err) { toast('Kunde inte spara – ' + err.message); return false; }
 }
 /** Kort beskrivning av vad som händer med texten (visas i ⌘K). */
@@ -735,8 +731,8 @@ export function captureHint(raw) {
   raw = String(raw || '').trim(); if (!raw) return '';
   if (/\?$/.test(raw)) return 'Går till Claude';
   const lk = linkCapture(raw); if (lk) return 'Sparar länken';
-  const pc = preCapture(raw), r = parse(pc.text);
-  return ['Uppgift i inkorgen', r.date ? dayLabel(r.date) : '', r.time ? 'kl ' + r.time : '', pc.deadline ? 'deadline ' + dayLabel(pc.deadline).toLowerCase() : '', pc.person ? pc.person.name : '', ...(r.tags || [])].filter(Boolean).join(' · ');
+  const { pc, r, due, clock, recur, status } = taskFrom(raw);
+  return ['Uppgift i inkorgen', status ? status.name : '', due ? dayLabel(due) : '', clock ? 'kl ' + clock : '', recur || '', pc.deadline ? 'deadline ' + dayLabel(pc.deadline).toLowerCase() : '', pc.person ? pc.person.name : '', ...(r.tags || [])].filter(Boolean).join(' · ');
 }
 let capDraft = '', capFocus = false;
 function parse(text) {

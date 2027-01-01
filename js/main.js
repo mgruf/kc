@@ -38,8 +38,7 @@ import { icon } from './icons.js';
 import { initClaude, setContextProvider, toggle as toggleClaude, redraw as redrawClaude, isOpen as isClaudeOpen, setDockProvider } from './claude.js';
 import { initInline } from './inline.js';
 import { addArea, handleShareRoute } from './ritual.js';
-import { preCapture } from './capture.js';
-import { parseQuick } from './quickparse.js';
+import { taskFrom } from './capture.js';
 import { FIRE_EXTRA } from './core.js';
 // Obesvarade mejl är numera uppgifter i Väntar (syncWaitingTasks) – ingen egen brand längre.
 FIRE_EXTRA.push(() => contractFire().map(x => ({ kind: 'warn', w: { name: x.text || x.name || 'Avtal saknas', text: 'Avtal', url: x.url || ('#/projekt/' + encodeURIComponent(x.tag || '') + '/team') }, p: { name: x.projectName || x.tag || '', tag: x.tag || '', mode: 'jobb' }, ctx: x.text || '' })));
@@ -97,10 +96,28 @@ function drawSideCal() {
 let lastView = null;
 // En omritning i taget: om något (t.ex. ett fält som tappar fokus när sidan ritas om) ber om en ny mitt i, körs den direkt efteråt.
 let rendering = false, renderAgain = false;
+// Medan man trycker ritas inget om: ett fält som sparas när man lämnar det skulle annars byta ut knappen innan klicket hunnit fram.
+let pressing = false, pressSafe = 0;
+const press = () => { pressing = true; clearTimeout(pressSafe); pressSafe = setTimeout(unpress, 1500); };
+const unpress = () => { clearTimeout(pressSafe); setTimeout(() => { pressing = false; if (renderAgain) { renderAgain = false; render(); } }, 0); };
+document.addEventListener('pointerdown', press, true); document.addEventListener('mousedown', press, true);
+['pointerup', 'mouseup', 'pointercancel', 'dragstart'].forEach(t => document.addEventListener(t, unpress, true));
 function render() {
-  if (rendering) { renderAgain = true; return; }
+  if (rendering || pressing) { renderAgain = true; return; }
   rendering = true;
   try { renderNow(); } finally { rendering = false; if (renderAgain) { renderAgain = false; render(); } }
+}
+/** Det man håller på att skriva i ett fält ska överleva att vyn ritas om (t.ex. när en hämtning blir klar). */
+function keepField(el, a) {
+  if (!a || a.tagName !== 'INPUT' || !el.contains(a) || /^(checkbox|radio|button|submit|range|color|file)$/.test(a.type)) return null;
+  const key = x => [x.type, x.id, x.name, x.placeholder, ...Object.entries(x.dataset).flat()].join('|'), k = key(a);
+  const i = [...el.querySelectorAll('input')].filter(x => key(x) === k).indexOf(a), def = a.defaultValue, val = a.value;
+  let s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch {}
+  return () => {
+    const n = [...el.querySelectorAll('input')].filter(x => key(x) === k)[i]; if (!n || n === a || a.isConnected) return;
+    if (val !== def && n.defaultValue === def && !n.value) n.value = val;
+    if (document.activeElement === document.body) { n.focus({ preventScroll: true }); try { if (s != null) n.setSelectionRange(s, e); } catch {} }
+  };
 }
 function renderNow() {
   setTimeout(() => postBadge(), 0);
@@ -121,15 +138,17 @@ function renderNow() {
   if (lastView !== r.view + '/' + r.args.join('/')) { el.className = 'view v-' + r.view; lastView = r.view + '/' + r.args.join('/'); }
   // Skriver man i en textruta i vyn ritas den inte om (bakgrundshämtningar skulle annars sudda texten).
   const ae = document.activeElement;
-  if (ae && (ae.tagName === 'TEXTAREA' || ae.isContentEditable) && el.contains(ae) && lastView === r.view + '/' + r.args.join('/') && el.dataset.drawn === lastView) return;
+  if (ae && (ae.tagName === 'TEXTAREA' || ae.isContentEditable) && el.contains(ae) && lastView === r.view + '/' + r.args.join('/') && el.dataset.drawn === lastView) { ae.addEventListener('blur', render, { once: true }); return; }   // ritas när man är klar
+  const keep = el.dataset.drawn === lastView && keepField(el, ae);
   el.dataset.drawn = lastView;
   try { view.render(el, r.args, r.view); }
   catch (e) { console.error(e); el.innerHTML = `<div class="vhead"><h1>Något gick fel</h1></div><p class="empty">${esc(e.message)}</p>`; }
+  if (keep) keep();
   $('#claudeBtn').href = claudeUrl(view.context ? view.context(r.args) : idag.context());
   redrawClaude();
 }
 on('render', render);
-on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); parseRoute(); render(); window.scrollTo(0, 0); });
+on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); pressing = false; parseRoute(); render(); window.scrollTo(0, 0); });
 on('setup', () => openSetup());
 window.addEventListener('hashchange', () => { if (handleShareRoute()) return; emit('route'); });
 
@@ -164,8 +183,9 @@ document.addEventListener('click', async ev => {
   if (b.matches('[data-newcoll]')) return go('samling/_ny');
   if (b.matches('.sec > h2') && !t.closest('.act')) { const s = b.parentElement, id = s.dataset.sec; S.closed[id] = !s.classList.contains('closed'); store.set('closed', S.closed); s.classList.toggle('closed'); return; }
   if (b.matches('.check')) { ev.preventDefault(); return toggleDone(b.closest('[data-task]').dataset.task); }
-  if (b.matches('.item[data-task]') && !t.closest('a')) return openTask(b.dataset.task);
-  if (b.matches('.item[data-ev]') && !t.closest('a')) return openEvent(b.dataset.ev, b.dataset.evs);
+  const inA = t.closest('a'), dead = inA && (inA !== b || inA.hasAttribute('href'));   // länkar inuti raden sköter sig själva, men raden kan själv vara ett <a> utan adress
+  if (b.matches('.item[data-task]') && !dead) return openTask(b.dataset.task);
+  if (b.matches('.item[data-ev]') && !dead) return openEvent(b.dataset.ev, b.dataset.evs);
   if (b.matches('a') && b.closest('.moresheet')) $('#moreDlg')?.close();
 });
 
@@ -278,11 +298,8 @@ window.kcCommand = name => {
 // Snabbfångst från menyradsikonen: samma tolkning som Idag (datum, #tagg, @person, :kontext, senast fre).
 async function quickCapture(text) {
   const raw = String(text || '').trim(); if (!raw || !S.data) return;
-  const pc = preCapture(raw);
-  let r = {}; try { r = parseQuick(pc.text, { kind: 'task', now: new Date() }) || {}; } catch {}
-  const title = [String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, ' ').replace(/\s{2,}/g, ' ').trim(), ...((pc.text.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()))].join(' ').trim();
-  const inbox = (S.data.taskLists || []).find(l => /INBOX|inkorg/i.test(l.title) && l.mode === S.mode) || (S.data.taskLists || []).find(l => /INBOX|inkorg/i.test(l.title));
-  try { await api('addTask', { title, notes: pc.notes, due: r.date || '', listId: inbox?.id || '' }, true, inbox?._src || 'jobb'); refresh(); } catch (e) { toast('Kunde inte spara – ' + e.message); }
+  const { title, notes, due } = taskFrom(raw), inbox = C.inboxFor();
+  try { await api('addTask', { title, notes, due, listId: inbox?.id || '' }, true, inbox?._src || 'jobb'); refresh(); } catch (e) { toast('Kunde inte spara – ' + e.message); }
 }
 // Sammanfattning till menyradsikonen i Mac-appen (läses med evaluateJavaScript).
 window.kcSummary = () => {

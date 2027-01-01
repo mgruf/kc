@@ -8,7 +8,7 @@
      varje år · vartannat år
    och kan sluta: "… · tills 2027-06-01" eller "… · 5 gånger till".
    Gamla regler (dagligen, veckodagar, veckovis, varannan vecka, månadsvis, årligen) tolkas också. */
-import { api, ymd, parseYmd, addDays, todayStr, toast, refresh } from './core.js';
+import { api, ymd, parseYmd, addDays, todayStr, toast, refresh, store, deadlineOf, deferOf, setDeadlineLine, setMetaLine } from './core.js';
 
 export const WD = ['mån', 'tis', 'ons', 'tors', 'fre', 'lör', 'sön'];            // 1–7 (måndag = 1)
 const WD_LONG = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
@@ -124,6 +124,17 @@ export function nextDate(from, rule) {
   return null;
 }
 
+function nextFrom(t, r) {
+  let next = nextDate(t.due || todayStr(), r), guard = 0;
+  while (next && next < todayStr() && guard++ < 400) next = nextDate(next, r);
+  return next;
+}
+/** Ångrar man avbockningen tas nästa instans bort igen, annars finns uppgiften två gånger. */
+export async function undoNext(t) {
+  const all = store.get('recur_next', {}), n = all[t.id]; if (!n) return;
+  delete all[t.id]; store.set('recur_next', all);
+  try { await api('deleteTask', { listId: n.listId, taskId: n.id }, true, n.src); } catch {}   // redan borttagen
+}
 /** Anropas efter att en uppgift bockats av. Skapar nästa instans om uppgiften är återkommande. Returnerar nästa datum eller null.
     Nästa datum räknas från förfallodatumet; ligger det i det förflutna räknas det fram tills det är idag eller senare. */
 export async function afterComplete(t) {
@@ -131,14 +142,19 @@ export async function afterComplete(t) {
   if (!rule) return null;
   const r = parseRule(rule);
   if (r.count !== null && r.count <= 0) { toast('Sista gången – upprepningen är slut'); return null; }
-  let next = nextDate(t.due || todayStr(), r);
-  let guard = 0;
-  while (next && next < todayStr() && guard++ < 400) next = nextDate(next, r);
+  let next = nextFrom(t, r);
   if (!next || (r.until && next > r.until)) { toast('Upprepningen är slut'); return null; }
   let notes = t.notes || '';
+  // "Varje månad" från den 31:a ska tillbaka till den 31:a efter februari, så dagen skrivs in i regeln.
+  if (r.f === 'm' && !r.mday && !r.nth && t.due && parseYmd(t.due).getDate() > 28) { r.mday = parseYmd(t.due).getDate(); notes = withRule(notes, fmtRule(r)); next = nextFrom(t, r); }
   if (r.count !== null) { const left = r.count - 1; notes = left > 0 ? withRule(notes, fmtRule({ ...r, count: left })) : withRule(notes, ''); }
+  // Deadline och Visa från följer med lika många dagar framåt, annars är nästa uppgift försenad från start.
+  const step = Math.round((parseYmd(next) - parseYmd(t.due || todayStr())) / 864e5), mv = d => ymd(addDays(parseYmd(d), step));
+  if (deadlineOf(t)) notes = setDeadlineLine(notes, mv(deadlineOf(t)));
+  if (deferOf(t)) notes = setMetaLine(notes, 'Visa från', mv(deferOf(t)));
   try {
-    await api('addTask', { title: t.title, notes, due: next, listId: t.listId }, true, t._src || 'jobb');
+    const n = await api('addTask', { title: t.title, notes, due: next, listId: t.listId }, true, t._src || 'jobb');
+    if (n.id) store.set('recur_next', { ...Object.fromEntries(Object.entries(store.get('recur_next', {})).slice(-40)), [t.id]: { id: n.id, listId: t.listId, src: t._src || 'jobb' } });
     toast('Nästa: ' + next);
     refresh();
   } catch (e) { toast('Kunde inte skapa nästa – ' + e.message); }
