@@ -3,6 +3,7 @@ import { syncNative, nativeReady } from './notify.js';
 import {
   S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge, api,
   fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
+  afterPress, pressed, releasePress,
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone } from './ui.js';
 import { openPalette } from './search.js';
@@ -97,13 +98,9 @@ let lastView = null;
 // En omritning i taget: om något (t.ex. ett fält som tappar fokus när sidan ritas om) ber om en ny mitt i, körs den direkt efteråt.
 let rendering = false, renderAgain = false;
 // Medan man trycker ritas inget om: ett fält som sparas när man lämnar det skulle annars byta ut knappen innan klicket hunnit fram.
-let pressing = false, pressSafe = 0;
-const press = () => { pressing = true; clearTimeout(pressSafe); pressSafe = setTimeout(unpress, 1500); };
-const unpress = () => { clearTimeout(pressSafe); setTimeout(() => { pressing = false; if (renderAgain) { renderAgain = false; render(); } }, 0); };
-document.addEventListener('pointerdown', press, true); document.addEventListener('mousedown', press, true);
-['pointerup', 'mouseup', 'pointercancel', 'dragstart'].forEach(t => document.addEventListener(t, unpress, true));
 function render() {
-  if (rendering || pressing) { renderAgain = true; return; }
+  if (rendering) { renderAgain = true; return; }
+  if (pressed()) return afterPress('vy', render);
   rendering = true;
   try { renderNow(); } finally { rendering = false; if (renderAgain) { renderAgain = false; render(); } }
 }
@@ -148,7 +145,7 @@ function renderNow() {
   redrawClaude();
 }
 on('render', render);
-on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); pressing = false; parseRoute(); render(); window.scrollTo(0, 0); });
+on('route', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); releasePress(); parseRoute(); render(); window.scrollTo(0, 0); });
 on('setup', () => openSetup());
 window.addEventListener('hashchange', () => { if (handleShareRoute()) return; emit('route'); });
 

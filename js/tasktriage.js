@@ -1,6 +1,6 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
    höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
+import { afterPress, isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
 
@@ -77,7 +77,7 @@ export function openTaskDeck(list) {
     d.querySelectorAll('[data-dkclose]').forEach(b => b.onclick = close);
     d.querySelector('[data-dkundo]').onclick = back;
     d.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => fling(b.dataset.dk));
-    const t0 = items[i], redraw = () => draw();
+    const t0 = items[i], redraw = () => afterPress('kort', draw);
     d.querySelectorAll('[data-dkmove]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { newListId: b.dataset.dkmove }); redraw(); });
     d.querySelectorAll('[data-dkdue]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { due: b.dataset.dkdue }); redraw(); });
     d.querySelector('[data-dkdate]')?.addEventListener('change', async e => { await patch(t0, { due: e.target.value }); redraw(); });

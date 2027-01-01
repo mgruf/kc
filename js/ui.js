@@ -159,6 +159,8 @@ export function initDialogs() {
   document.body.insertAdjacentHTML('beforeend', DIALOGS);
   bindTask(); bindEvent(); bindAdd(); bindSetup();
 }
+/** Gick det inte att spara öppnas rutan igen, med allt man skrev kvar. */
+export const reopenDlg = d => { if (!document.querySelector('dialog[open]')) d.showModal(); };
 const closeAll = () => $$('dialog[open]').forEach(d => d.close());
 
 // ---------- uppgiftsredigeraren ----------
@@ -256,7 +258,7 @@ function bindTask() {
     $('#taskDlg').close();
     if (!t.id) {
       try { await api('addTask', { title, notes, due, listId }, true, t._src); toast('Sparat'); refresh(); }
-      catch (e) { toast('Kunde inte spara – ' + e.message); }
+      catch (e) { toast('Kunde inte spara – ' + e.message); if (TASK === t) reopenDlg($('#taskDlg')); }
       return;
     }
     const before = { ...t };
@@ -266,7 +268,7 @@ function bindTask() {
     try {
       await api('updateTask', { listId: before.listId, taskId: t.id, title, notes, due, newListId: listId !== before.listId ? listId : '' }, true, t._src);
       toast('Sparat'); refresh();
-    } catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); }
+    } catch (e) { Object.assign(t, before, { pending: false }); emit('render'); toast('Kunde inte spara – ' + e.message); if (TASK === t) reopenDlg($('#taskDlg')); }
   });
   $('#tDelete').addEventListener('click', async () => {
     const t = TASK; if (!confirm(`Ta bort "${cleanTitle(t.title)}"?`)) return;
@@ -791,7 +793,7 @@ function bindEvent() {
         start: allDay ? date : new Date(`${date}T${p.time}`).toISOString(), end: allDay ? ymd(addDays(parseYmd(p.endDate || date), 1)) : new Date(`${p.endDate || date}T${p.endTime}`).toISOString() };
       S.data.events.push(tmp); emit('render');
       try { const r = await api('addEvent', { ...p, calendarId: $('#eCal').value }, true, opt?.dataset.src || 'jobb'); toast([`${p.title} · ${shortDate(date)}${allDay ? '' : ' ' + p.time}`, p.meet ? 'skapar Meet-länk…' : '', r?.invited ? `inbjudan skickad till ${r.invited}` : '', r?.skippedSelf ? 'du är arrangör, så Google skickar ingen inbjudan till dig själv' : ''].filter(Boolean).join(' · ')); if (p.meet || p.guests) await afterCreate(p, r, tmp); refresh(); }
-      catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
+      catch (err) { S.data.events = S.data.events.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); if (EVENT === e) reopenDlg($('#evDlg')); }
       return;
     }
     Object.assign(e, { title: p.title, location: p.location, description: p.description, allDay, pending: true });
@@ -806,7 +808,7 @@ function bindEvent() {
         toast(scope === 'all' ? 'Sparat för hela serien (tider ändras i Google Kalender)' : 'Sparat för den här');
       } else { await api('updateEvent', { calendarId: e.calId, id: e.id, ...p }, true, e._src); toast('Sparat'); }
       refresh(); }
-    catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte spara – ' + err.message); }
+    catch (err) { Object.assign(e, before); emit('render'); toast('Kunde inte spara – ' + err.message); if (EVENT === e) reopenDlg($('#evDlg')); }
   });
   $('#eDelete').addEventListener('click', async () => {
     const e = EVENT; const all = e.recurring && $('#eScope').querySelector('input:checked')?.value === 'all';
@@ -876,7 +878,7 @@ function bindAdd() {
       if (kind === 'event') { const o = $('#addCal').selectedOptions[0]; await api('addEvent', { title, date: $('#addDate').value || todayStr(), time: $('#addTime').value || '', calendarId: $('#addCal').value }, true, o?.dataset.src || 'jobb'); }
       if (kind === 'note') await api('addNote', { title, text: $('#addText').value }, true);
       toast(kind === 'note' ? 'Köad – syns i Notes inom 5 min' : 'Sparat'); refresh();
-    } catch (e) { toast('Kunde inte spara – ' + e.message); }
+    } catch (e) { toast('Kunde inte spara – ' + e.message); reopenDlg($('#addDlg')); }
   });
 }
 

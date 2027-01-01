@@ -181,6 +181,27 @@ export async function refresh() {
   return refreshing;
 }
 
+// ---------- medan man trycker eller skriver ----------
+let down = false, downSafe = 0; const waiting = new Map();
+/** Kör fn nu, eller när musen/fingret släppts, så att knappen man trycker på inte byts ut innan klicket hunnit fram. */
+export const afterPress = (key, fn) => { if (down) waiting.set(key, fn); else fn(); };
+export const pressed = () => down;
+export const releasePress = () => { down = false; clearTimeout(downSafe); const w = [...waiting.values()]; waiting.clear(); w.forEach(f => f()); };
+if (typeof document !== 'undefined' && document.addEventListener) {
+  const press = () => { down = true; clearTimeout(downSafe); downSafe = setTimeout(releasePress, 1500); };
+  ['pointerdown', 'mousedown'].forEach(t => document.addEventListener(t, press, true));
+  ['pointerup', 'mouseup', 'pointercancel', 'dragstart'].forEach(t => document.addEventListener(t, () => { clearTimeout(downSafe); setTimeout(releasePress, 0); }, true));
+  // Datum och tid som skrivs med tangenterna: webbläsaren säger "ändrat" efter varje siffra (år 0002, 0020 …). Vi väntar tills man är klar, annars
+  // sparas halva datum och fältet ritas om mitt i. Händelserutan räknar om sig själv löpande och undantas.
+  let typed = null, owed = null;
+  const isDT = t => t?.matches?.('input[type=date],input[type=time]') && !t.closest('#evDlg');
+  const pay = () => { const t = owed; owed = typed = null; if (t?.isConnected) t.dispatchEvent(new Event('change', { bubbles: true })); };
+  document.addEventListener('keydown', e => { if (!isDT(e.target)) return; if (e.key === 'Enter') { if (owed) pay(); } else if (e.key !== 'Tab') typed = e.target; }, true);
+  document.addEventListener('change', e => { if (isDT(e.target) && typed === e.target && e.isTrusted) { owed = e.target; e.stopImmediatePropagation(); } }, true);
+  document.addEventListener('blur', e => { if (owed && e.target === owed) pay(); else if (e.target === typed) typed = null; }, true);
+  document.addEventListener('pointerdown', e => { if (e.target === typed) typed = null; }, true);
+}
+
 /** Händelser i ett intervall (för kalender och horisont). Hämtas en gång per intervall. */
 export async function ensureRange(from, to) {
   // Hämtar bara det som inte redan finns (grunddatan täcker igår + ~2 veckor). Hämtar med marginal så att nästa bläddring är gratis,

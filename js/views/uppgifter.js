@@ -6,8 +6,9 @@ import {
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
   personByEmail, personByKey,
+  afterPress,
 } from '../core.js';
-import { empty, head, seg, pref, setPref, openTask, toggleDone } from '../ui.js';
+import { empty, head, seg, pref, setPref, openTask, toggleDone, reopenDlg } from '../ui.js';
 import { icon } from '../icons.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture } from '../capture.js';
@@ -747,7 +748,7 @@ function bind(el, v) {
       S.data.tasks.push(tmp); emit('render');
       setTimeout(() => document.querySelector('[data-tpadd] input')?.focus(), 30);
       try { await api('addTask', { title, notes, due: tmp.due || '', listId: list?.id || '' }, true, tmp._src); refresh(); }
-      catch (err) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); }
+      catch (err) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara – ' + err.message); const i = document.querySelector('[data-tpadd] input'); if (i && !i.value) { i.value = raw; i.focus(); } }   // texten kommer tillbaka
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; inp.blur(); } e.stopPropagation(); });
   }
@@ -1169,7 +1170,7 @@ async function submitQuick(e) {
     toast('Tillagd');
     if (QPRESET.section && res.id) { const c = structuredClone(secCfg(listId)); c.assign[res.id] = QPRESET.section; saveSec(listId, c); }
     refresh();
-  } catch (err) { toast('Kunde inte spara – ' + err.message); }
+  } catch (err) { toast('Kunde inte spara – ' + err.message); reopenDlg($('#tpQuickDlg')); }
 }
 
 // ---------- markera flera ----------
@@ -1234,8 +1235,9 @@ export function recDlg(cur, onPick) {
   const d = document.createElement('dialog'); d.id = 'recDlg'; d.className = 'sheet recdlg'; document.body.appendChild(d);
   let end = r.until ? 'date' : r.count ? 'count' : 'never', mmode = r.nth ? 'nth' : 'day';
   const unit = { d: ['dag', 'dagar'], w: ['vecka', 'veckor'], m: ['månad', 'månader'], y: ['år', 'år'] };
+  const mk = () => fmtRule({ ...r, until: end === 'date' ? (r.until || ymd(addDays(new Date(), 90))) : null, count: end === 'count' ? (r.count || 5) : null, nth: r.f === 'm' && mmode === 'nth' ? (r.nth || 1) : null, wday: r.f === 'm' && mmode === 'nth' ? (r.wday || 1) : null, mday: r.f === 'm' && mmode === 'day' ? r.mday : null, days: r.f === 'w' ? r.days : [] });
   const draw = () => {
-    const rule = fmtRule({ ...r, until: end === 'date' ? (r.until || ymd(addDays(new Date(), 90))) : null, count: end === 'count' ? (r.count || 5) : null, nth: r.f === 'm' && mmode === 'nth' ? (r.nth || 1) : null, wday: r.f === 'm' && mmode === 'nth' ? (r.wday || 1) : null, mday: r.f === 'm' && mmode === 'day' ? r.mday : null, days: r.f === 'w' ? r.days : [] });
+    const rule = mk();
     const nx = nextDate(today(), rule);
     d.innerHTML = `<form method="dialog" class="rec-in">
       <header><b>Upprepa</b><span class="sp"></span><button value="x" class="qb icon" aria-label="Stäng">${icon('x', 15)}</button></header>
@@ -1269,9 +1271,9 @@ export function recDlg(cur, onPick) {
     q('[data-c]', b => { r.count = Math.max(1, (r.count || 5) + +b.dataset.c); });
     d.querySelector('[data-nth]')?.addEventListener('change', e => { r.nth = +e.target.value; draw(); });
     d.querySelector('[data-wday]')?.addEventListener('change', e => { r.wday = +e.target.value; draw(); });
-    d.querySelector('[data-until]')?.addEventListener('change', e => { r.until = e.target.value; draw(); });
+    d.querySelector('[data-until]')?.addEventListener('change', e => { r.until = e.target.value; afterPress('upprepa', draw); });
     d.querySelector('[data-off]')?.addEventListener('click', () => { d.close(); onPick(''); });
-    d.querySelector('[data-save]').onclick = () => { d.close(); onPick(rule); };
+    d.querySelector('[data-save]').onclick = () => { d.close(); onPick(mk()); };
   };
   draw();
   d.addEventListener('close', () => d.remove());
