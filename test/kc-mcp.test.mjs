@@ -145,6 +145,29 @@ test('Väntar på flyttar till och från sin lista', async () => {
   await call('update_task', { id: 'c', due: '2026-12-29' });
   assert.equal(calls.pop().newListId, '');
 });
+test('kontext, viktig, brådskande, tid och uppföljning', async () => {
+  db.jobb.layouts._CTX = { v: 2, list: ['Ringa', 'Läsa', 'Bilen'] };
+  db.jobb.tasks.push(task('f', 'Svara Bo', { notes: 'Text\nStatus: Svara\nFokus: 2026-12-21' }), task('g', 'Klipp', { notes: 'Status: Delegerat\nDelegerad: Bo Ek <bo@x.se>\nAvstämning: 2026-12-23\nViktig: nej\nTid: 1,5 tim' }));
+  await fresh();
+  const r = await call('create_task', { title: 'Ring Bo', status: 'Väntar på', context: ['ringa', 'bilen'], important: true, urgent: false, minutes: 90, follow_up: '2026-12-28' });
+  assert.equal(calls.pop().notes, 'Status: Väntar på\nKontext: Ringa, Bilen\nViktig: ja\nBrådskande: nej\nTid: 1,5 tim\nAvstämning: 2026-12-28');
+  assert.deepEqual([r.created.context, r.created.important, r.created.urgent, r.created.minutes, r.created.follow_up], ['Ringa, Bilen', true, false, 90, '2026-12-28']);
+  const g = await call('get_task', { id: 'g' });
+  assert.deepEqual([g.important, g.urgent, g.minutes, g.follow_up], [false, undefined, 90, '2026-12-23']);
+  assert.deepEqual((await call('list_tasks', { context: 'Svara' })).tasks.map(t => t.id), ['f']);
+  assert.deepEqual((await call('list_tasks', { important: false })).tasks.map(t => t.id), ['g']);
+  assert.ok((await call('get_task_options')).contexts.includes('Bilen'));
+  await call('update_task', { id: 'g', status: 'Nästa', important: null, minutes: 0 });
+  assert.equal(calls.pop().notes, 'Status: Nästa');
+  await call('update_task', { id: 'g', minutes: 30, context: ['Läsa'] });
+  assert.equal(calls.pop().notes, 'Status: Delegerat\nDelegerad: Bo Ek <bo@x.se>\nAvstämning: 2026-12-23\nViktig: nej\nKontext: Läsa\nTid: 30 min');
+  await call('update_task', { id: 'f', status: 'Någon gång' });
+  assert.equal(calls.pop().notes, 'Text\nKontext: Svara\nStatus: Någon gång');
+  await call('update_task', { id: 'g', context: [], urgent: true });
+  assert.match(calls.pop().notes, /Brådskande: ja$/);
+  for (const [a, re] of [[{ context: ['Månen'] }, /Finns: Ringa/], [{ follow_up: '2026-12-30' }, /bara uppgifter med statusen/], [{ minutes: 1.5 }, /heltal/], [{ important: 'ja' }, /true eller false/]]) await assert.rejects(call('update_task', { id: 'b', ...a }), re);
+  assert.deepEqual(calls, []);
+});
 test('klarmarkera, upprepa och återöppna', async () => {
   assert.match(await call('complete_task', { id: 'b' }), /är klar\.$/);
   assert.deepEqual(calls.map(c => c.action), ['complete']); calls = [];
