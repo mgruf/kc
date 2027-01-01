@@ -1,6 +1,6 @@
 /* KC på telefonen: allt som räknas ut ur uppgifterna och sättet de sparas.
    Listorna: Andra väntar på mig, Jag väntar på andra, Kommande, Sortera. Dagen: fokus (högst tre), ledig tid och skälen. */
-import { S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
+import { isDeferred, S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
 import { delegationOf, taskHoursOf, capSettings } from '../plan.js';
 import { recurOf } from '../recur.js';
 import { FACK, strayLink } from '../navet.js';
@@ -10,8 +10,9 @@ export const find = id => (S.data?.tasks || []).find(t => t.id === id);
 const isMedia = l => { const n = cleanName(l || ''); return FACK.some(f => f.rx.test(n)); };
 const st = t => statusOf(t)?.id || '';
 /** Öppna uppgifter, utan deluppgifter och utan det som ligger i läslistan. */
-export function oppna() {
-  const all = tasks().filter(t => !S.done[t.id]), ids = new Set(all.map(t => t.id));
+/** allt = även det som är dolt med Jobb/Privat (Claude ser båda). */
+export function oppna(allt = false) {
+  const all = (allt ? (S.data?.tasks || []).filter(t => !isDeferred(t)) : tasks()).filter(t => !S.done[t.id]), ids = new Set(all.map(t => t.id));
   return all.filter(t => !(t.parent && ids.has(t.parent)) && !isMedia(t.list) && !strayLink(t));
 }
 export const delar = t => (S.data?.tasks || []).filter(x => x.parent === t.id).sort((a, b) => String(a.position).localeCompare(String(b.position)));

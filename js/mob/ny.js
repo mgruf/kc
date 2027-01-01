@@ -188,7 +188,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       lista: async () => { const x = await valj('Lista i Google', lista().map(l => [l.id, '', String(l.title).replace(/^[^\p{L}\p{N}]+/u, '')]), D.listId); if (x) satt('listId', x); },
       mejl: () => { location.href = mailHref(t); },
       boka: async () => { const x = await valjTidpunkt(D.tid || taskHoursOf(t), D.due); if (x) { d.klar(); timeBlock(find(t.id) || t, x.dag, x.kl, Math.round((D.tid || taskHoursOf(t)) * 60)); } },
-      claude: () => { d.klar(); import('../claude.js').then(m => { m.T.msgs = []; m.open({ label: D.title, privat: t.mode === 'privat' || t._src === 'privat', text: `Uppgiften "${D.title}"${D.tags[0] ? ' i ' + projNamn(D.tags[0]) : ''}${D.due ? ', planerad ' + D.due : ''}${D.deadline ? ', deadline ' + D.deadline : ''}${D.person ? ', gäller ' + D.person.name : ''}.${D.body ? '\n' + D.body : ''}` }); }); },
+      claude: () => { d.klar(); import('../claude.js').then(m => { m.T.msgs = []; m.open({ label: D.title, text: `Uppgiften "${D.title}"${D.tags[0] ? ' i ' + projNamn(D.tags[0]) : ''}${D.due ? ', planerad ' + D.due : ''}${D.deadline ? ', deadline ' + D.deadline : ''}${D.person ? ', gäller ' + D.person.name : ''}.${D.body ? '\n' + D.body : ''}` }); }); },
     };
     d.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return; const x = b.dataset;

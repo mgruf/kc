@@ -18,7 +18,7 @@ export function ton(c) {
   while (L() > .183) { r *= .94; g *= .94; b *= .94; } return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 let LAST = { mode: 'dag', day: '' };
-export function context() { const d = LAST.day || todayStr(); return `Kalendern ${d}:\n` + timedOn(d).filter(e => e.mode !== 'privat').map(e => `${kl(e.start)} ${cleanTitle(e.title)}`).join('\n'); }
+export function context() { const d = LAST.day || todayStr(); return `Kalendern ${d}:\n` + timedOn(d).map(e => `${kl(e.start)} ${cleanTitle(e.title)}`).join('\n'); }
 
 /** Förslag för + : dagen man tittar på, nästa hela timme i dag och annars 9. */
 export function nyTid() { const d = LAST.day || todayStr(), h = d === todayStr() ? Math.min(new Date().getHours() + 1, 22) : 9; return { date: d, time: min2(h * 60), endTime: min2(h * 60 + 60) }; }

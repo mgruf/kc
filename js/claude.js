@@ -1,6 +1,6 @@
 /* KC – Claude-panelen. Ser det du tittar på, svarar i KC (via Apps Script) och föreslår saker du själv väljer att lägga in.
-   Utan API-nyckel, och alltid i privatläget, öppnas frågan i Claude-appen i stället – privat text skickas aldrig via jobbkontot. */
-import { S, api, $, esc, toast, refresh, emit, todayStr, dayLabel, claudeUrl, sources } from './core.js';
+   Utan API-nyckel öppnas frågan i Claude-appen i stället. Claude ser både jobb och privat (Mathias beslut 2027-01-01). */
+import { S, api, $, esc, toast, refresh, claudeUrl, sources } from './core.js';
 import { icon } from './icons.js';
 import { underlag, giltig, beskriv, utfor } from './assist.js';
 
@@ -22,7 +22,7 @@ export const SUGGEST = {
 };
 
 export const ctx = () => T.pinned || ctxFn();
-export const canApi = () => S.mode !== 'privat' && !T.pinned?.privat && !!S.data?.claude && !!sources()[0]?.url;
+export const canApi = () => !!S.data?.claude && !!sources()[0]?.url;
 
 export function md(s) {
   const lines = esc(s).split('\n'); let out = '', list = null;
@@ -65,8 +65,7 @@ function draw() {
     const { body, acts } = m.parsed ||= split(m.content);
     return `<div class="cl-a">${md(body)}${acts.length ? `<div class="cl-acts">${acts.map((a, ai) => actHtml(a, mi, ai)).join('')}${acts.filter(a => a.type !== 'draft' && !a.done).length > 1 ? `<button class="cl-all" data-all="${mi}">Gör alla</button>` : ''}</div>` : ''}</div>`;
   }).join('');
-  const note = S.mode === 'privat' ? 'I privatläget svarar Claude inte här – frågan öppnas i Claude-appen, så att privat text inte går via jobbkontot.'
-    : !S.data?.claude ? 'Lägg in en API-nyckel så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen. <button data-opensetup>Koppla Claude</button>' : '';
+  const note = !S.data?.claude ? 'Lägg in en API-nyckel så svarar Claude direkt här. Tills dess öppnas frågan i Claude-appen. <button data-opensetup>Koppla Claude</button>' : '';
   el.innerHTML = `<header>${tabsHtml()}<span class="sp"></span>
       ${T.msgs.length ? `<button data-new title="Börja om">${icon('refresh', 16)}</button>` : ''}<button data-close title="Stäng (C)">${icon('x', 16)}</button></header>
     <div class="cl-ctx">${T.pinned ? `<span class="cl-pin">${esc(c.label)}<button data-unpin aria-label="Släpp">×</button></span>` : `<span>Ser: ${esc(c.label || 'KC')}</span>`}</div>

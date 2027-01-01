@@ -59,8 +59,7 @@ function rita() {
   const fr = T.pinned ? SUGGEST._item : SUGGEST[v] || SUGGEST[v === 'anteckning' ? '_item' : 'idag'];
   const tip = T.msgs.length ? '' : TIPS.map((x, i) => `<div class="m-kort c-t"><p>${esc(x.text)}</p><div>${btn(x.klar ? 'Gjort' : x.knapp, 'c-tips', 'mork', `data-i="${i}" ${x.klar ? 'disabled' : ''}`)}${x.klar ? '' : btn('Inte nu', 'c-inte', '', `data-i="${i}"`)}</div></div>`).join('');
   const snack = T.msgs.map((m, mi) => { if (m.role === 'user') return `<p class="c-jag">${esc(m.show || m.content)}</p>`; const p = m.parsed ||= split(m.content); return `<div class="c-sv">${md(p.body)}</div>${p.acts.length ? forslag(m, mi) : ''}`; }).join('');
-  const not = T.pinned?.privat ? 'Uppgiften är privat. Frågor om den öppnas i Claude-appen, så att inget privat går via jobbkontot.' : S.mode === 'privat' ? 'I privatläget öppnas frågor i Claude-appen, så att inget privat går via jobbkontot. Tipsen här räknar KC ut själv.'
-    : !api ? 'Frågor öppnas i Claude-appen tills KC har en egen nyckel. Tipsen fungerar ändå. <button type="button" data-opensetup>Koppla Claude</button>' : '';
+  const not = !api ? 'Frågor öppnas i Claude-appen tills KC har en egen nyckel. Tipsen fungerar ändå. <button type="button" data-opensetup>Koppla Claude</button>' : '';
   s.innerHTML = `${tip}${!T.msgs.length && !tip ? '<p class="m-txt">Jag ser inget du behöver göra åt det här just nu. Fråga gärna.</p>' : ''}${snack}${T.busy ? '<div class="c-v" role="status" aria-label="Claude tänker"><i></i><i></i><i></i></div>' : ''}
     ${T.busy ? '' : `<div class="c-fr">${fr.map(([l], i) => `<button type="button" data-m="c-fraga" data-i="${i}">${esc(l)}</button>`).join('')}</div>`}${not ? `<p class="m-txt c-n">${not}</p>` : ''}`;
   s._fr = fr;

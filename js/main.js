@@ -254,7 +254,6 @@ const VIEW_LABEL = { idag: 'Idag', kalender: 'Kalendern', uppgifter: 'Uppgifter'
 setContextProvider(() => {
   const r = S.route, view = vy(r.view);
   let text = ''; try { text = (view.context ? view.context(r.args) : idag.context()) || ''; } catch {}
-  if (r.view.startsWith('anteckning') && /privat/i.test(r.args[0] || '')) text = '';   // privat text skickas aldrig via jobbkontot
   const p = r.view === 'projekt' && r.args[0] ? projects().find(x => x.tag === r.args[0]) : null;
   return { label: p ? p.name : r.view === 'projekt' ? 'Projekten' : VIEW_LABEL[r.view] || 'KC', text };
 });

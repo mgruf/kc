@@ -213,7 +213,7 @@ function eisenhower() {
   const l = mina().sort((a, b) => poang(b) - poang(a)), q = [0, 1, 2, 3].map(i => l.filter(t => quadOf(t) === i));
   el_.innerHTML = `<div class="mob ei">${under('Eisenhower', antal(l.length, 'uppgift', 'uppgifter') + ' du kan göra själv', 'uppgifter/listor')}<div class="ei-h"><span>Brådskande</span><span>Inte brådskande</span></div>
     <div class="ei-g">${q.map((x, i) => `<section data-q="${i}" class="${i ? '' : 'mork'}" aria-label="${RUTX[i]}"><a href="#/uppgifter/${A('ruta:' + i)}"><b>${QUAD[i]}</b><em>${x.length}</em></a>${x.slice(0, 5).map(t => `<button type="button" data-id="${esc(t.id)}">${sq(proj(t), 11)}<span>${esc(cleanTitle(t.title))}</span></button>`).join('')}${x.length > 5 ? `<a class="ei-m" href="#/uppgifter/${A('ruta:' + i)}">${x.length - 5} till</a>` : ''}</section>`).join('')}</div>
-    <p class="m-txt">Övre raden är viktig. Håll in en uppgift och dra den för att ändra. Brådskande räknar KC ut varje dag ur datum och vad som blockerar.</p>${S.data?.claude && S.mode !== 'privat' ? btn('Låt Claude föreslå vad som är viktigt', 'ei-claude', 'bred') : ''}</div>`;
+    <p class="m-txt">Övre raden är viktig. Håll in en uppgift och dra den för att ändra. Brådskande räknar KC ut varje dag ur datum och vad som blockerar.</p>${S.data?.claude ? btn('Låt Claude föreslå vad som är viktigt', 'ei-claude', 'bred') : ''}</div>`;
   el_.querySelectorAll('.ei-g button[data-id]').forEach(b => dra(b));
 }
 function dra(b) {
@@ -228,11 +228,11 @@ function dra(b) {
   b.addEventListener('click', () => { if (b.dataset.nyss) { delete b.dataset.nyss; return; } ny.oppna(b.dataset.id); });
 }
 akt({ 'ei-claude': async b => {
-  const l = mina().filter(t => t.mode !== 'privat').slice(0, 80); if (!l.length) return; b.disabled = true; b.textContent = 'Claude läser uppgifterna …';
+  const l = mina().slice(0, 80); if (!l.length) return; b.disabled = true; b.textContent = 'Claude läser uppgifterna …';
   try {
     const r = await api('claude', { context: `I dag är ${todayStr()}. Uppgifter:\n` + l.map((t, i) => `${i + 1}. ${cleanTitle(t.title)}${proj(t) ? ` [${projNamn(proj(t))}]` : ''}${deadlineOf(t) ? ` deadline ${deadlineOf(t)}` : ''}${blocks(t) ? ' blockerar någon' : ''}`).join('\n'), messages: [{ role: 'user', content: 'Vilka uppgifter är viktiga enligt Eisenhower, alltså har tydliga följder för en produktion, en människa eller ett åtagande? Svara bara med JSON: [{"n":1,"v":true,"why":"högst sex ord"}] för varje uppgift.' }] }, true);
     const a = JSON.parse((/\[[\s\S]*\]/.exec(r.text || '') || ['[]'])[0]), t = { ...(S.data.layouts?._VIKTIG?.t || {}) }; const finns = new Set((S.data.tasks || []).map(x => x.id)); Object.keys(t).forEach(k => finns.has(k) || delete t[k]);
-    let n = 0; a.forEach(x => { const y = l[x.n - 1]; if (y) { t[y.id] = { v: !!x.v, why: String(x.why || '').slice(0, 60) }; if (x.v) n++; } }); if (!a.length) throw new Error('inget svar att läsa');
+    let n = 0; a.forEach(x => { const y = l[x.n - 1]; if (y) { t[y.id] = { v: !!x.v, why: y.mode === 'privat' ? 'enligt Claude' : String(x.why || '').slice(0, 60) }; if (x.v) n++; } }); if (!a.length) throw new Error('inget svar att läsa');
     (S.data.layouts ||= {})._VIKTIG = { t }; await api('setLayout', { tag: '_VIKTIG', layout: { t } }, true); kvitto(`Claude ser ${n} som viktiga. Dina egna val är orörda.`);
   } catch (e) { toast('Claude kunde inte svara. ' + e.message); }
   emit('render');
