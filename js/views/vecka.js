@@ -7,6 +7,7 @@ import {
 import { taskRow, eventRow, empty, pref, setPref, timeBlock, toggleDone, openTask } from '../ui.js';
 import { inboxTasks, inboxNotes, setDue } from './inkorg.js';
 import { icon } from '../icons.js';
+import { dueHtml, bindDecisions } from '../beslut-ui.js';
 import { delegationsHtml, delegationFire, delegated, delegationOf, capacityWeekHtml, capacity } from '../plan.js';
 
 const STEPS = [
@@ -103,6 +104,7 @@ function stepHtml(k, f, s) {
           <section class="vk-sec"><header><h3>Klart</h3>${w.done.length ? `<span class="mp-n">${w.done.length}</span>` : ''}</header>
             ${gl.length ? gl.map(g => `<div class="vk-grp" style="--tc:${g.col}"><div class="vg-h"><i></i><b>${esc(g.k)}</b><span>${g.items.length}</span></div><ul>${g.items.slice(0, 8).map(x => `<li>${esc(cleanTitle(x.title))}</li>`).join('')}${g.items.length > 8 ? `<li class="more">+ ${g.items.length - 8} till</li>` : ''}</ul></div>`).join('') : `<div class="mp-empty">${icon('check', 20)}<span>Inget avbockat den här veckan.</span></div>`}</section>
         </div>
+        ${dueHtml()}
         ${top.length ? `<section class="vk-sec wide"><header><h3>Veckans längsta möten</h3><span class="sp"></span><span class="mp-hint">Blev något kvar att följa upp?</span></header>
           <div class="vk-meets">${top.map(e => `<div class="vk-meet" style="--tc:${evColor(e)}"><div class="item event" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}"><time>${DAYS[new Date(e.start).getDay()].slice(0, 3)} ${hhmm(e.start)}</time><b>${esc(cleanTitle(e.title))}</b></div><button class="qb sm" data-vfollow="${esc(cleanTitle(e.title))}">${icon('plus', 13)}Uppföljning</button></div>`).join('')}</div></section>` : ''}`;
     }
@@ -205,6 +207,7 @@ function finished(f, s) {
 
 // ---------- interaktion ----------
 function bind(el, f) {
+  bindDecisions(el);
   el.querySelectorAll('[data-vdue]').forEach(b => b.onclick = () => setDue(b.dataset.id, b.dataset.vdue));
   el.querySelectorAll('[data-vdueall]').forEach(b => b.onclick = () => { const w = lastWeek(f); if (confirm(`Flytta ${w.missed.length} uppgifter?`)) w.missed.forEach(x => setDue(x.id, b.dataset.vdueall)); });
   el.querySelectorAll('[data-vdone]').forEach(b => b.onclick = () => toggleDone(b.dataset.vdone));

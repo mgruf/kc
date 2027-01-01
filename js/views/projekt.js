@@ -14,6 +14,7 @@ import { planTimelineHtml, embedPlan } from './plan.js';
 import { browse, prefixOf } from '../drive.js';
 import { manage } from './taggar.js';
 import { icon } from '../icons.js';
+import { decisionRow, bindDecisions } from '../beslut-ui.js';
 let pedit = false;
 const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
 let editing = false;
@@ -260,6 +261,7 @@ function widgets(box, p) {
     ${editing && free.length ? `<div class="pband full"><div class="w addw"><h4>Lägg till</h4><div class="chips">${free.map(id => `<button class="chip" data-wadd="${id}">${esc(W[id].title)}</button>`).join('')}</div></div></div>` : ''}
     <div class="dtools"><button class="btn ${editing ? 'solid' : ''}" data-pedit>${editing ? 'Klar' : 'Anpassa översikten'}</button>${editing ? '<span class="hint">Flytta med ‹ › eller dra. Placering: Sida, Huvud eller Bred.</span>' : ''}</div>
   </div>`;
+  bindDecisions(box);
   box.querySelector('[data-pedit]').onclick = () => { if (editing) saveLayout(p); editing = !editing; emit('render'); };
   const setL = l => { (S.data.layouts ||= {})[p.tag] = l; emit('render'); };
   box.querySelectorAll('[data-wmove],[data-wsize],[data-wremove],[data-wadd]').forEach(b => b.onclick = () => {
@@ -305,7 +307,7 @@ function widget(id, p) {
     case 'decisions': {
       const coll = (S.data?.collections || []).find(x => x.name === 'Beslut');
       const rows = coll ? coll.rows.filter(r => String(r['Projekt'] || '').toUpperCase().includes(p.tag)).sort((a, b) => String(b['Datum']).localeCompare(String(a['Datum']))).slice(0, 6) : [];
-      return (rows.map(r => `<a class="item" href="#/samling/Beslut/${encodeURIComponent(r._id)}"><div class="glyph">◆</div><div class="main"><div class="title">${esc(r['Beslut'])}</div><div class="sub">${esc(shortDate(r['Datum']))}${r['Status'] && r['Status'] !== 'Gäller' ? '<i class="sep">·</i>' + esc(r['Status']) : ''}</div></div></a>`).join('') || empty('Inga beslut loggade.'))
+      return (rows.map(r => decisionRow(r, esc(shortDate(r['Datum'])) + (r['Status'] && r['Status'] !== 'Gäller' ? '<i class="sep">·</i>' + esc(r['Status']) : ''))).join('') || empty('Inga beslut loggade.'))
         + `<a class="more-link" href="#/samling/Beslut/ny/${encodeURIComponent(p.tag)}">+ Logga beslut</a>`;
     }
     case 'files': {

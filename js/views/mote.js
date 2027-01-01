@@ -6,6 +6,7 @@ import {
 } from '../core.js';
 import { taskRow, noteRow, section, empty, openTask, openEvent } from '../ui.js';
 import { relatedHtml, eventKey, linkItems } from '../kopplat.js';
+import { decisionRow, bindDecisions, whenOptions, followValues, ensureFollowFields } from '../beslut-ui.js';
 
 const DETAIL = {}, PAST = {};
 let mode = {};                       // per möte: 'fore' | 'efter'
@@ -85,7 +86,7 @@ export function render(el, args) {
   ${m === 'efter' ? afterHtml(key, e, ppl, tag) : ''}
   <div class="mt-grid"><div>
     ${section('mt_p', 'Deltagare', det ? ppl.length : null, pplHtml)}
-    ${section('mt_b', 'Beslut', besRows.length, `${besRows.map(r => `<a class="item" href="#/samling/Beslut/${encodeURIComponent(r._id)}"><div class="glyph">◆</div><div class="main"><div class="title">${esc(r['Beslut'])}</div>${r['Varför'] ? `<div class="sub">${esc(String(r['Varför']).slice(0, 120))}</div>` : ''}</div></a>`).join('')}
+    ${section('mt_b', 'Beslut', besRows.length, `${besRows.map(r => decisionRow(r, r['Varför'] ? esc(String(r['Varför']).slice(0, 120)) : '')).join('')}
       ${beslut ? `<form class="mt-qb" data-mt-beslut><input placeholder="Logga ett beslut – Enter sparar, skriv nästa direkt" autocomplete="off"></form>` : '<p class="empty">Samlingen Beslut finns inte än.</p>'}`)}
     ${section('mt_t', 'Öppna uppgifter med deltagarna', tasks.length, tasks.length ? tasks.map(t => taskRow(t)).join('') : empty(det ? 'Inga öppna uppgifter med deltagarna.' : '…'))}
     ${section('mt_past', 'Tidigare möten', PAST[key]?.events ? past.length : null, !PAST[key] ? '<p class="empty">Söker…</p>' : PAST[key].error ? empty('Kunde inte söka: ' + esc(PAST[key].error)) : past.length
@@ -108,12 +109,12 @@ function ctxText(e, ppl, tasks, desc) {
 
 // ---------- efter mötet ----------
 function afterHtml(key, e, ppl, tag) {
-  const dr = drafts[key] ||= { summary: '', beslut: [''], todo: [{ text: '', who: '', due: '' }] };
+  const dr = drafts[key] ||= { summary: '', beslut: [''], folj: [], todo: [{ text: '', who: '', due: '' }] };
   const opts = sel => `<option value="" ${!sel ? 'selected' : ''}>Jag</option>${ppl.map(p => `<option value="${esc(p.email)}" ${sel === p.email ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`;
   return `<section class="mt-after">
     <h3>Efter mötet</h3><p class="hint">Fyll i det som kom ut av mötet. Spara skapar en anteckning i Notes, beslut i samlingen Beslut och uppgifter${tag ? ' taggade ' + esc(tag) : ''} – delegerade uppgifter hamnar i väntelistan med kontaktrad.</p>
     <label class="lbl">Sammanfattning</label><textarea data-af="summary" rows="3" placeholder="Vad kom vi fram till?">${esc(dr.summary)}</textarea>
-    <label class="lbl">Beslut</label>${dr.beslut.map((b, i) => `<input data-af="beslut" data-i="${i}" value="${esc(b)}" placeholder="Beslut ${i + 1}">`).join('')}
+    <label class="lbl">Beslut</label>${dr.beslut.map((b, i) => `<div class="mt-dec"><input data-af="beslut" data-i="${i}" value="${esc(b)}" placeholder="Beslut ${i + 1}"><select data-af-when="${i}" aria-label="Uppföljning av beslut ${i + 1}">${whenOptions(dr.folj[i]?.when)}</select>${dr.folj[i]?.when ? `<input data-af="expect" data-i="${i}" value="${esc(dr.folj[i].expect || '')}" placeholder="Vad väntar du dig ska hända?">` : ''}</div>`).join('')}
     <button class="addrow" data-af-add="beslut">+ Beslut</button>
     <label class="lbl">Vem gör vad</label>${dr.todo.map((t, i) => `<div class="mt-todo"><input data-af="todo-text" data-i="${i}" value="${esc(t.text)}" placeholder="Uppgift"><select data-af="todo-who" data-i="${i}">${opts(t.who)}</select><input type="date" data-af="todo-due" data-i="${i}" value="${esc(t.due)}"></div>`).join('')}
     <button class="addrow" data-af-add="todo">+ Uppgift</button>
@@ -123,7 +124,7 @@ function afterHtml(key, e, ppl, tag) {
 
 async function saveAfter(e, key, ppl, tag, day) {
   const dr = drafts[key]; if (!dr) return;
-  const beslut = dr.beslut.map(s => s.trim()).filter(Boolean);
+  const dec = dr.beslut.map((s, i) => ({ text: s.trim(), ...dr.folj[i] })).filter(b => b.text), beslut = dec.map(b => b.text);
   const todos = dr.todo.filter(t => t.text.trim());
   if (!dr.summary.trim() && !beslut.length && !todos.length) return toast('Inget att spara');
   const dtag = '#' + day.slice(2).replace(/-/g, '');
@@ -134,12 +135,13 @@ async function saveAfter(e, key, ppl, tag, day) {
   const title = cleanTitle(e.title);
   let ok = 0;
   try {
+    if (dec.some(b => b.when) && (S.data?.collections || []).some(c => c.name === 'Beslut')) await ensureFollowFields();
     const text = [`${dtag}${tag ? ' ' + tag : ''}`, `${/^möte\b/i.test(title) ? '' : 'Möte '}${title} – ${dayLabel(day)}`, ppl.length ? 'Deltagare: ' + ppl.map(p => p.name).join(', ') : '',
       dr.summary.trim() ? '\nSammanfattning:\n' + dr.summary.trim() : '', beslut.length ? '\nBeslut:\n' + beslut.map(b => '- ' + b).join('\n') : '',
       todos.length ? '\nVem gör vad:\n' + todos.map(t => `- ${t.text.trim()} (${who(t.who)?.name || 'jag'}${t.due ? ', ' + t.due : ''})`).join('\n') : ''].filter(Boolean).join('\n');
     await api('addNote', { title: `Möte ${day.slice(2).replace(/-/g, '')} – ${title.replace(/^möte\s+/i, '')} (efter)`, text }, true); ok++;
     if (beslut.length && (S.data?.collections || []).some(c => c.name === 'Beslut')) {
-      await api('saveRows', { collection: 'Beslut', rows: beslut.map(b => ({ values: { 'Beslut': b, 'Projekt': tag, 'Datum': day, 'Varför': `Möte: ${title}`, 'Status': 'Gäller' } })) }, true); ok++;
+      await api('saveRows', { collection: 'Beslut', rows: dec.map(b => ({ values: { 'Beslut': b.text, 'Projekt': tag, 'Datum': day, 'Varför': `Möte: ${title}`, 'Status': 'Gäller', ...followValues(b.when, b.expect) } })) }, true); ok++;
     }
     for (const t of todos) {
       const p = who(t.who);
@@ -201,16 +203,19 @@ function bind(el, e, key, ppl, tag, day, desc) {
     setTimeout(() => el.querySelector('[data-mt-beslut] input')?.focus(), 0);
   };
   // Efter mötet: utkastet följer med när sidan ritas om
+  bindDecisions(el);
   const dr = drafts[key];
   el.querySelectorAll('[data-af]').forEach(i => i.addEventListener('input', () => {
     if (!dr) return;
     const k = i.dataset.af, n = Number(i.dataset.i);
     if (k === 'summary') dr.summary = i.value;
     if (k === 'beslut') dr.beslut[n] = i.value;
+    if (k === 'expect') (dr.folj[n] ||= {}).expect = i.value;
     if (k === 'todo-text') dr.todo[n].text = i.value;
     if (k === 'todo-due') dr.todo[n].due = i.value;
   }));
   el.querySelectorAll('select[data-af="todo-who"]').forEach(s => s.onchange = () => { dr.todo[Number(s.dataset.i)].who = s.value; });
+  el.querySelectorAll('[data-af-when]').forEach(s => s.onchange = () => { (dr.folj[Number(s.dataset.afWhen)] ||= {}).when = s.value; emit('render'); });
   el.querySelectorAll('[data-af-add]').forEach(b => b.onclick = () => { if (b.dataset.afAdd === 'beslut') dr.beslut.push(''); else dr.todo.push({ text: '', who: '', due: '' }); emit('render'); });
   el.querySelector('[data-af-clear]')?.addEventListener('click', () => { delete drafts[key]; emit('render'); });
   el.querySelector('[data-af-save]')?.addEventListener('click', ev => { ev.currentTarget.disabled = true; saveAfter(e, key, ppl, tag, day); });
