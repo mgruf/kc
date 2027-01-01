@@ -44,17 +44,22 @@ export function preCapture(raw) {
   if (deadline) lines.push(`Deadline: ${deadline}`);
   return { text, deadline, person, personText, prio, flag, clock, contexts: [...new Set(contexts)], notes: lines.join('\n') };
 }
+/** "!nästa", "!fokus" och "!svara" i en rad. Fokus är dagens val och Svara en kontext, så båda blir status Nästa. */
+export function statusIn(raw) {
+  let status = null, focus = false, svar = false;
+  const src = String(raw || '').replace(/(^|\s)!([A-Za-zÅÄÖåäö][0-9A-Za-zÅÄÖåäö_]*)/, (m, a, w) => { if (/^fok(us?)?$/i.test(w)) focus = true; if (/^svara$/i.test(w)) svar = true; const s = statusByPrefix(focus || svar ? 'nästa' : w); if (!s) return m; status = s; return a; });
+  return { src, status, focus, svar };
+}
 /** En rad text → allt som behövs för addTask. Samma tolkning överallt där man skriver en ny uppgift:
     datum, klockslag, #projekt, @person, :kontext, !status, senast fre, varje vecka. */
 export function taskFrom(raw) {
-  let status = null;
-  const src = String(raw || '').replace(/(^|\s)!([A-Za-zÅÄÖåäö][0-9A-Za-zÅÄÖåäö_]*)/, (m, a, w) => { const s = statusByPrefix(w); if (!s) return m; status = s; return a; });
+  const { src, status, focus, svar } = statusIn(raw);
   const pc = preCapture(src);
   let r = {}; try { r = parseQuick(pc.text, { kind: 'task', now: new Date() }) || {}; } catch {}
   const tags = [...new Set((r.tags?.length ? r.tags : pc.text.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()))];
   const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
   const clock = pc.clock || r.time || '', recur = r.recur ? normRule(r.recur) : null;
-  const notes = joinNotes(pc.notes, clock && !pc.clock ? `Klockan: ${clock}` : '', recur ? `Upprepa: ${recur}` : '', status ? `Status: ${status.name}` : '');
+  const notes = joinNotes(pc.notes, clock && !pc.clock ? `Klockan: ${clock}` : '', recur ? `Upprepa: ${recur}` : '', status ? `Status: ${status.name}` : '', svar && !pc.contexts.length ? 'Kontext: Svara' : '', focus ? `Fokus: ${todayStr()}` : '');
   return { title: [base, ...tags].filter(Boolean).join(' '), base, tags, notes, due: r.date || (clock || recur ? todayStr() : ''), clock, recur, status, pc, r };
 }
 export const joinNotes = (...xs) => xs.filter(Boolean).join('\n');

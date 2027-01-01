@@ -62,7 +62,7 @@ const TOOLS = [
       type: "object",
       properties: {
         when: { type: "string", enum: ["today", "overdue", "week", "no_date"], description: "today: idag och försenat. overdue: bara försenat. week: till och med sju dagar framåt, inklusive försenat. no_date: utan datum. Både due och deadline räknas." },
-        status: { type: "string", description: "Statusens namn, till exempel Fokus eller Väntar på. \"ingen\" ger uppgifter utan status." },
+        status: { type: "string", description: "Statusens namn, till exempel Nästa eller Väntar på. \"ingen\" ger uppgifter utan status." },
         project: { type: "string", description: "Projektets tagg eller namn, till exempel #JF5." },
         person: { type: "string", description: "Del av personens namn eller mejladress." },
         list: { type: "string", description: "Listans namn." },
@@ -166,7 +166,7 @@ const TOOLS = [
       properties: {
         title: { type: "string", minLength: 1, description: "Kort, börja gärna med ett verb. Skriv inte status, projekt eller datum här." },
         notes: { type: "string", description: "Fri text." },
-        status: { type: "string", description: "Statusens namn, till exempel Fokus." },
+        status: { type: "string", description: "Statusens namn, till exempel Nästa." },
         project: { type: "string", description: "Projektets tagg eller namn." },
         person: { type: "string", description: "Personens namn (slås upp i kontakterna) eller mejladress." },
         due: { ...DATE, description: "Dagen uppgiften ska göras, ÅÅÅÅ-MM-DD." },
@@ -305,7 +305,7 @@ async function load(maxAge: number): Promise<World> {
     world.notes.push(...(d.notes ?? []).map(own));
     world.collections.push(...(d.collections ?? []).map(own));
     const st = d.layouts?._TASKS?.statuses;
-    if (Array.isArray(st) && st.length) world.statuses = st;
+    if (Array.isArray(st) && st.length) world.statuses = normStatuses(st);
   });
   if (world.missing.length === srcs.length) throw (results[0] as PromiseRejectedResult).reason;
   if (!world.statuses.length) world.statuses = STATUS_DEF;
@@ -324,15 +324,19 @@ function sourceOf(account: string): Source {
 // ---------- Uppgiftens egenskaper (samma format som js/core.js i KC) ----------
 
 const STATUS_DEF: Status[] = [
-  { id: "fokus", name: "Fokus", hint: "Viktigt och brådskande – det du gör nu" },
-  { id: "nasta", name: "Nästa", hint: "Nästa konkreta steg när det finns tid" },
-  { id: "planerad", name: "Planerad", hint: "Har fått en dag eller ett tidsblock" },
-  { id: "svara", name: "Svara", hint: "Någon väntar på svar från dig" },
-  { id: "delegerad", name: "Delegerad", hint: "Lämnad till någon, du följer upp" },
-  { id: "vantar", name: "Väntar på", hint: "Blockerad tills något händer" },
-  { id: "framtid", name: "Framtiden", hint: "Någon gång, kanske" },
+  { id: "planera", name: "Planera", hint: "Behöver tänkas igenom eller delas upp" },
+  { id: "nasta", name: "Nästa", hint: "Ett konkret steg som går att göra nu" },
+  { id: "pagar", name: "Pågående", hint: "Påbörjad men inte klar, högst tre samtidigt" },
+  { id: "delegerad", name: "Delegerat", hint: "Någon annan gör, du ansvarar och följer upp" },
+  { id: "vantar", name: "Väntar på", hint: "Du behöver något av någon för att komma vidare" },
+  { id: "framtid", name: "Någon gång", hint: "Inget åtagande" },
 ];
-const META_RE = /^\s*(Status|Kontakt|Kontext|Deadline|Visa från|Från|Upprepa|Öppna mailet|Öppna i MailPro|Tråd|Delegerad|Avstämning|Tid|Flagga|Prioritet|Klockan|Länk)\s*:/i;
+// Namnen före januari 2027 står kvar på äldre uppgifter och läses som de nya (samma som STATUS_ALIAS i js/core.js).
+const STATUS_ALIAS: Record<string, string> = { fokus: "nasta", planerad: "nasta", svara: "nasta", delegerad: "delegerad", delegerat: "delegerad", framtiden: "framtid", someday: "framtid" };
+const OLD_ST = new Set(["fokus", "planerad", "svara"]);
+export const normStatuses = (s: Status[]): Status[] =>
+  s.some((x) => OLD_ST.has(x.id)) ? [...STATUS_DEF, ...s.filter((x) => !OLD_ST.has(x.id) && !STATUS_DEF.some((d) => d.id === x.id))] : s;
+const META_RE = /^\s*(Status|Kontakt|Kontext|Deadline|Visa från|Från|Upprepa|Öppna mailet|Öppna i MailPro|Tråd|Delegerad|Avstämning|Tid|Flagga|Prioritet|Klockan|Länk|Person|Fokus|Viktig|Brådskande|Blockerar)\s*:/i;
 const metaKey = (line: string) => META_RE.exec(line)?.[1].toLowerCase() ?? "";
 const lines = (notes: unknown) => String(notes ?? "").split("\n");
 const oneLine = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -368,7 +372,7 @@ export function withProject(title: string, tags: string[], old: string, next: st
 
 function statusOf(t: Task, all: Status[]): Status | null {
   const v = metaLine(t.notes, "Status").toLowerCase();
-  const hit = v && all.find((s) => s.name.toLowerCase() === v || s.id === v);
+  const hit = v && (all.find((s) => s.name.toLowerCase() === v || s.id === v) || all.find((s) => s.id === STATUS_ALIAS[v]));
   return hit || (t.waiting ? all.find((s) => s.id === "vantar") ?? null : null);
 }
 
@@ -397,7 +401,7 @@ function pick<T>(what: string, query: string, all: T[], names: (x: T) => string[
   throw new ToolError(`${hits.length ? `Flera ${what} passar` : `Hittar ingen ${what} som heter`} "${oneLine(query)}". Finns: ${options}`);
 }
 
-const findStatus = (q: string, w: World) => pick("status", q, w.statuses, (s) => [s.name, s.id]);
+const findStatus = (q: string, w: World) => pick("status", q, w.statuses, (s) => [s.name, s.id, ...Object.keys(STATUS_ALIAS).filter((k) => STATUS_ALIAS[k] === s.id)]);
 const findList = (q: string, w: World, account: string) => pick("lista", q, w.lists.filter((l) => l.account === account), (l) => [l.title]);
 
 function projectsIn(w: World) {

@@ -85,7 +85,7 @@ test('lista och filtrera', async () => {
   await fresh();
   const all = await call('list_tasks');
   assert.deepEqual(ids(all), ['e', 'a', 'p', 'b', 'c']);
-  assert.deepEqual(all.tasks[1], { id: 'a', title: 'Läs manus ep 3', status: 'Fokus', project: '#JF5', person: 'Anna Berg <anna@x.se>', due: '2026-12-20', list: 'Mina uppgifter', account: 'jobb', notes: 'Fokusera på slutet' });
+  assert.deepEqual(all.tasks[1], { id: 'a', title: 'Läs manus ep 3', status: 'Nästa', project: '#JF5', person: 'Anna Berg <anna@x.se>', due: '2026-12-20', list: 'Mina uppgifter', account: 'jobb', notes: 'Fokusera på slutet' });
   assert.deepEqual(ids(await call('list_tasks', { when: 'today' })), ['e', 'a']);
   assert.deepEqual(ids(await call('list_tasks', { when: 'week', account: 'privat' })), ['p']);
   assert.deepEqual(ids(await call('list_tasks', { status: 'väntar' })), ['c']);
@@ -105,8 +105,8 @@ test('ett konto nere: varning, inte tyst bortfall', async () => {
 });
 test('skapa', async () => {
   await fresh();
-  const r = await call('create_task', { title: 'Boka  provning', notes: 'Rad 1', status: 'fokus', project: 'jf5', person: 'bo ek', due: '2026-12-28', deadline: '2026-12-30' });
-  assert.deepEqual(calls, [{ acc: 'jobb', action: 'addTask', title: 'Boka provning #JF5', notes: 'Rad 1\nKontakt: Bo Ek <bo@x.se>\nDeadline: 2026-12-30\nStatus: Fokus', due: '2026-12-28', listId: '' }]);
+  const r = await call('create_task', { title: 'Boka  provning', notes: 'Rad 1', status: 'pågående', project: 'jf5', person: 'bo ek', due: '2026-12-28', deadline: '2026-12-30' });
+  assert.deepEqual(calls, [{ acc: 'jobb', action: 'addTask', title: 'Boka provning #JF5', notes: 'Rad 1\nKontakt: Bo Ek <bo@x.se>\nDeadline: 2026-12-30\nStatus: Pågående', due: '2026-12-28', listId: '' }]);
   assert.equal(r.created.person, 'Bo Ek <bo@x.se>');
   calls = [];
   await call('create_task', { title: 'Svar från Bo', status: 'Väntar på' });
@@ -117,7 +117,7 @@ test('skapa', async () => {
 });
 test('fel stoppar innan något skrivs', async () => {
   await fresh();
-  for (const [a, re] of [[{ person: 'Bo' }, /Flera personer.*bo@x\.se/], [{ person: 'Okänd' }, /Hittar ingen med mejladress/], [{ status: 'xyz' }, /Finns: Fokus/], [{ project: '#NYTT' }, /Finns: #JF4/], [{ due: '2026-02-30' }, /riktigt datum/], [{ list: 'zzz' }, /Finns: 📥 INBOX/]]) {
+  for (const [a, re] of [[{ person: 'Bo' }, /Flera personer.*bo@x\.se/], [{ person: 'Okänd' }, /Hittar ingen med mejladress/], [{ status: 'xyz' }, /Finns: Planera/], [{ project: '#NYTT' }, /Finns: #JF4/], [{ due: '2026-02-30' }, /riktigt datum/], [{ list: 'zzz' }, /Finns: 📥 INBOX/]]) {
     await assert.rejects(call('create_task', { title: 'x', ...a }), re);
   }
   await assert.rejects(call('update_task', { id: 'finnsinte', title: 'x' }), /Hittar ingen öppen uppgift/);

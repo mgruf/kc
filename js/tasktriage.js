@@ -1,6 +1,6 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
    höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { afterPress, isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
+import { afterPress, isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setStatusLine, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
 
@@ -84,7 +84,7 @@ export function openTaskDeck(list) {
     d.querySelector('[data-dknoproj]')?.addEventListener('click', async e => { e.stopPropagation(); const tg = projTags(t0); if (!tg.length) return; await patch(t0, { title: t0.title.split(/\s+/).filter(w => !tg.includes(w.toUpperCase())).join(' ') }); redraw(); });
     d.querySelector('[data-dknowho]')?.addEventListener('click', async e => { e.stopPropagation(); if (!contactOf(t0)) return; await patch(t0, { notes: setContact(t0.notes, null) }); redraw(); });
     d.querySelectorAll('[data-dktag]').forEach(b => b.onclick = async e => { e.stopPropagation(); const g = b.dataset.dktag; const has = projTags(t0).includes(g); const title = has ? t0.title.split(/\s+/).filter(w => w.toUpperCase() !== g.toUpperCase()).join(' ') : `${t0.title.trim()} ${g}`; await patch(t0, { title }); redraw(); });
-    d.querySelectorAll('[data-dkstatus]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = statuses().find(x => x.id === b.dataset.dkstatus); await patch(t0, { notes: setMetaLine(t0.notes, 'Status', statusOf(t0)?.id === s.id ? '' : s.name) }); redraw(); });
+    d.querySelectorAll('[data-dkstatus]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = statuses().find(x => x.id === b.dataset.dkstatus); await patch(t0, { notes: setStatusLine(t0.notes, statusOf(t0)?.id === s.id ? '' : s.name) }); redraw(); });
     d.querySelectorAll('[data-dkctx]').forEach(b => b.onclick = async e => { e.stopPropagation(); const c = b.dataset.dkctx, cur = ctxOf(t0); const next = cur.some(x => x.toLowerCase() === c.toLowerCase()) ? cur.filter(x => x.toLowerCase() !== c.toLowerCase()) : [...cur, c]; await patch(t0, { notes: setCtxLine(t0.notes, next) }); redraw(); });
     d.querySelector('[data-dknewctx]')?.addEventListener('click', async e => { e.stopPropagation(); const n = (prompt('Ny kontext (t.ex. Telefon, Dator):') || '').trim().replace(/^:/, ''); if (!n) return; await patch(t0, { notes: setCtxLine(t0.notes, [...ctxOf(t0), n[0].toUpperCase() + n.slice(1)]) }); redraw(); });
     const setWho = async email => { const c = people().find(p => p.email?.toLowerCase() === email.toLowerCase()) || frequentPeople().find(p => p.email?.toLowerCase() === email.toLowerCase()) || { name: '', email }; const cur = contactOf(t0); await patch(t0, { notes: setContact(t0.notes, cur?.email?.toLowerCase() === email.toLowerCase() ? null : c) }); redraw(); };

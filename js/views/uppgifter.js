@@ -6,12 +6,12 @@ import {
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
   personByEmail, personByKey,
-  afterPress,
+  afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks,
 } from '../core.js';
 import { empty, head, seg, pref, setPref, openTask, toggleDone, reopenDlg } from '../ui.js';
 import { icon } from '../icons.js';
 import { openTaskDeck } from '../tasktriage.js';
-import { preCapture } from '../capture.js';
+import { preCapture, statusIn } from '../capture.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 
 // ---------- data ----------
@@ -65,11 +65,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- vyer ----------
 const BUILTIN = [
-  ['idag', 'Idag', icon('sun', 15)], ['planerade', 'Planerade', icon('calendar', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['flaggade', 'Flaggade', icon('flag', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
+  ['idag', 'Idag', icon('sun', 15)], ['planerade', 'Planerade', icon('calendar', 15)], ['vecka', 'Vecka', icon('calendar', 15)], ['fokus', 'Fokus idag', icon('target', 15)], ['svara', 'Svara', icon('chat', 15)], ['flaggade', 'Flaggade', icon('flag', 15)], ['forsenade', 'Försenade', icon('flame', 15)], ['alla', 'Alla', icon('all', 15)],
   ['vantar', 'Väntar på', icon('clock', 15)], ['utandatum', 'Utan datum', icon('minus', 15)], ['projekt', 'Projekt', icon('folder', 15)], ['senare', 'Visas senare', icon('clock', 15)], ['granska', 'Granska', icon('done', 15)], ['klart', 'Avklarade', icon('done', 15)],
 ];
 function parseView(arg) {
-  const a = decodeURIComponent(arg || pref('t2_last', 'idag'));
+  let a = decodeURIComponent(arg || pref('t2_last', 'idag')); if (a === 'status:fokus' || a === 'status:svara') a = a.slice(7);   // de gamla statusarna
   const i = a.indexOf(':');
   return i < 0 ? { kind: a, val: null, raw: a } : { kind: a.slice(0, i), val: a.slice(i + 1), raw: a };
 }
@@ -81,6 +81,8 @@ function inBuiltin(kind, t) {
     case 'forsenade': return d && d < td;
     case 'planerade': return !!d;
     case 'flaggade': return flagOf(t);
+    case 'fokus': return inFocus(t);
+    case 'svara': return ctxOf(t).some(c => /^svara$/i.test(c));
     case 'vantar': return t.waiting;
     case 'utandatum': return !d;
     case 'projekt': return (t.tags || []).some(x => !isDateTag(x) && x !== '#PRIVAT');
@@ -194,15 +196,15 @@ export function render(el, args) {
 /* ---------- vilka smarta listor finns, och vilka är stora rutor (redigeras via Anpassa) ---------- */
 const TILE_DEF = {
   idag: ['Idag', 'sun', '#2F6BFF'], planerade: ['Planerade', 'calendar', '#FF2D78'], vecka: ['Vecka', 'week', '#5856D6'], alla: ['Alla', 'all', '#5E5E63'],
-  flaggade: ['Flaggade', 'flag', '#FF9F0A'], vantar: ['Väntar på', 'clock', '#B14BF4'], forsenade: ['Försenade', 'flame', '#FF5B45'],
+  fokus: ['Fokus idag', 'target', '#FF5B45'], svara: ['Svara', 'chat', '#2457D6'], flaggade: ['Flaggade', 'flag', '#FF9F0A'], vantar: ['Väntar på', 'clock', '#B14BF4'], forsenade: ['Försenade', 'flame', '#FF5B45'],
   utandatum: ['Utan datum', 'minus', '#8A8A92'], projekt: ['Projekt', 'folder', '#00A3C4'], klart: ['Avklarade', 'done', '#00B386'],
   senare: ['Visas senare', 'clock', '#8A8A92'], granska: ['Granska', 'done', '#5856D6'],
 };
-/* Två rader rutor på Mac (Mathias dec 2026): Inkorg först (med svepkort), smarta listor och statusarna Fokus, Svara, Delegerad, Väntar på och Framtiden. */
-const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'forsenade', 'status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid', 'klart'];
-const ST_IC = { fokus: 'target', nasta: 'right', planerad: 'calendar', svara: 'chat', delegerad: 'out', vantar: 'clock', framtid: 'horizon' };
-const ST_TILES = ['status:fokus', 'status:svara', 'status:delegerad', 'status:vantar', 'status:framtid'];
-const tileKeys = () => { const c = cfg(); let t = c.tiles || DEF_TILES;
+/* Två rader rutor på Mac (Mathias dec 2026): Inkorg först (med svepkort), smarta listor, dagens Fokus, Svara och statusarna Pågående, Delegerat, Väntar på och Någon gång. */
+const DEF_TILES = ['idag', 'planerade', 'alla', 'projekt', 'forsenade', 'fokus', 'svara', 'status:pagar', 'status:delegerad', 'status:vantar', 'status:framtid', 'klart'];
+const ST_IC = { planera: 'edit', nasta: 'right', pagar: 'refresh', delegerad: 'out', vantar: 'clock', framtid: 'horizon' };
+const ST_TILES = ['fokus', 'svara', 'status:delegerad', 'status:vantar', 'status:framtid'];
+const tileKeys = () => { const c = cfg(); let t = (c.tiles || DEF_TILES).map(k => k === 'status:fokus' ? 'fokus' : k === 'status:svara' ? 'svara' : k);
   if (c.tiles && !c.tv2) { t = t.map(k => k === 'vantar' ? 'status:vantar' : k); const kl = t.includes('klart'); t = [...t.filter(k => k !== 'klart'), ...ST_TILES.filter(k => !t.includes(k) && !(c.hide || []).includes(k)), ...(kl ? ['klart'] : [])]; }
   return [...new Set(t)].filter(validKey); };
 const validKey = k => TILE_DEF[k] || (cfg().smart || []).some(s => 'smart:' + s.id === k) || k.startsWith('status:') && statuses().some(s => 'status:' + s.id === k) || k.startsWith('lista:') && (S.data?.taskLists || []).some(l => 'lista:' + l.id === k) || k.startsWith('tagg:');
@@ -315,7 +317,7 @@ function projList() {
 const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
 const homeList = src => { const ls = (S.data?.taskLists || []).filter(l => l._src === src && !l.waiting && !isConsume(l)); return ls.find(l => !/INBOX/i.test(l.title)) || ls[0]; };
 async function applyStatus(t, s) {
-  await patch(t, { notes: setMetaLine(t.notes, 'Status', s?.name || '') });
+  await patch(t, { notes: setStatusLine(t.notes, s?.name) });
   if (s?.id === 'vantar' && !t.waiting) { const w = waitList(t._src); if (w) await moveToList(t.id, w.id, t._src); }
   else if (s?.id !== 'vantar' && (S.data?.taskLists || []).find(l => l.id === t.listId)?.waiting) { const h = homeList(t._src); if (h) await moveToList(t.id, h.id, t._src); }
 }
@@ -544,6 +546,7 @@ function expandHtml(t, l) {
     <div class="tpx-subs">${subs.map(c => `<div class="tpx-sub ${S.done[c.id] ? 'done' : ''}" data-task="${esc(c.id)}"><button class="check" aria-label="Bocka av"></button><span>${esc(cleanTitle(c.title))}</span></div>`).join('')}
       <form class="tpx-newsub" data-xsub><span class="tpadd-c"></span><input placeholder="Ny deluppgift" autocomplete="off"></form></div>
     <div class="tpx-bar tpx-st"><span class="tpx-lbl">!</span>${statuses().map(s => `<button class="stp ${statusOf(t)?.id === s.id ? 'on' : ''}" data-xstatus="${esc(s.id)}" style="--sc:${s.col}" title="${esc(s.hint || '')}">${esc(s.name)}</button>`).join('')}
+      ${[['Fokus', inFocus(t), 'Fokus idag'], ['Viktig', importance(t).on, 'Viktig'], ['Brådskande', urgency(t).on, 'Brådskande'], ['Blockerar', blocks(t), 'Blockerar']].map(([k, on, l]) => `<button class="xp tg ${on ? 'on' : ''}" data-xmark="${k}" title="${k === 'Fokus' ? 'Dagens val, högst tre' : k === 'Blockerar' ? 'Någon annan står still' : k === 'Viktig' ? importance(t).why : urgency(t).why}">${l}</button>`).join('')}
       <span class="tpx-lbl">#</span><label class="xp ${projOf(t) ? 'set' : ''}" title="Projekt"><i class="xdot" style="background:${projOf(t) ? tagColor(projOf(t)) : 'var(--ink-4)'}"></i><select data-xproj><option value="">Inget projekt</option>${projList().map(g => `<option value="${esc(g.tag)}" ${projOf(t) === g.tag ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="+">+ Nytt projekt …</option></select></label></div>
     <div class="tpx-bar">
       <label class="xp pk ${t.due ? 'set' : ''}" title="När">${icon('calendar', 13)}<span>${t.due ? esc(dayLabel(t.due)) : 'När'}</span><input type="date" data-xdue value="${esc(t.due || '')}"></label>
@@ -860,6 +863,12 @@ function bindExpand(el) {
   on('[data-xlist]', 'change', e => moveToList(t.id, e.target.value, t._src));
   on('[data-xctx]', 'change', e => patch(t, { notes: setCtxLine(t.notes, e.target.value ? [e.target.value] : []) }));
   on('[data-xnoperson]', 'click', () => meta('Kontakt', ''));
+  on('[data-xmark]', 'click', e => {
+    const k = e.currentTarget.dataset.xmark;
+    if (k === 'Fokus') { const on = inFocus(t); if (!on && allOpenAll().filter(x => !S.done[x.id] && inFocus(x)).length >= FOCUS_MAX) return toast(`Högst ${FOCUS_MAX} i fokus. Ta bort en först.`); return meta('Fokus', on ? '' : today()); }
+    if (k === 'Blockerar') return meta(k, blocks(t) ? '' : 'ja');
+    meta(k, (k === 'Viktig' ? importance(t) : urgency(t)).on ? 'nej' : 'ja');
+  });
   on('[data-xstatus]', 'click', e => setStatus(t, e.currentTarget.dataset.xstatus));
   on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
   on('[data-xrecbtn]', 'click', () => recDlg(recurOf(t), r => setRecur(t, r || '')));
@@ -1115,14 +1124,15 @@ async function openQuick(preset = {}) {
 }
 let MULTI = null;
 function quickParse(text) {
-  let src = text != null ? text : $('#tqText').value, status = null;
-  src = String(src).replace(/(^|\s)!([A-Za-zÅÄÖåäö][0-9A-Za-zÅÄÖåäö_]*)/, (m, a, w) => { const s = statusByPrefix(w); if (!s) return m; status = s; return a; });
+  const { src, status, focus, svar } = statusIn(text != null ? text : $('#tqText').value);
   const pc = preCapture(src), raw = pc.text;
   const r = QP(raw, { kind: 'task', now: new Date() }) || {};
   if (!r.date && CUR?.kind === 'idag') r.date = today();
   r.title = String(r.title || '').replace(TAG_RE, ' ').replace(/\s+/g, ' ').trim();
   r.tags = [...new Set([...(r.tags || []), ...(raw.match(TAG_RE) || []).filter(t => !isDateTag(t))].map(t => t.toUpperCase()))];
   if (r.time && !pc.clock) { pc.clock = r.time; pc.notes = [pc.notes, 'Klockan: ' + r.time].filter(Boolean).join('\n'); }
+  if (svar && !pc.contexts.length) { pc.contexts = ['Svara']; pc.notes = [pc.notes, 'Kontext: Svara'].filter(Boolean).join('\n'); }
+  if (focus) pc.notes = [pc.notes, 'Fokus: ' + today()].filter(Boolean).join('\n');
   r.pc = pc; r.status = status;
   return r;
 }

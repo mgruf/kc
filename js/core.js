@@ -494,47 +494,108 @@ export const notes = () => (S.data?.notes || []).filter(visible);
     Raden "Deadline: ÅÅÅÅ-MM-DD" i anteckningen är när det måste vara klart. Brinner gör det först vid deadline.
     Uppgifter utan deadline vars startdag passerat räknas som försenade (isLate), inte som bränder. */
 // ---------- kontexter: raden "Kontext: Telefon, Dator" i uppgiftens anteckning ----------
-export const ctxOf = t => { const m = /^\s*Kontext:\s*(.+)$/mi.exec(t?.notes || ''); return m ? m[1].split(',').map(x => x.trim()).filter(Boolean) : []; };
+const LIST_CTX = [[/^svara$/i, 'Svara'], [/^kontakta$/i, 'Ringa']];
+/** Kontexterna på uppgiften. Den gamla statusen Svara och listorna SVARA och KONTAKTA räknas som kontext (jan 2027). */
+export const ctxOf = t => {
+  const m = /^\s*Kontext:\s*(.+)$/mi.exec(t?.notes || ''), a = m ? m[1].split(',').map(x => x.trim()).filter(Boolean) : [];
+  const add = c => { if (!a.some(x => x.toLowerCase() === c.toLowerCase())) a.push(c); };
+  if (/^\s*Status:\s*Svara\s*$/mi.test(t?.notes || '')) add('Svara');
+  if (!m) { const n = cleanName(t?.list || '').trim(), l = LIST_CTX.find(x => x[0].test(n)); if (l) add(l[1]); }
+  return a;
+};
 export const setCtxLine = (notes, arr) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Kontext:/i.test(l)).join('\n').trim(); return arr.length ? (rest ? rest + '\n' : '') + 'Kontext: ' + arr.join(', ') : rest; };
-export const ctxCfg = () => ((S.data?.layouts || {})._CTX || { list: [] }).list || [];
+/* Listan över kontexter ligger i layouten _CTX: { v: 2, list, ic: { namn: ikon }, col: { namn: färg } }. De åtta första är en början,
+   Mathias lägger till, tar bort och döper om i Uppgifter → Listor → Kontext → Ändra. Äldre sparade listor (utan v) fylls på med de åtta. */
+export const CTX_DEF = ['Beslut', 'Svara', 'Ringa', 'Läsa', 'Tänka', 'Admin', 'Hemma', 'Ärenden'];
+const CTX_COL = { beslut: '#B8357A', svara: '#2457D6', ringa: '#0B8457', 'läsa': '#8A2FC4', hemma: '#7A5230' };
+const CTX_ICON = { beslut: 'vag', svara: 'svar', ringa: 'lur', 'läsa': 'bok', 'tänka': 'lampa', admin: 'kvitto', hemma: 'hus', 'ärenden': 'pase', telefon: 'lur', dator: 'skarm', mejl: 'kuvert' };
+const ctxLay = () => (S.data?.layouts || {})._CTX || {};
+export const ctxCfg = () => { const c = ctxLay(), l = c.list || []; if (c.v) return l; const have = new Set(l.map(x => x.toLowerCase())); return [...CTX_DEF.filter(x => !have.has(x.toLowerCase())), ...l]; };
+export const ctxColor = c => { const k = String(c).toLowerCase(), o = ctxLay().col || {}; return k in o ? o[k] : CTX_COL[k] || ''; };   // '' = svart, utan färg
+export const ctxIcon = c => { const k = String(c).toLowerCase(); return (ctxLay().ic || {})[k] || CTX_ICON[k] || 'etikett'; };
 export function allContexts() {
   const own = ctxCfg(), seen = new Set(own.map(x => x.toLowerCase()));
   const used = []; (S.data?.tasks || []).forEach(t => ctxOf(t).forEach(c => { if (!seen.has(c.toLowerCase())) { seen.add(c.toLowerCase()); used.push(c); } }));
   return [...own, ...used.sort((a, b) => a.localeCompare(b, 'sv'))];
 }
-export async function saveCtxCfg(list) {
-  (S.data.layouts ||= {})._CTX = { list }; emit('render');
-  try { await api('setLayout', { tag: '_CTX', layout: { list } }, true); } catch { toast('Kunde inte spara kontexterna'); }
+export async function saveCtxCfg(list, extra = {}) {
+  const old = ctxLay(), lay = { v: 2, ic: old.ic || {}, col: old.col || {}, ...extra, list };
+  (S.data.layouts ||= {})._CTX = lay; emit('render');
+  try { await api('setLayout', { tag: '_CTX', layout: lay }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
 // ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
-export const META_KEYS = ['Status', 'Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk'];
+export const META_KEYS = ['Status', 'Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk', 'Person', 'Fokus', 'Viktig', 'Brådskande', 'Blockerar'];
 const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
 export const isMetaLine = l => META_RE.test(l);
-/* Status (dec 2026): en uppgift har ! Status, # Projekt och @ Person. Status sparas som raden "Status: Fokus" i anteckningen.
-   Statusarna går att döpa om, färga, lägga till och flytta (layout _TASKS.statuses). Uppgifter i listan "Väntar på" räknas som Väntar på. */
+/* Status (jan 2027, Mathias uppgiftssystem): en uppgift har exakt en status, utan status ligger den i Inkorg. Sparas som raden "Status: Nästa".
+   Fokus är inte längre en status utan dagens val av högst tre (raden "Fokus: ÅÅÅÅ-MM-DD"). Svara är en kontext. Planerad är en uppgift med datum.
+   Uppgifter med de gamla namnen skrivs inte om, de läses via STATUS_ALIAS. Namn, färg och ordning sparas i layout _TASKS.statuses. */
 export const STATUS_DEF = [
-  { id: 'fokus', name: 'Fokus', col: '#FF5B45', hint: 'Viktigt och brådskande – det du gör nu' },
-  { id: 'nasta', name: 'Nästa', col: '#2F6BFF', hint: 'Nästa konkreta steg när det finns tid' },
-  { id: 'planerad', name: 'Planerad', col: '#FF2D78', hint: 'Har fått en dag eller ett tidsblock' },
-  { id: 'svara', name: 'Svara', col: '#FF9F0A', hint: 'Någon väntar på svar från dig' },
-  { id: 'delegerad', name: 'Delegerad', col: '#B14BF4', hint: 'Lämnad till någon, du följer upp' },
-  { id: 'vantar', name: 'Väntar på', col: '#5856D6', hint: 'Blockerad tills något händer' },
-  { id: 'framtid', name: 'Framtiden', col: '#8A8A92', hint: 'Någon gång, kanske' },
+  { id: 'planera', name: 'Planera', col: '#B8357A', hint: 'Behöver tänkas igenom eller delas upp' },
+  { id: 'nasta', name: 'Nästa', col: '#2457D6', hint: 'Ett konkret steg som går att göra nu' },
+  { id: 'pagar', name: 'Pågående', col: '#0B8457', hint: 'Du har börjat men är inte klar, högst tre samtidigt' },
+  { id: 'delegerad', name: 'Delegerat', col: '#8A2FC4', hint: 'Någon annan gör, du ansvarar och följer upp' },
+  { id: 'vantar', name: 'Väntar på', col: '#B06A00', hint: 'Du behöver något av någon för att komma vidare' },
+  { id: 'framtid', name: 'Någon gång', col: '#77777E', hint: 'Inget åtagande, syns i veckogenomgången' },
 ];
-export const statuses = () => { const s = S.data?.layouts?._TASKS?.statuses; return Array.isArray(s) && s.length ? s : STATUS_DEF; };
+export const STATUS_ALIAS = { fokus: 'nasta', planerad: 'nasta', svara: 'nasta', kontakta: 'nasta', delegerad: 'delegerad', delegerat: 'delegerad', framtiden: 'framtid', someday: 'framtid', 'någon gång': 'framtid', 'pågår': 'pagar' };
+const OLD_ST = new Set(['fokus', 'planerad', 'svara']);
+let _stSrc = null, _st = STATUS_DEF;
+export const statuses = () => {
+  const s = S.data?.layouts?._TASKS?.statuses;
+  if (!Array.isArray(s) || !s.length) return STATUS_DEF;
+  if (s === _stSrc) return _st;
+  _stSrc = s;
+  // Sparad före bytet: de nya sex gäller, egna statusar som Mathias lagt till ligger kvar sist.
+  return (_st = s.some(x => OLD_ST.has(x.id)) ? [...STATUS_DEF, ...s.filter(x => !OLD_ST.has(x.id) && !STATUS_DEF.some(d => d.id === x.id))] : s);
+};
+const findStatus = v => { const ss = statuses(), a = STATUS_ALIAS[v]; return ss.find(x => x.name.toLowerCase() === v || x.id === v) || (a && ss.find(x => x.id === a)) || null; };
 export function statusOf(t) {
-  const ss = statuses(), v = (metaLine(t, 'Status') || '').toLowerCase();
-  if (v) { const s = ss.find(x => x.name.toLowerCase() === v || x.id === v); if (s) return s; }
-  if (/^\s*Delegerad:/mi.test(t?.notes || '')) { const s = ss.find(x => x.id === 'delegerad'); if (s) return s; }
-  if (t?.waiting) return ss.find(x => x.id === 'vantar') || null;
+  const v = (metaLine(t, 'Status') || '').toLowerCase();
+  if (v) { const s = findStatus(v); if (s) return s; }
+  if (/^\s*Delegerad:/mi.test(t?.notes || '')) { const s = findStatus('delegerad'); if (s) return s; }
+  if (t?.waiting) return findStatus('vantar');
   return statusOfList(t?.list);
 }
-/** Listor som heter som en status (SVARA, FOKUS) ger uppgiften den statusen om ingen annan är satt. */
-export const statusOfList = list => { const n = cleanName(list || '').trim().toLowerCase(); return n ? statuses().find(x => x.name.toLowerCase() === n || x.id === n) || null : null; };
+/** Listor som heter som en status (PLANERA, FOKUS) ger uppgiften den statusen om ingen annan är satt. */
+export const statusOfList = list => { const n = cleanName(list || '').trim().toLowerCase(); return n ? findStatus(n) : null; };
+/** Byter statusraden. Den gamla statusen Svara blir kvar som kontext. */
+export const setStatusLine = (notes, name) => {
+  if (/^\s*Status:\s*Svara\s*$/mi.test(notes || '')) { const c = ctxOf({ notes }); notes = setCtxLine(setMetaLine(notes, 'Status', ''), c); }
+  return setMetaLine(notes, 'Status', name || '');
+};
+/* ---------- Fokus, viktig, brådskande och blockerar ---------- */
+export const FOCUS_MAX = 3;
+export const inFocus = (t, day = todayStr()) => metaLine(t, 'Fokus').slice(0, 10) === day;
+export const blocks = t => { const v = metaLine(t, 'Blockerar'); return !!v && !/^nej/i.test(v); };
+export const isWorkday = d => d.getDay() % 6 !== 0 && !holidayOn(ymd(d))?.red;
+/** n arbetsdagar framåt (helger och röda dagar räknas inte). */
+export function addWorkdays(d, n) { let x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); while (n > 0) { x = addDays(x, 1); if (isWorkday(x)) n--; } return x; }
+export function workdaysSince(iso, now = new Date()) { let x = new Date(iso), n = 0; x = new Date(x.getFullYear(), x.getMonth(), x.getDate()); const end = ymd(now); while (ymd(x) < end && n < 99) { x = addDays(x, 1); if (isWorkday(x)) n++; } return n; }
+const own = (t, k) => { const v = metaLine(t, k); return /^ja/i.test(v) ? true : /^nej/i.test(v) ? false : null; };
+/** Brådskande räknas ut på nytt varje dag: inom tre arbetsdagar eller blockerar någon. Det Mathias själv ändrat gäller före. */
+export function urgency(t) {
+  const o = own(t, 'Brådskande'), b = blocks(t), d = [deadlineOf(t), t?.due].filter(Boolean).sort()[0];
+  const near = !!d && d <= ymd(addWorkdays(new Date(), 3)), sug = b || near;
+  return { on: o ?? sug, own: o !== null, sug, why: b ? 'blockerar någon' : near ? (d < todayStr() ? 'försenad' : 'inom tre arbetsdagar') : d ? 'mer än tre arbetsdagar kvar' : 'inget datum' };
+}
+/** Viktig: eget val, annars Claudes förslag (layout _VIKTIG), annars KC:s egen gissning ur det som står på uppgiften. */
+export function importance(t) {
+  const o = own(t, 'Viktig'), c = (S.data?.layouts?._VIKTIG?.t || {})[t?.id];
+  const dl = deadlineOf(t), shoot = (t?.tags || []).map(g => cfgProject(g)).find(p => (p?.shootDays || []).some(x => x.date >= todayStr() && x.date <= ymd(addDays(new Date(), 42))));
+  const sug = c ? c.v : flagOf(t) || prioOf(t) === 3 || blocks(t) || !!dl || !!shoot;
+  const why = c ? c.why || 'Claudes förslag' : flagOf(t) ? 'flaggad' : prioOf(t) === 3 ? 'hög prioritet' : blocks(t) ? 'blockerar någon' : dl ? 'har en deadline' : shoot ? 'inspelningen är nära' : 'inget talar för det';
+  return { on: o ?? sug, own: o !== null, sug, why };
+}
+export const isImportant = t => importance(t).on;
+export const isUrgent = t => urgency(t).on;
+/** Eisenhower: 0 Gör nu, 1 Avsätt tid, 2 Gör snabbt, 3 Ompröva. */
+export const QUAD = ['Gör nu', 'Avsätt tid', 'Gör snabbt', 'Ompröva'];
+export const quadOf = t => (isImportant(t) ? 0 : 2) + (isUrgent(t) ? 0 : 1);
 /** Inkorgen för nya uppgifter: i det läge man är i (jobb eller privat), annars den första. */
 export const inboxFor = () => { const l = (S.data?.taskLists || []).filter(x => /INBOX|inkorg/i.test(x.title)); return l.find(x => x.mode === S.mode && x._src !== 'apple') || l.find(x => x._src === 'jobb') || l[0] || null; };
 /** "!fok" → den status som heter så eller börjar så (snabbtillägg). */
-export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || null; };
+export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || findStatus(q); };
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
 export const setMetaLine = (notes, key, val) => { const rest = String(notes || '').split('\n').filter(l => !new RegExp('^\\s*' + key + '\\s*:', 'i').test(l)); while (rest.length && !rest[rest.length - 1].trim()) rest.pop(); return (val ? [...rest, `${key}: ${val}`] : rest).join('\n'); };
 /** Anteckningens egen text (utan egenskapsrader) – och tillbaka igen med raderna kvar. */
