@@ -1,6 +1,6 @@
 /* KC – gemensamma byggstenar: rader, sektioner, redigerare för uppgifter och händelser, snabbinmatning. */
 import {
-  SET_SYNC_KEYS, pushSets, PEOPLE_SYNC_KEYS, pushPeople, calPrefs, calPrefKey, setCalOrder, calColorOf, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
+  SET_SYNC_KEYS, pushSets, PEOPLE_SYNC_KEYS, pushPeople, calPrefs, calPrefKey, setCalOrder, calColorOf, evColor, S, api, refresh, emit, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, dayLabel, DAYS,
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
@@ -349,7 +349,7 @@ export function openEvent(id, start, preset = {}) {
   $('#eCal').innerHTML = evCalOptions();
   { const oc = orderedCals(), first = oc.find(c => c.mode === S.mode) || oc[0]; if (first) $('#eCal').value = first.id; }
   calDot();
-  $('#eCals').innerHTML = isNew ? '' : `<span class="ev-calname"><i style="background:${esc(e.color || (S.data?.calendars || []).find(c => c.id === e.calId)?.color || 'var(--ink-3)')}"></i>${esc(e.cal || '')}</span>`;
+  $('#eCals').innerHTML = isNew ? '' : `<span class="ev-calname"><i style="background:${evColor(e)}"></i>${esc(e.cal || '')}</span>`;
   $$('#evForm .enew').forEach(x => x.hidden = !isNew);
   $('#eOpts').open = true; $('#eParse').innerHTML = ''; EVP = null;
   $$('#evForm [data-touched]').forEach(x => delete x.dataset.touched);
@@ -515,7 +515,7 @@ function calOrderDlg() {
 }
 function calChips() {
   const cals = S.data?.writableCalendars || [], cur = $('#eCal').value;
-  const col = c => c.color || (S.data?.calendars || []).find(x => x.id === c.id)?.color || 'var(--ink-3)';
+  const col = calColorOf;
   return cals.map(c => `<button type="button" class="ev-cal ${c.id === cur ? 'on' : ''}" data-ecal="${esc(c.id)}" style="--cc:${esc(col(c))}"><i></i>${esc(cleanName(c.name || c.summary || ''))}</button>`).join('');
 }
 function recentPlaces() {

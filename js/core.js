@@ -346,7 +346,20 @@ const TAG_COLORS = ['#2F6BFF', '#B14BF4', '#00B386', '#FF9F0A', '#FF2D78', '#00A
 /** Egen projektfärg (layout _PCOL, väljs på projektsidan) går före den automatiska. */
 export const setTagColor = async (tag, col) => { const l = { ...((S.data?.layouts || {})._PCOL || {}) }; if (col) l[tag] = col; else delete l[tag]; (S.data.layouts ||= {})._PCOL = l; emit('render'); try { await api('setLayout', { tag: '_PCOL', layout: l }, true); } catch { toast('Kunde inte spara färgen'); } };
 export const PICK_COLORS = ['#2F6BFF', '#5856D6', '#B14BF4', '#FF2D78', '#FF5B45', '#FF9F0A', '#E5B800', '#5DB300', '#00B386', '#00A3C4', '#8E6A4F', '#6E6E76'];
-export const tagColor = t => { const own = S.data?.layouts?._PCOL?.[String(t).toUpperCase()]; if (own) return own; let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
+/* Automatisk färg ur namnet. Krockar två projekt får det senare i registret nästa lediga, så att två projekt inte ser likadana ut. */
+const hashCol = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; };
+let PF = { p: null, o: null, m: {} };
+function projFarg(t) {
+  const p = S.data?.projects, o = S.data?.layouts?._PCOL;
+  if (PF.p !== p || PF.o !== o) {
+    const m = {}, upp = new Set(Object.values(o || {}).map(c => String(c).toUpperCase())), sen = [];
+    (p || []).forEach(x => { const k = String(x.tag || '').toUpperCase(); if (!k || o?.[k] || m[k]) return; const c = hashCol(x.tag); if (upp.has(c)) sen.push([k, c]); else { upp.add(c); m[k] = c; } });
+    sen.forEach(([k, c]) => { const ny = [...TAG_COLORS, '#FF5B45', '#8E6A4F', '#E5B800'].find(x => !upp.has(x)) || c; upp.add(ny); m[k] = ny; });
+    PF = { p, o, m };
+  }
+  return PF.m[t];
+}
+export const tagColor = t => { const k = String(t).toUpperCase(); return S.data?.layouts?._PCOL?.[k] || projFarg(k) || hashCol(t); };
 // ---------- kalendrarnas färg och ordning (egna val i KC – Google och Apple ändras inte) ----------
 // Jobbkalendrar sparas på jobbkontot (_KCAL), privata på det privata kontot (_KCALP) och annars bara på enheten.
 // Apple-kalendrar känns igen på namn (deras id skiljer sig mellan Mac och iPhone).
@@ -355,7 +368,7 @@ const KLOC = () => store.get('pref_kcal_local', {});
 export function calPrefs() {
   const L = S.data?.layouts || {}, a = L._KCAL || {}, b = L._KCALP || {}, l = KLOC();
   const order = (l.order && l.order.length) ? l.order : [...(a.order || []), ...(b.order || [])];
-  return { colors: { ...(a.colors || {}), ...(b.colors || {}), ...(l.colors || {}) }, order };
+  return { colors: { ...(a.egna || {}), ...(b.egna || {}), ...(l.egna || {}) }, order };
 }
 const calTarget = c => c?._src === 'jobb' || (!c?._src && c?.mode !== 'privat') ? 'jobb' : sources().some(s => s.id === 'privat') ? 'privat' : 'local';
 async function writeCal(target, fn) {
@@ -365,8 +378,8 @@ async function writeCal(target, fn) {
 }
 export function setCalColor(c, color) {
   const k = calPrefKey(c);
-  writeCal(calTarget(c), p => { p.colors = { ...(p.colors || {}) }; if (color) p.colors[k] = color; else delete p.colors[k]; });
-  if (!color) { const l = KLOC(); if (l.colors) { delete l.colors[k]; store.set('pref_kcal_local', l); } }
+  writeCal(calTarget(c), p => { p.egna = { ...(p.egna || {}) }; if (color) p.egna[k] = color; else delete p.egna[k]; });
+  if (!color) { const l = KLOC(); if (l.egna) { delete l.egna[k]; store.set('pref_kcal_local', l); } }
   emit('render');
 }
 export function setCalOrder(cals) {
@@ -375,10 +388,22 @@ export function setCalOrder(cals) {
   ['jobb', 'privat'].forEach(t => { const ks = cals.filter(c => calTarget(c) === t).map(calPrefKey); if (ks.length && sources().some(s => s.id === t)) { const tag = t === 'jobb' ? '_KCAL' : '_KCALP'; const cur = { colors: {}, ...((S.data.layouts ||= {})[tag] || {}), order: ks }; S.data.layouts[tag] = cur; api('setLayout', { tag, layout: cur }, true, t).catch(() => {}); } });
   emit('render');
 }
-/** Kalenderns färg: eget val i KC, annars kalenderns egen (Google/Apple), annars en fast färg per namn. */
-export const calColorOf = c => { if (!c) return tagColor('kal:'); const o = typeof c === 'object' ? c : (S.data?.calendars || []).find(x => x.id === c || x.name === c) || { id: c, name: c }; return calPrefs().colors[calPrefKey(o)] || o.color || tagColor('kal:' + (o.name || o.id || '')); };
-/** Händelsens färg: projektets tagg om den har en, annars kalenderns färg (samma överallt i KC). */
-export const evColor = e => { const t = (e.tags || []).find(x => !isDateTag(x) && x !== '#PRIVAT'); if (t) return tagColor(t); const k = (S.data?.calendars || []).find(x => (e.calId && x.id === e.calId) || x.name === e.cal); return k ? calColorOf(k) : (calPrefs().colors[e.calId || ''] || e.color || tagColor('kal:' + (e.cal || ''))); };
+/* Googles API svarar alltid med de gamla färgerna (Classic), men Google Kalender visar de nya (Modern). Samma 24 färger, i par. */
+const GOOGLE_NY = Object.fromEntries(('ac725e795548 d06b64e67c73 f83a22d50000 fa573cf4511e ff7537ef6c00 ffad46f09300 42d692009688 16a7650b8043 7bd1487cb342 b3dc6cc0ca33 fbe983e4c441 fad165f6bf26 92e1c033b679 9fe1e7039be5 '
+  + '9fc6e74285f4 4986e73f51b5 9a9cff7986cb b99affb39ddb c2c2c2616161 cabdbfa79b8e cca6acad1457 f691b2d81b60 cd74e68e24aa a47ae29e69af').split(' ').map(x => ['#' + x.slice(0, 6), '#' + x.slice(6).toUpperCase()]));
+/** Kalenderns färg (Mathias 2027-01-02): samma som i Google för Googles kalendrar och samma som i Apple för iCloud.
+    En färg som valts i KC (egna) går före; valen från 2026 (colors) används inte längre. */
+export const calColorOf = c => {
+  if (!c) return tagColor('kal:');
+  const alla = S.data?.calendars || [], id = typeof c === 'object' ? c.id : c;
+  const o = alla.find(x => x.id === id) || alla.find(x => x.name === (c.name || id)) || (typeof c === 'object' ? c : { id: c, name: c });
+  const kalla = o.color || c.color || '';
+  return calPrefs().colors[calPrefKey(o)] || (o._src === 'apple' ? kalla : GOOGLE_NY[kalla.toLowerCase()] || kalla) || tagColor('kal:' + (o.name || o.id || ''));
+};
+/** Händelsens färg är alltid kalenderns, samma överallt i KC. Projektet syns som bricka, inte som färg på händelsen. */
+export const evColor = e => calColorOf({ id: e.calId || '', name: e.cal || '', color: e.color || '', _src: e._src });
+/** Vit eller mörk text, det som går att läsa på färgen. */
+export const inkOn = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#FFFFFF'; const l = [0, 2, 4].reduce((a, i, k) => { let v = parseInt(m[1].slice(i, i + 2), 16) / 255; v = v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return a + v * [.2126, .7152, .0722][k]; }, 0); return l > .32 ? '#1C1C20' : '#FFFFFF'; };
 export const ctx = { hideTag: null };   // projektets egen tagg visas inte inne i projektet
 // Taggar är spans (inte länkar) så att de kan ligga inuti klickbara rader; main.js navigerar vid klick.
 export const tagHtml = tags => (tags || []).filter(t => !isDateTag(t) && t !== '#PRIVAT' && t !== ctx.hideTag).map(t => `<span class="tag" data-tag="${esc(t)}" style="--tc:${tagColor(t)}">${esc(t.slice(1))}</span>`).join('');

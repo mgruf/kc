@@ -1,0 +1,118 @@
+/* =====================================================================
+   KC – kalenderns färger och händelserutan (jan 2027, Mathias: "väldigt dov och deppig").
+   Vit botten (mörkt läge: lugn mörk), händelserna fyllda med kalenderns färg i Google eller Apple.
+   --tc = kalenderns färg, --ti = text som går att läsa på den (inkOn i core.js). Laddas efter mac.css.
+   ===================================================================== */
+:root { --kv: #FFFFFF; --kv-bd: rgba(20,20,40,.10); --kv-l: rgba(20,20,40,.075); --kv-we: #F7F8FB; --kv-nu: #F03E3E; --kv-idag: #FFF6F4; }
+:root:where(.dark) { --kv: #18181C; --kv-bd: rgba(255,255,255,.10); --kv-l: rgba(255,255,255,.07); --kv-we: #131316; --kv-nu: #FF5A52; --kv-idag: #241C1E; }
+
+@media (min-width: 900px) {
+  /* ---------- rutnätet ---------- */
+  :root.v3 .v-kalender .kgrid, :root.v3 .v-kalender .kmonth { background: var(--kv) !important; border: 1px solid var(--kv-bd) !important; border-radius: 14px !important; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px rgba(40,50,90,.07) !important; overflow: hidden; }
+  :root.v3.dark .v-kalender .kgrid, :root.v3.dark .v-kalender .kmonth { box-shadow: none !important; }
+  :root.v3 .v-kalender .khead { border-bottom: 0 !important; }
+  :root.v3 .v-kalender .kallday { position: relative; row-gap: 3px; padding-bottom: 6px; border-bottom: 1px solid var(--kv-bd) !important; }
+  :root.v3 .v-kalender .kallday .kgut { grid-column: 1; grid-row: 1; padding-top: 4px; }
+  :root.v3 .v-kalender .kac { min-height: 22px; margin-bottom: -6px; padding: 0; }
+  :root.v3 .v-kalender :is(.kdh, .kac, .kcol) { border-left: 1px solid var(--kv-l) !important; }
+  :root.v3 .v-kalender .kcols { background-image: repeating-linear-gradient(to bottom, var(--kv-l) 0 1px, transparent 1px 48px); }
+  :root.v3 .v-kalender .kgrid .kcol.we { background: var(--kv-we) !important; }
+  :root.v3 .v-kalender .kwrap.vecka :is(.kcol, .kac, .kdh).today { background: var(--kv-idag) !important; }
+  :root.v3 .v-kalender .kdh { padding: 10px 10px 8px; }
+  :root.v3 .v-kalender .kdh .wd { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+  :root.v3 .v-kalender .kdh.today .kdn, :root.v3 .v-kalender .kmc.today .kmd b { background: var(--kv-nu); color: #fff; }
+  :root.v3 .v-kalender .know { border-top: 2px solid var(--kv-nu); }
+  :root.v3 .v-kalender .know::before { background: var(--kv-nu); width: 9px; height: 9px; left: -5px; top: -5.5px; }
+
+  /* ---------- händelser: fyllda ---------- */
+  :root.v3 .v-kalender .kev.item { padding: 4px 7px; border-radius: 7px; background: var(--tc); color: var(--ti); box-shadow: 0 0 0 1px var(--kv); }
+  :root.v3 .v-kalender .kev .kt { color: var(--ti); font-size: 12.5px; font-weight: 650; line-height: 1.3; }
+  :root.v3 .v-kalender .kev:not(.short) .kt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  :root.v3 .v-kalender .kev .km { color: var(--ti); font-size: 11.5px; font-weight: 500; opacity: .92; }
+  :root.v3 .v-kalender .kev.short { padding: 1px 7px; }
+  :root.v3 .v-kalender .kev.short .kt { font-size: 11.5px; }
+  :root.v3 .v-kalender .kev.can:hover, :root.v3 .v-kalender .kad.item:hover { background: color-mix(in srgb, var(--tc) 90%, #000); }
+  /* det som varit: samma färg, ljusare, texten går fortfarande att läsa */
+  :root.v3 .v-kalender .kev.past { opacity: 1; background: color-mix(in srgb, var(--tc) 26%, var(--kv)); }
+  :root.v3 .v-kalender .kev.past :is(.kt, .km) { color: color-mix(in srgb, var(--tc) 30%, var(--ink)); }
+  /* Kalender-setet väljer redan vad som visas, så jobb och privat har samma styrka här. */
+  :root.v3 .v-kalender :is(.kev.item, .kad.item, .kml, .kagev).dim { opacity: 1; }
+  :root.v3 .v-kalender .kres::after { background: var(--ti); opacity: 0; }
+  :root.v3 .v-kalender .kev:hover .kres::after { opacity: .7; }
+  :root.v3 .v-kalender .kcopies { background: color-mix(in srgb, var(--ti) 22%, transparent); color: inherit; }
+  .v-kalender .kev .km:has(.kpj) { display: flex; align-items: center; gap: 6px; opacity: 1 !important; }
+  .kpj { flex: none; padding: 0 5px; border-radius: 5px; background: var(--kv); color: var(--ink); font-size: 10.5px; line-height: 16px; font-weight: 700; font-style: normal; }
+  .kpj::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 2px; background: var(--pc); vertical-align: 1px; }
+  :root.v3 .v-kalender .vald { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 5 !important; }
+
+  /* heldagar */
+  :root.v3 .v-kalender .kad { align-self: start; margin: 0 3px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 1; }
+  :root.v3 .v-kalender .kad:is(.item, .shoot) { background: var(--tc); color: var(--ti); box-shadow: none; }
+  :root.v3 .v-kalender .kad.fran { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+  :root.v3 .v-kalender .kad.till { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+  :root.v3 .v-kalender .kad.holi { border: 0; padding-left: 8px; }
+  :root.v3 .v-kalender .kad.holi.red { background: color-mix(in srgb, var(--kv-nu) 12%, var(--kv)); color: color-mix(in srgb, var(--kv-nu) 82%, var(--ink)); }
+  :root.v3 .v-kalender .kad.bday { display: flex; align-items: center; gap: 5px; color: var(--ink-2); }
+
+  /* månad */
+  :root.v3 .v-kalender :is(.kmc, .kmh, .kmw) { border-color: var(--kv-l) !important; }
+  :root.v3 .v-kalender .kmh { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+  :root.v3 .v-kalender .kmc.we { background: var(--kv-we); }
+  :root.v3 .v-kalender .kmc.today { background: var(--kv-idag); }
+  :root.v3 .v-kalender .kml:not(.more):not(.holi) { display: block; padding: 2px 6px; border-radius: 5px; font-size: 11.5px; font-weight: 550; color: var(--ink); background: transparent; box-shadow: none; }
+  :root.v3 .v-kalender .kml:not(.more):not(.holi):not(.ad):not(.shoot)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--tc); }
+  :root.v3 .v-kalender .kml span { color: var(--ink-3); }
+  :root.v3 .v-kalender .kml:is(.ad, .shoot):not(.holi) { background: var(--tc); color: var(--ti, #fff); font-weight: 650; }
+  :root.v3 .v-kalender .kml.holi { box-shadow: none; }
+}
+
+/* ---------- händelserutan ---------- */
+:root.v3 .kdetail.hd { width: 372px; padding: 0; border: 1px solid var(--kv-bd); border-radius: 18px; background: var(--kv) !important; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--ink); box-shadow: 0 2px 6px rgba(20,20,40,.08), 0 28px 70px rgba(30,40,80,.26); font-size: 14px; line-height: 1.45; }
+:root.v3.dark .kdetail.hd { background: #222227 !important; box-shadow: 0 30px 80px rgba(0,0,0,.65); }
+.hd header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0 18px; }
+.hd .hd-kal { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd .hd-kal i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--tc); }
+.hd .hd-pj { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--chip); font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.hd .hd-pj::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--pc); }
+.hd .hd-x { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ctl); color: var(--ink-3); }
+.hd .hd-x:hover { color: var(--ink); background: var(--sel); }
+:root.v3 .hd h3 { margin: 6px 18px 0; font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.22; overflow-wrap: anywhere; }
+.hd .hd-nar { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; margin: 12px 18px 0; padding: 11px 14px 11px 16px; border-radius: 12px; background: color-mix(in srgb, var(--tc) 15%, var(--kv)); box-shadow: inset 4px 0 0 var(--tc); overflow: hidden; font-variant-numeric: tabular-nums; }
+.hd .hd-nar b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.hd .hd-nar small { font-size: 13px; color: var(--ink-2); text-align: right; }
+.hd .hd-nar span { grid-row: 2; grid-column: 1 / -1; font-size: 13.5px; color: var(--ink-2); }
+.hd .hd-join { display: flex; gap: 6px; margin: 10px 18px 0; }
+.hd .hd-j { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 11px; background: var(--inv); color: var(--inv-ink); font-weight: 650; }
+.hd .hd-join button { min-width: 112px; height: 38px; padding: 0 12px; font-size: 13.5px; font-weight: 600; border-radius: 11px; background: var(--ctl); box-shadow: inset 0 0 0 1px var(--chip-bd); color: var(--ink-2); }
+.hd .hd-join button:hover { background: var(--sel); }
+.hd .hd-svar { display: flex; gap: 2px; margin: 10px 18px 0; padding: 3px; border-radius: 11px; background: var(--chip); }
+.hd .hd-svar button { flex: 1; height: 32px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.hd .hd-svar button:hover { color: var(--ink); }
+.hd .hd-svar button.on { background: var(--kv); color: var(--ink); box-shadow: 0 1px 3px rgba(20,20,40,.18); }
+:root.dark .hd .hd-svar button.on { background: #4A4A52; }
+.hd .hd-rader { margin: 14px 18px 0; display: grid; gap: 13px; }
+.hd .hd-rader > div:empty { display: none; }
+.hd .hd-r { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 11px; }
+.hd .hd-r > svg { margin-top: 2px; color: var(--ink-3); }
+.hd .hd-r p { margin: 0; overflow-wrap: anywhere; }
+.hd .hd-r nav { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
+.hd .hd-r a { color: var(--unread); font-size: 13px; }
+.hd .hd-besk a { font-size: inherit; }
+.hd .hd-r a:hover { text-decoration: underline; }
+.hd .hd-vant { color: var(--ink-3); }
+.hd .hd-folk ul { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 6px; }
+.hd .hd-folk li { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.hd .hd-folk li b { flex: 1; min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd .hd-folk li small { font-size: 12.5px; color: var(--ink-3); }
+.hd .hd-folk li.r-accepted small:not(.org) { color: #1F8A4C; } :root.dark .hd .hd-folk li.r-accepted small:not(.org) { color: #5BD08A; }
+.hd .hd-folk li.r-declined b { text-decoration: line-through; color: var(--ink-3); }
+.hd .hd-av { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 10px; font-weight: 700; background: color-mix(in srgb, var(--ac) 20%, var(--kv)); color: color-mix(in srgb, var(--ac) 62%, var(--ink)); }
+.hd .hd-folk summary { margin-top: 7px; font-size: 13px; color: var(--ink-3); cursor: pointer; }
+.hd .hd-besk { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 210px; overflow-y: auto; color: var(--ink-2); }
+.hd footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; margin-top: 16px; padding: 10px 12px 12px 18px; border-top: 1px solid var(--kv-l); background: inherit; }
+.hd footer span { flex: 1; }
+.hd .hd-red { height: 34px; padding: 0 16px; border-radius: 10px; background: var(--ctl); box-shadow: inset 0 0 0 1px var(--chip-bd); font-weight: 650; }
+.hd .hd-ik { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-2); }
+.hd .hd-red:hover, .hd .hd-ik:hover { background: var(--sel); }
+.hd :is(a, button, summary):focus-visible { outline: 2px solid var(--unread); outline-offset: 2px; }
+@media (max-width: 899px) { :root.v3 .kdetail.hd.sheet { width: auto; } }

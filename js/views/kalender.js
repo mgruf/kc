@@ -1,10 +1,10 @@
 /* KC – kalendern, byggd som Sikt: dag, vecka, månad och agenda; kalenderset; ihopslagning av dubbletter;
    snabbinmatning på svenska; snabbblock; dra-för-att-skapa; hitta tid; dölj helger; detaljpanel med karta och Anslut.
    Dra uppgifter in som tidsblock, dra händelser till ny tid, dra nederkanten för längd. */
-import { shortUrl } from '../meet.js';
+import { openDetail, closeDetail } from './handelse.js';
 import {
   hiddenCals, S, api, emit, go, $, $$, esc, toast, ymd, parseYmd, addDays, todayStr, hhmm, shortDate, DAYS, MONTHS, week, monday,
-  events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, afterPress, WX, isFire, isLate, refresh, gcalLink, claudeUrl, tagHtml, calColorOf, calPrefs, calPrefKey, setCalColor, setCalOrder,
+  events, allEventsRaw, pullSets, joinChip, holidayOn, wxGlyph, effSet, pickSet, autoOn, autoSet, projects, cfgProjects, tagColor, isDateTag, cleanTitle, modeCls, visible, ensureRange, afterPress, WX, isFire, isLate, refresh, tagHtml, calColorOf, evColor, inkOn, calPrefs, calPrefKey, setCalColor, setCalOrder,
 } from '../core.js';
 import { icon } from '../icons.js';
 import { taskRow, section, timeBlock, moveEvent, openEvent, seg, empty, pref, setPref } from '../ui.js';
@@ -126,7 +126,10 @@ const birthdaysOn = s => (S.data?.birthdays || []).filter(b => b.date === s);
 const shootOn = s => cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).filter(x => x.date === s).map(x => ({ p, x })));
 const weatherOn = s => (S.weather?.days || []).find(w => w.date === s);
 const tagOf = e => (e.tags || []).find(t => !isDateTag(t) && t !== '#PRIVAT');
-const edge = e => { const t = tagOf(e); return t ? tagColor(t) : calColor(e.cal); };
+const edge = evColor;
+const stil = e => { const c = edge(e); return `--tc:${c};--ti:${inkOn(c)}`; };
+/** Projektet som liten bricka i händelsen. */
+const bricka = e => { const t = tagOf(e); return t ? `<em class="kpj" style="--pc:${tagColor(t)}">${esc(t.slice(1))}</em>` : ''; };
 const badge = e => e._copies ? `<span class="kcopies" title="Finns i ${esc(e._cals.join(', '))}">${e._cals.length}</span>` : '';
 
 /** Lägger överlappande händelser sida vid sida. */
@@ -300,7 +303,7 @@ function colorPop(btn) {
   const c = calendars().find(x => x.id === btn.dataset.kcolor); if (!c) return;
   const cur = calColor(c), own = !!calPrefs().colors[calPrefKey(c)];
   const pop = document.createElement('div'); pop.className = 'kcolpop';
-  pop.innerHTML = `<div class="kcp-g">${SWATCH.map(h => `<button style="--tc:${h}" data-kpick="${h}" class="${cur.toLowerCase() === h.toLowerCase() ? 'on' : ''}" aria-label="${h}"></button>`).join('')}</div><label class="kcp-own">Egen färg<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#3A78D6'}"></label>${own ? '<button class="kcp-reset" data-kpick="">Kalenderns egen färg</button>' : ''}`;
+  pop.innerHTML = `<div class="kcp-g">${SWATCH.map(h => `<button style="--tc:${h}" data-kpick="${h}" class="${cur.toLowerCase() === h.toLowerCase() ? 'on' : ''}" aria-label="${h}"></button>`).join('')}</div><label class="kcp-own">Egen färg<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#3A78D6'}"></label>${own ? '<button class="kcp-reset" data-kpick="">Samma färg som i Google eller Apple</button>' : ''}`;
   document.body.appendChild(pop);
   const r = btn.getBoundingClientRect(); pop.style.left = Math.min(window.innerWidth - 216, r.left - 6) + 'px'; pop.style.top = Math.min(window.innerHeight - pop.offsetHeight - 10, r.bottom + 6) + 'px';
   const done = v => { pop.remove(); setCalColor(c, v); refreshPanels(); };
@@ -328,16 +331,18 @@ function dayHead(x) {
   </div>`;
 }
 
-function allDayCell(x) {
-  const s = ymd(x);
-  const hd = holidayOn(s);
-  const chips = [
-    ...(hd ? [`<div class="kad holi ${hd.red ? 'red' : ''}" title="${hd.red ? 'Helgdag' : 'Afton'}">${esc(hd.name)}</div>`] : []),
-    ...shootOn(s).map(({ p, x: sd }) => `<a class="kad shoot" style="--tc:${tagColor(p.tag)}" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}" title="${esc(p.name)} · inspelningsdag ${sd.day}${sd.hours ? ' · ' + esc(sd.hours) : ''}">Dag ${sd.day}${sd.note ? ' · ' + esc(sd.note) : ''}</a>`),
-    ...allDayOn(s).map(e => `<div class="item kad ${modeCls(e.mode)} ${e.pending ? 'pending' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}" title="${esc(e.title)}">${esc(cleanTitle(e.title))}${badge(e)}</div>`),
-    ...birthdaysOn(s).map(b => `<div class="kad bday" title="Fyller år">◦ ${esc(b.title)}</div>`),
-  ];
-  return `<div class="kac" data-date="${s}" data-allday="1">${chips.join('')}</div>`;
+/** Heldagar: en händelse över flera dagar är ett enda band. Inspelningsdagarna ligger dag för dag, för de har egna platser. */
+function allDayRow(days) {
+  const ds = days.map(ymd), band = [], rows = [];
+  const lagg = (a, b, html) => { let r = 0; while (rows[r]?.some(z => a <= z[1] && b >= z[0])) r++; (rows[r] ||= []).push([a, b]); band.push(html(`grid-column:${a + 2}/${b + 3};grid-row:${r + 1}`, ds[a])); };
+  const plats = (s, col) => `data-date="${s}" data-allday="1" style="${col}`;
+  ds.forEach((s, i) => { const hd = holidayOn(s); if (hd) lagg(i, i, (c, d) => `<div class="kad holi ${hd.red ? 'red' : ''}" ${plats(d, c)}" title="${hd.red ? 'Helgdag' : 'Afton'}">${esc(hd.name)}</div>`); });
+  ds.forEach((s, i) => shootOn(s).forEach(({ p, x: sd }) => lagg(i, i, (c, d) => `<a class="kad shoot" ${plats(d, c)};--tc:${tagColor(p.tag)};--ti:${inkOn(tagColor(p.tag))}" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}" title="${esc(p.name)} · inspelningsdag ${sd.day}${sd.hours ? ' · ' + esc(sd.hours) : ''}">Dag ${sd.day}${sd.note ? ' · ' + esc(sd.note) : ''}</a>`)));
+  const sett = new Map();
+  ds.forEach((s, i) => allDayOn(s).forEach(e => { const k = e.id + '|' + e.start, o = sett.get(k); if (o && o.b === i - 1) o.b = i; else if (!o) sett.set(k, { e, a: i, b: i }); }));
+  [...sett.values()].sort((x, y) => x.a - y.a || y.b - x.b).forEach(({ e, a, b }) => lagg(a, b, (c, d) => `<div class="item kad ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${e.start < ds[a] ? 'fran' : ''} ${ymd(addDays(parseYmd(e.end), -1)) > ds[b] ? 'till' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" ${plats(d, c)};${stil(e)}" title="${esc(e.title)}">${esc(cleanTitle(e.title))}${badge(e)}</div>`));
+  ds.forEach((s, i) => birthdaysOn(s).forEach(x => lagg(i, i, (c, d) => `<div class="kad bday" ${plats(d, c)}" title="Fyller år">${icon('gift', 12)}${esc(x.title)}</div>`)));
+  return ds.map((s, i) => `<div class="kac ${s === todayStr() ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1/${rows.length + 2}" data-date="${s}" data-allday="1"></div>`).join('') + band.join('');
 }
 
 function gridHtml(days) {
@@ -351,8 +356,8 @@ function gridHtml(days) {
       const can = e.writable && !e.recurring && !String(e.id).startsWith('tmp');
       const short = h < 34;
       return `<div class="item kev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${can ? 'can' : ''} ${short ? 'short' : ''} ${new Date(e.end) < now ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}"
-        style="top:${top}px;height:${h}px;left:calc(${col / n * 100}% + 2px);width:calc(${100 / n}% - 4px);--tc:${edge(e)}">
-        <div class="kt">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}</div>${short ? '' : `<div class="km">${hhmm(e.start)}–${hhmm(e.end)}${e.location ? ' · ' + esc(e.location) : ''}</div>`}
+        style="top:${top}px;height:${h}px;left:calc(${col / n * 100}% + 2px);width:calc(${100 / n}% - 4px);${stil(e)}">
+        <div class="kt">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}</div>${short ? '' : `<div class="km"><span>${hhmm(e.start)}–${hhmm(e.end)}</span>${bricka(e)}</div>${h > 62 && e.location ? `<div class="km">${esc(e.location)}</div>` : ''}`}
         ${can ? '<div class="kres" title="Dra för att ändra längd"></div>' : ''}</div>`;
     }).join('');
     const sl = (slots?.list || []).filter(z => z.date === s).map(z => `<button class="kslot" data-kslot="${s}|${z.a}|${z.b}" style="top:${z.a / 60 * H}px;height:${(z.b - z.a) / 60 * H - 2}px" title="Ledigt ${fmtMin(z.a)}–${fmtMin(z.b)} – klicka för att boka">${fmtMin(z.a)}<span> ledigt</span></button>`).join('');
@@ -361,7 +366,7 @@ function gridHtml(days) {
   }).join('');
   return `<div class="kgrid" style="--cols:${cols}">
     <div class="khead"><div class="kgut">v.${week(days[0])}</div>${days.map(dayHead).join('')}</div>
-    <div class="kallday"><div class="kgut">heldag</div>${days.map(allDayCell).join('')}</div>
+    <div class="kallday"><div class="kgut">heldag</div>${allDayRow(days)}</div>
     <div class="kscroll"><div class="kbody" style="height:${24 * H}px"><div class="khours">${hours}</div><div class="kcols">${colHtml}</div></div></div>
   </div>`;
 }
@@ -384,11 +389,11 @@ function agendaHtml(r) {
       <a class="kag-h" href="#/kalender/dag/${s}"><b>${x.getDate()}</b><span>${DAYS[x.getDay()]}${s === t ? ' · idag' : ''}</span>${(x.getDay() === 1 || x === r.days[0]) && !(r.strip && x === r.days[0]) ? `<em class="kag-wk">v.${week(x)}</em>` : ''}${hd ? `<em class="kag-holi">${esc(hd.name)}</em>` : ''}${w ? `<small>${wxGlyph(w.code)} ${Math.round(w.max)}° ${esc(WX(w.code))}</small>` : ''}</a>
       <div class="kag-b">
         ${sh.map(({ p, x: sd }) => `<a class="item" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${s}"><div class="time">Dag ${sd.day}</div><div class="main"><div class="title">${esc(sd.note || 'Inspelning')}<span class="tags">${tagHtml([p.tag])}</span></div><div class="sub">${esc(sd.hours || '')}</div></div></a>`).join('')}
-        ${all.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
+        ${all.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="${stil(e)}">
             <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
             <div class="sub">${e.allDay ? '' : span(e) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
         ${bd.map(b => `<div class="item kbday"><div class="time">${icon('gift', 14)}</div><div class="main"><div class="title">${esc(b.title)} fyller år</div></div></div>`).join('')}
-        ${timed.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="--tc:${edge(e)}">
+        ${timed.map(e => `<div class="item event kagev ${modeCls(e.mode)} ${e.pending ? 'pending' : ''} ${!e.allDay && new Date(e.end) < new Date() ? 'past' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" style="${stil(e)}">
             <div class="time">${e.allDay ? 'Heldag' : hhmm(e.start)}</div><div class="main"><div class="title">${esc(cleanTitle(e.title))}${badge(e)}${joinChip(e)}<span class="tags">${tagHtml(e.tags)}</span></div>
             <div class="sub">${e.allDay ? '' : span(e) + '<i class="sep">·</i>'}${esc(e._cals ? e._cals.join(', ') : e.cal)}${e.location ? '<i class="sep">·</i>' + esc(e.location) : ''}</div></div></div>`).join('')}
         ${sl.map(z => `<button class="item kslot-row" data-kslot="${s}|${z.a}|${z.b}"><div class="time">${fmtMin(z.a)}</div><div class="main"><div class="title">Ledigt ${fmtMin(z.a)}–${fmtMin(z.b)}</div><div class="sub">Klicka för att boka</div></div></button>`).join('')}
@@ -426,7 +431,7 @@ function mobMonth(r, date) {
   const cells = shown.map((x, i) => {
     const s = ymd(x);
     const list = [...allDayOn(s), ...timedOn(s)];
-    const dots = list.slice(0, 4).map(e => `<i style="--tc:${edge(e)}"></i>`).join('') + (shootOn(s).length ? `<i style="--tc:#D5352B"></i>` : '');
+    const dots = list.slice(0, 4).map(e => `<i style="${stil(e)}"></i>`).join('') + (shootOn(s).length ? `<i style="--tc:#D5352B"></i>` : '');
     const due = (S.data?.tasks || []).filter(visible).some(x2 => x2.due === s && !S.done[x2.id]);
     return (i % 7 === 0 ? `<div class="kmm-wk">${week(x)}</div>` : '') + `<button class="kmm-c ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${s === date ? 'sel' : ''}" data-kpick="${s}" aria-label="${x.getDate()} ${MONTHS[x.getMonth()]}"><b>${x.getDate()}</b><span class="kmm-d">${dots}${due ? '<i class="tk"></i>' : ''}</span></button>`;
   }).join('');
@@ -453,7 +458,7 @@ function monthHtml(r, date) {
       const lines = [
         ...(holidayOn(s) ? [`<div class="kml holi ${holidayOn(s).red ? 'red' : ''}">${esc(holidayOn(s).name)}</div>`] : []),
         ...shoot.map(({ p, x: sd }) => `<div class="kml shoot" style="--tc:${tagColor(p.tag)}">Dag ${sd.day}</div>`),
-        ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" title="${esc(e.title)}" style="--tc:${edge(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
+        ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" title="${esc(e.title)}" style="${stil(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
       ];
       const tasksDue = (S.data?.tasks || []).filter(visible).filter(x2 => x2.due === s && !S.done[x2.id]).length;
       return `<a class="kmc ${x.getMonth() !== r.month ? 'out' : ''} ${s === t ? 'today' : ''} ${isWE(x) ? 'we' : ''} ${holidayOn(s)?.red ? 'red' : ''}" href="#/kalender/dag/${s}" data-date="${s}" data-mday="1">
@@ -463,45 +468,6 @@ function monthHtml(r, date) {
   }
   return `<div class="kmonth" style="--mcols:${we ? 5 : 7}"><div class="kmw h"></div>${head}${cells}</div>`;
 }
-
-// ---------- detaljpanel ----------
-const CONF_RE = /https?:\/\/(?:[\w-]+\.)?(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com|[\w-]+\.webex\.com)\/[^\s<>"')]+/i;
-const confUrl = e => e.meet || ((e.location || '') + ' ' + (e.description || '')).match(CONF_RE)?.[0] || null;
-const mappable = s => { const x = String(s || '').trim().toLowerCase(); return x.length > 2 && !x.startsWith('http') && !x.startsWith('www.') && !CONF_RE.test(x); };
-const enc = s => encodeURIComponent(String(s).trim());
-const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-
-function openDetail(e, anchor) {
-  closeDetail();
-  const can = e.writable && !String(e.id).startsWith('tmp');
-  const conf = confUrl(e);
-  const when = e.allDay
-    ? (() => { const a = parseYmd(e.start), last = addDays(parseYmd(e.end), -1); return `${cap(DAYS[a.getDay()])} ${a.getDate()} ${MONTHS[a.getMonth()]}${ymd(last) > e.start ? ' – ' + shortDate(ymd(last)) : ''} · heldag`; })()
-    : (() => { const a = new Date(e.start); return `${cap(DAYS[a.getDay()])} ${a.getDate()} ${MONTHS[a.getMonth()]} · ${hhmm(e.start)}–${hhmm(e.end)}`; })();
-  const box = document.createElement('div');
-  box.className = 'kdetail';
-  box.innerHTML = `<div class="kd-bar" style="--tc:${edge(e)}"></div>
-    <div class="kd-h"><h3>${esc(cleanTitle(e.title))}</h3><button class="kd-x" data-kdclose aria-label="Stäng">×</button></div>
-    <div class="kd-when">${esc(when)}</div>
-    ${tagOf(e) ? `<div class="kd-tags">${tagHtml(e.tags)}</div>` : ''}
-    <div class="kd-cal">${esc(e._cals ? e._cals.join(' · ') : e.cal)}${e.recurring ? ' · återkommande' : ''}${!e.writable ? ' · läses bara' : ''}</div>
-    ${conf ? `<a class="btn solid kd-join" href="${esc(conf)}" target="_blank" rel="noopener">Anslut</a>
-    <div class="vlink"><a class="vlink-u" href="${esc(conf)}" target="_blank" rel="noopener">${esc(shortUrl(conf))}</a><button type="button" class="btn small" data-vcopy="${esc(conf)}">Kopiera länk</button></div>` : ''}
-    ${e.location ? `<div class="kd-loc"><div>${linkify(e.location)}</div>${mappable(e.location) ? `<div class="kd-maps"><a href="https://www.google.com/maps/search/?api=1&query=${enc(e.location)}" target="_blank" rel="noopener">Google Maps</a><a href="https://maps.apple.com/?q=${enc(e.location)}" target="_blank" rel="noopener">Apple Kartor</a><a href="https://www.google.com/maps/dir/?api=1&destination=${enc(e.location)}" target="_blank" rel="noopener">Vägbeskrivning</a></div>` : ''}</div>` : ''}
-    ${e.description ? `<div class="kd-desc">${linkify(e.description.slice(0, 1200))}</div>` : ''}
-    <div class="kd-act">${can ? '<button class="btn solid" data-kdedit>Redigera</button>' : '<button class="btn" data-kdedit>Visa</button>'}
-      ${e.calId ? `<a class="btn" href="${esc(gcalLink(e))}" target="_blank" rel="noopener">Google Kalender</a>` : ''}
-      <a class="btn" href="${claudeUrl('Kalenderhändelse: ' + e.title + ', ' + when + (e.location ? ', ' + e.location : '') + (e.description ? '\n' + e.description : ''))}" target="_blank" rel="noopener">Fråga Claude</a></div>`;
-  document.body.appendChild(box);
-  box._ev = e;
-  if (isDesk() && anchor) {
-    const r = anchor.getBoundingClientRect(), W = 340;
-    let left = r.right + 10; if (left + W > window.innerWidth - 12) left = Math.max(12, r.left - W - 10);
-    const top = Math.max(12, Math.min(r.top, window.innerHeight - box.offsetHeight - 12));
-    Object.assign(box.style, { left: left + 'px', top: top + 'px' });
-  } else box.classList.add('sheet');
-}
-function closeDetail() { $$('.kdetail').forEach(x => x.remove()); }
 
 // ---------- interaktion ----------
 const snapMin = m => Math.max(0, Math.min(24 * 60 - SNAP, Math.round(m / SNAP) * SNAP));
@@ -646,7 +612,7 @@ function bind() {
 
   // Klick: navigering, verktyg, panel, förslag
   document.addEventListener('click', e => {
-    if (!e.target.closest('.kdetail') && !e.target.closest('.kal [data-ev]')) closeDetail();
+    if (e.target.isConnected && !e.target.closest('.kdetail') && !e.target.closest('.kal [data-ev]')) closeDetail();
     const inSheet = e.target.closest('#kcalDlg, #kcalPop');
     const k = e.target.closest('.kal') || (inSheet ? $('.kal') : null);
     if (!k) return;
@@ -700,11 +666,6 @@ function bind() {
     e.stopPropagation(); e.preventDefault();
     const ev = findEv(node); if (ev) openDetail(ev, node);
   }, true);
-  document.addEventListener('click', e => {
-    const d = e.target.closest('.kdetail'); if (!d) return;
-    if (e.target.closest('[data-kdclose]')) return closeDetail();
-    if (e.target.closest('[data-kdedit]')) { const ev = d._ev; closeDetail(); openEvent(ev.id, ev.start); }
-  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetail(); if (slots) { slots = null; emit('render'); } } });
 
   // Klick i tom tid → ny händelse. Undertryck klick direkt efter drag.
@@ -795,7 +756,7 @@ function bind() {
   document.addEventListener('dragover', e => {
     if (!taskDrag(e)) return;
     const col = e.target.closest?.('.kal .kcol');
-    const day = e.target.closest?.('.kal [data-allday], .kal [data-mday]');
+    const day = dayAt(e);
     if (!col && !day) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
     $$('.kal .dropzone').forEach(x => x !== day && x.classList.remove('dropzone'));
@@ -806,7 +767,7 @@ function bind() {
   document.addEventListener('drop', async e => {
     if (!taskDrag(e)) return;
     const col = e.target.closest?.('.kal .kcol');
-    const day = e.target.closest?.('.kal [data-allday], .kal [data-mday]');
+    const day = dayAt(e);
     if (!col && !day) return;
     e.preventDefault();
     const id = e.dataTransfer.getData('text/kc-task');
@@ -826,6 +787,8 @@ function bind() {
 }
 
 let taskGhost = null;
+/** Dagen man släpper på. Ett band kan täcka flera dagar, så då gäller dagen under pekaren. */
+const dayAt = e => { const d = e.target.closest?.('.kal [data-allday], .kal [data-mday]'); return d?.classList.contains('kad') ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList.contains('kac')) || d : d; };
 function placeGhostEl(g, col, min, len) {
   if (g.parentElement !== col) col.appendChild(g);
   g.style.top = min / 60 * H + 'px';
