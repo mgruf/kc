@@ -1,7 +1,8 @@
-/* Mapparna i Anteckningar enligt PARA: Inkorg, Projekt, Områden, Resurser, Arkiv. Ren räkning, inget ritas här.
+/* Mapparna i Anteckningar enligt PARA: Inkorg, Projects, Areas, Resources, Archive. Ren räkning, inget ritas här.
+   Bara projekt är undermappar. Areas och Resources är platta listor, och mappar som ändå finns i dem (Apple Notes) blir filter i listan.
    Trädet räknas fram ur det som finns: projekten i Projekthubben, mapparna i KC och mapparna i Apple Notes. Inget flyttas
    av att det visas här. Egna val (plats, ikon, färg) ligger i layouten _KNPARA: { f: { mappnyckel: { g, ic, col } }, imp: { appleId: 1 } }. */
-export const GRUPPER = [['in', 'Inkorg', 'inbox', '#9A5A00'], ['p', 'Projekt', 'flag', '#2457D6'], ['a', 'Områden', 'target', '#0B8457'], ['r', 'Resurser', 'book', '#8A2FC4'], ['x', 'Arkiv', 'archive', '#77777E']];
+export const GRUPPER = [['in', 'Inkorg', 'inbox', '#9A5A00'], ['p', 'Projects', 'flag', '#2457D6'], ['a', 'Areas', 'target', '#0B8457'], ['r', 'Resources', 'book', '#8A2FC4'], ['x', 'Archive', 'archive', '#77777E']];
 export const gruppNamn = g => GRUPPER.find(x => x[0] === g)?.[1] || '';
 
 /** Samma mapp oavsett emoji, skiljetecken och stora bokstäver: "#JohanFalk-S04" och "Johan Falk S04". */
@@ -60,6 +61,9 @@ export function byggTrad({ projekt = [], mappar = [], noter = [], cfg = {} }) {
   GRUPPER.forEach(([g]) => { const s = new Set(ut[g].los); ut[g].lista.forEach(x => { x.noter.forEach(n => s.add(n)); x.noter = [...x.noter]; }); ut[g].noter = [...s]; });
   return ut;
 }
+/** Det som står som undermapp i trädet, och det som bara är filter överst i gruppens lista. */
+export const undermappar = (t, g) => t[g].lista.filter(x => g === 'p' || (g === 'x' && x.tag));
+export const filter = (t, g) => t[g].lista.filter(x => g !== 'p' && !(g === 'x' && x.tag));
 export const allaPoster = t => GRUPPER.flatMap(([g]) => t[g].lista);
 /** Hitta en post på nyckel, eller på den mapp den innehåller (gamla sparade val som "jobb:Vittring"). */
 export function hitta(t, key) {

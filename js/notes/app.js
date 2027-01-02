@@ -11,7 +11,7 @@ import * as lk from './lock.js';
 import * as tc from './tc.js';
 import * as pdfn from './pdfnotes.js';
 import * as mob from './mobil.js';
-import { GRUPPER, gruppNamn, byggTrad, hitta, norm, visa } from './para.js';
+import { GRUPPER, gruppNamn, byggTrad, hitta, norm, visa, undermappar, filter } from './para.js';
 import { KI } from '../mob/ikon.js';
 
 // ---------- smarta mappar och taggar (som i Apple Notes) ----------
@@ -59,6 +59,8 @@ function trad() {
 }
 const post = f => hitta(trad(), f);
 const isProj = x => !!x.tag;
+/** Ligger i en platt grupp: visas som filter i listan i stället för som undermapp. */
+const platt = x => !!x && filter(trad(), x.g).includes(x);
 /** Ikonen säger vad det är: projekt = ruta i projektets färg, mapp = egen ikon i egen färg. */
 const mappIkon = (x, s = 17) => isProj(x) ? `<i class="kn-sq" style="--c:${tagColor(x.tag)}"></i>` : KI[x.ic] ? `<svg class="kn-mi" ${x.col ? `style="--c:${esc(x.col)}"` : ''} width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KI[x.ic]}</svg>` : `<span class="kn-mi" ${x.col ? `style="--c:${esc(x.col)}"` : ''}>${icon('folder', s)}</span>`;
 const gruppIkon = (g, s = 17) => { const x = GRUPPER.find(y => y[0] === g); return `<span class="kn-mi" style="--c:${x[3]}">${icon(x[2], s)}</span>`; };
@@ -82,7 +84,7 @@ function folderLabel(f) {
   if (f.startsWith('tag:')) return '#' + (allTags().find(t => t[0] === f.slice(4))?.[1] || f.slice(4));
   if (f.startsWith('smart:')) return smarts().find(x => x.id === f.slice(6))?.name || 'Smart mapp';
   if (f.startsWith('para:')) return gruppNamn(f.slice(5));
-  return post(f)?.namn || 'Alla anteckningar';
+  const x = post(f); return x ? (platt(x) ? gruppNamn(x.g) : x.namn) : 'Alla anteckningar';
 }
 /** Var en ny anteckning hamnar: { src, folder }. Mappen skapas på Drive först när något sparas i den. */
 function malFor(f = folderPref()) {
@@ -96,7 +98,7 @@ function malFor(f = folderPref()) {
 /** Platser man kan flytta till på ett konto: [mappnamn, ikon, namn, grupp]. */
 export function platser(src) {
   nyttTrad();
-  return GRUPPER.flatMap(([g, l]) => [[g === 'in' ? '' : l, gruppIkon(g, 18), l, g, 1], ...trad()[g].lista.map(x => [x.delar.find(([s]) => s === src)?.[1] ?? x.namn, mappIkon(x, 18), x.namn, g, 0])]);
+  return GRUPPER.flatMap(([g, l]) => [[g === 'in' ? '' : l, gruppIkon(g, 18), l, g, 1], ...undermappar(trad(), g).map(x => [x.delar.find(([s]) => s === src)?.[1] ?? x.namn, mappIkon(x, 18), x.namn, g, 0])]);
 }
 
 export function render(el, args) {
@@ -119,17 +121,17 @@ export function render(el, args) {
 
 // ---------- mappar ----------
 function side(box) {
-  const f = folderPref(), t = trad(), open = pref('kn_open', {}), y = box.scrollTop;
+  const f0 = folderPref(), x0 = post(f0), f = platt(x0) ? 'para:' + x0.g : f0, t = trad(), open = pref('kn_open', {}), y = box.scrollTop;
   const isOpen = g => open[g] ?? (g !== 'x' && g !== 'utan');
   const row = (key, label, n, ic, cls = '') => `<button class="kn-f ${cls} ${f === key ? 'on' : ''}" data-f="${esc(key)}">${ic}<span>${esc(label)}</span><small>${n || ''}</small></button>`;
   const post1 = x => row(x.key, x.namn, x.noter.length, mappIkon(x), 'kn-sub');
   const vrid = (g, l) => `<button class="kn-tw" data-tw="${g}" aria-expanded="${isOpen(g)}" aria-label="${isOpen(g) ? 'Fäll ihop' : 'Visa mapparna i'} ${esc(l)}">${icon('right', 13)}</button>`;
-  let h = `<div class="kn-sh"><b>Mappar</b><span class="sp"></span><button class="kn-ib" data-newfolder title="Ny mapp" aria-label="Ny mapp">${icon('plus', 15)}</button><button class="kn-ib" data-fold title="Fäll in (⌘\\)" aria-label="Fäll in mapparna">${icon('rail', 15)}</button></div>`;
+  let h = `<div class="kn-sh"><b>Mappar</b><span class="sp"></span><button class="kn-ib" data-fold title="Fäll in (⌘\\)" aria-label="Fäll in mapparna">${icon('rail', 15)}</button></div>`;
   h += `<div class="kn-fs"><div class="kn-card">${row('alla', 'Alla anteckningar', t.alla.length, `<span class="kn-mi">${icon('note', 17)}</span>`)}${row('para:in', 'Inkorg', t.in.noter.length, gruppIkon('in'))}</div>`;
   GRUPPER.slice(1).forEach(([g, l]) => {
     // Projekt som inte finns i Projekthubben (#-mappar i Apple Notes) ligger hopfällda under de riktiga projekten.
-    const utan = g === 'p' ? t.p.lista.filter(x => !isProj(x) && !x.egen) : [], egna = t[g].lista.filter(x => !utan.includes(x));
-    h += `<div class="kn-acc kn-pg"><div class="kn-card"><div class="kn-gr">${row('para:' + g, l, t[g].noter.length, gruppIkon(g), 'kn-gh')}${t[g].lista.length ? vrid(g, l) : ''}</div>${isOpen(g) ? egna.map(post1).join('') + (utan.length ? `<button class="kn-f kn-sub kn-utan" data-tw="utan" aria-expanded="${isOpen('utan')}"><span>Inte i Projekthubben</span><small>${utan.length}</small>${icon('right', 13)}</button>${isOpen('utan') ? utan.map(post1).join('') : ''}` : '') : ''}</div></div>`;
+    const utan = g === 'p' ? t.p.lista.filter(x => !isProj(x) && !x.egen) : [], egna = undermappar(t, g).filter(x => !utan.includes(x)), har = egna.length + utan.length > 0;
+    h += `<div class="kn-acc kn-pg"><div class="kn-card"><div class="kn-gr">${row('para:' + g, l, t[g].noter.length, gruppIkon(g), 'kn-gh')}${har ? vrid(g, l) : ''}</div>${isOpen(g) ? egna.map(post1).join('') + (utan.length ? `<button class="kn-f kn-sub kn-utan" data-tw="utan" aria-expanded="${isOpen('utan')}"><span>Inte i Projekthubben</span><small>${utan.length}</small>${icon('right', 13)}</button>${isOpen('utan') ? utan.map(post1).join('') : ''}` : '') : ''}</div></div>`;
   });
   const sm = smarts();
   h += `<div class="kn-acc"><div class="kn-ah kn-ahb"><span>Smarta mappar</span><button class="kn-ib" data-newsmart title="Ny smart mapp" aria-label="Ny smart mapp">${icon('plus', 13)}</button></div>${sm.length ? `<div class="kn-card">${sm.map(x => row('smart:' + x.id, x.name, inFolder('smart:' + x.id).length, `<span class="kn-mi">${icon('spark', 17)}</span>`)).join('')}</div>` : '<p class="kn-hint">Samla anteckningar efter taggar, datum, checklistor eller bilagor.</p>'}</div>`;
@@ -142,27 +144,24 @@ function side(box) {
   box.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => { const g = b.dataset.tw; setPref('kn_open', { ...open, [g]: !isOpen(g) }); emit('render'); document.querySelector(`.kn-side [data-tw="${g}"]`)?.focus({ preventScroll: true }); });
   box.querySelector('[data-newsmart]').onclick = () => smartDlg();
   box.querySelector('[data-fold]').onclick = () => { setPref('kn_fold', true); emit('render'); };
-  box.querySelector('[data-newfolder]').onclick = () => mappDlg();
 }
 
 const MFARG = ['', '#2457D6', '#0E7C9A', '#0B8457', '#5F7A12', '#B06A00', '#C4511D', '#B8357A', '#8A2FC4', '#5B4BC9', '#7A5230', '#77777E'];
-/** Ny mapp, eller namn, plats, ikon och färg på en som finns. En mapp som bara finns i Apple Notes byter plats och utseende här, aldrig i Notes. */
-function mappDlg(x, done) {
-  const srcs = st.noteSources(); if (!srcs.length && !x) return toast('Koppla ett konto först');
-  const f = folderPref(), g0 = x ? x.g : f.startsWith('para:') ? f.slice(5) : post(f)?.g || 'a';
-  const kc = x ? x.delar.filter(([s]) => s !== 'apple') : [], v = { g: g0 === 'in' ? 'a' : g0, ic: x?.ic || '', col: x?.col || '' };
+/** Namn, plats, ikon och färg på en mapp som finns (nya undermappar är projekt och skapas i Projekthubben). En mapp som bara finns i Apple Notes byter plats och utseende här, aldrig i Notes. */
+function mappDlg(x) {
+  const kc = x.delar.filter(([s]) => s !== 'apple'), v = { g: x.g, ic: x.ic || '', col: x.col || '' };
   const d = document.createElement('dialog'); d.className = 'sheet kn-smartdlg kn-mappdlg';
-  const n0 = x?.namn || '', IK = ['', ...Object.keys(KI).filter(k => k !== 'etikett')];
-  d.innerHTML = `<form method="dialog"><h3>${x ? 'Ändra mapp' : 'Ny mapp'}</h3>
-    ${x && !kc.length ? `<p class="kn-mh"><b>${esc(n0)}</b> ligger i Apple Notes. Här ändrar du bara hur den visas i KC.</p>` : `<label class="kn-sf-l">Namn<input name="name" value="${esc(n0)}" maxlength="80" autocomplete="off" required></label>`}
+  const n0 = x.namn, IK = ['', ...Object.keys(KI).filter(k => k !== 'etikett')];
+  d.innerHTML = `<form method="dialog"><h3>Ändra mapp</h3>
+    ${!kc.length ? `<p class="kn-mh"><b>${esc(n0)}</b> ligger i Apple Notes. Här ändrar du bara hur den visas i KC.</p>` : `<label class="kn-sf-l">Namn<input name="name" value="${esc(n0)}" maxlength="80" autocomplete="off" required></label>`}
     <div class="kn-sf-l" role="radiogroup" aria-label="Ligger i">Ligger i<div class="kn-mseg">${GRUPPER.slice(1).map(([g, l]) => `<button type="button" role="radio" data-g="${g}">${gruppIkon(g, 16)}${l}</button>`).join('')}</div></div>
     <div class="kn-sf-l">Ikon<div class="kn-mik">${IK.map((k, i) => `<button type="button" data-i="${k}" aria-label="Ikon ${i + 1}">${mappIkon({ ic: k }, 20)}</button>`).join('')}</div></div>
     <div class="kn-sf-l">Färg<div class="kn-mfg">${MFARG.map((c, i) => `<button type="button" data-c="${c}" aria-label="${c ? 'Färg ' + i : 'Utan färg'}" style="--c:${c || 'var(--ink-3)'}"></button>`).join('')}</div></div>
-    <div class="kn-sf-b">${kc.length ? '<button type="button" class="btn danger" data-del>Ta bort</button>' : ''}<span class="sp"></span><button type="button" class="btn" data-x>Avbryt</button><button class="btn solid" data-ok>${x ? 'Spara' : 'Skapa'}</button></div></form>`;
+    <div class="kn-sf-b">${kc.length ? '<button type="button" class="btn danger" data-del>Ta bort</button>' : ''}<span class="sp"></span><button type="button" class="btn" data-x>Avbryt</button><button class="btn solid" data-ok>Spara</button></div></form>`;
   document.body.appendChild(d); d.addEventListener('close', () => d.remove());
   const q = s => d.querySelector(s), inp = q('[name=name]');
   const rita = () => { const on = (sel, k) => d.querySelectorAll(sel).forEach(b => { const p = b.dataset[k] === v[{ g: 'g', i: 'ic', c: 'col' }[k]]; b.classList.toggle('on', p); b.setAttribute(k === 'g' ? 'aria-checked' : 'aria-pressed', p); }); on('[data-g]', 'g'); on('[data-i]', 'i'); on('[data-c]', 'c'); q('.kn-mik').style.setProperty('--c', v.col || 'var(--ink)'); };
-  rita(); d.showModal(); if (!x) inp.focus();
+  rita(); d.showModal();
   d.addEventListener('click', e => { const b = e.target.closest('[data-g],[data-i],[data-c]'); if (!b) return; if ('g' in b.dataset) v.g = b.dataset.g; else if ('i' in b.dataset) v.ic = b.dataset.i; else v.col = b.dataset.c; rita(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-del]')?.addEventListener('click', async () => {
@@ -171,16 +170,16 @@ function mappDlg(x, done) {
     d.close(); try { for (const [s, m] of kc) await st.removeFolder(s, m); toast('Mappen är borttagen'); } catch (e) { toast('Kunde inte ta bort mappen. ' + (e.message || '')); }
   });
   q('form').onsubmit = async e => {
-    e.preventDefault(); const name = (inp?.value ?? n0).replace(/[\/\\\n]/g, ' ').replace(/\s{2,}/g, ' ').trim(), k0 = x ? x.key.slice(5) : '', k = norm(visa(name));
+    e.preventDefault(); const name = (inp?.value ?? n0).replace(/[\/\\\n]/g, ' ').replace(/\s{2,}/g, ' ').trim(), k0 = x.key.slice(5), k = norm(visa(name));
     if (!k) return inp?.focus();
     if (k !== k0) {
       const krock = hitta(trad(), 'mapp:' + k) || trad().p.lista.concat(trad().x.lista).find(p => isProj(p) && (norm(p.namn) === k || norm(p.tag) === k));
       if (krock || GRUPPER.some(([, l]) => norm(l) === k) || k === 'bilagor') return toast(krock ? `${krock.namn} finns redan` : 'Välj ett annat namn');
     }
     d.close();
-    try { if (!x) { const src = malFor('alla').src; st.newFolder(src, name); if (!done) setPref('kn_folder', 'mapp:' + k); else done(src, name); } else if (kc.length && name !== n0) { for (const [s, m] of kc) await st.renameFolder(s, m, name); if (pref('kn_folder', '') === x.key) setPref('kn_folder', 'mapp:' + k); } }
+    try { if (kc.length && name !== n0) { for (const [s, m] of kc) await st.renameFolder(s, m, name); if (pref('kn_folder', '') === x.key) setPref('kn_folder', 'mapp:' + k); } }
     catch (err) { return toast('Kunde inte byta namn. ' + (err.message || '')); }
-    const all = { ...(para().f || {}) }; if (k !== k0 && !(x && x.delar.some(([s]) => s === 'apple'))) delete all[k0]; all[k] = { g: v.g, ic: v.ic, col: v.col }; savePara({ f: all });
+    const all = { ...(para().f || {}) }; if (k !== k0 && !(x.delar.some(([s]) => s === 'apple'))) delete all[k0]; all[k] = { g: v.g, ic: v.ic, col: v.col }; savePara({ f: all });
   };
 }
 
@@ -248,9 +247,13 @@ function list(box, src, id) {
       ${smartB}
       ${pdfB}<button class="kn-ib kn-compose" data-new title="Ny anteckning (N)" aria-label="Ny anteckning">${icon('note', 17)}</button>
     </div>`;
+  // Areas, Resources och Archive är platta. Mappar som ändå finns där (Apple Notes) går att filtrera på.
+  const fg = f.startsWith('para:') ? f.slice(5) : platt(px) ? px.g : '', fl = fg ? filter(trad(), fg) : [];
+  const filt = fl.length ? `<div class="kn-filt" role="group" aria-label="Filtrera"><button class="kn-tagc ${px ? '' : 'on'}" data-filt="para:${fg}">Alla</button>${fl.map(x => `<button class="kn-tagc ${x === px ? 'on' : ''}" data-filt="${esc(x.key)}">${mappIkon(x, 14)}${esc(x.namn)}<small>${x.noter.length || ''}</small></button>`).join('')}</div>` : '';
   box.innerHTML = `${top}
     <label class="kn-q">${icon('search', 14)}<input data-knq type="text" inputmode="search" enterkeyhint="search" autocomplete="off" value="${esc(q)}" placeholder="Sök" aria-label="Sök i anteckningar">${q ? `<button data-qx aria-label="Rensa">${icon('x', 12)}</button>` : ''}</label>
-    <div class="kn-items">${body}</div>`;
+    ${filt}<div class="kn-items">${body}</div>`;
+  box.querySelectorAll('[data-filt]').forEach(b => b.onclick = () => { setPref('kn_folder', b.dataset.filt); emit('render'); });
   const qi = box.querySelector('[data-knq]');
   if (focused) { qi.focus(); qi.setSelectionRange(pos, pos); }
   qi.oninput = () => { clearTimeout(qi._t); qi._t = setTimeout(() => { setPref('kn_q', qi.value); emit('render'); }, 160); };
@@ -760,16 +763,15 @@ function paintState(box, s) {
   box.querySelectorAll('.kn-tb [data-t]').forEach(b => b.disabled = !s.table);
 }
 function moveDlg(n) {
-  const ps = platser(n._src), nu = n.folder || '';
+  const ps = platser(n._src), x0 = post(n._src + ':' + (n.folder || '')), nu = platt(x0) ? gruppNamn(x0.g) : ps.find(p => p[0] === (n.folder || ''))?.[0] ?? gruppNamn(GRUPPER.map(g => g[0]).find(g => trad()[g].los.some(y => y.n.id === n.id)));
   const d = document.createElement('dialog'); d.className = 'kn-move';
   d.innerHTML = `<form method="dialog"><h3>Flytta ”${esc(n.title)}”</h3>${st.noteSources().length > 1 ? `<p class="kn-mh">${esc(ACC[n._src])}</p>` : ''}
     <div class="kn-ml">${ps.map(([, ic, l, , rot], i) => `<button value="${i}" class="${rot ? 'kn-gh' : 'kn-sub'} ${ps[i][0] === nu ? 'on' : ''}">${ic}<span>${esc(l)}</span>${ps[i][0] === nu ? icon('done', 16) : ''}</button>`).join('')}</div>
-    <div class="kn-ma"><button value="__new" class="btn">Ny mapp …</button><span class="sp"></span><button value="__x" class="btn">Avbryt</button></div></form>`;
+    <div class="kn-ma"><span class="sp"></span><button value="__x" class="btn">Avbryt</button></div></form>`;
   document.body.appendChild(d); d.showModal(); d.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   const till = v => { if (v !== nu) { st.moveTo(n, v); toast('Flyttad till ' + (v || 'Inkorgen')); } };
   d.addEventListener('close', () => {
     const v = d.returnValue; d.remove();
-    if (v === '__new') return mappDlg(null, (src, name) => { if (src !== n._src) st.newFolder(n._src, name); till(name); });
     if (ps[v]) till(ps[v][0]);
   });
 }

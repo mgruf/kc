@@ -714,3 +714,5 @@ button.nm-ic:hover { background: var(--surface); box-shadow: var(--emb); }
 .kn-mfg button { aspect-ratio: 1; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; } .kn-mfg button::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--c); } .dark .kn-mfg button::before { background: color-mix(in srgb, var(--c) 62%, #fff); }
 .kn-mfg .on::before { box-shadow: 0 0 0 2px var(--tile), 0 0 0 4px var(--c); } .kn-mfg button:first-child::before { background: none; box-shadow: inset 0 0 0 2px var(--ink-3); } .kn-mfg button:first-child.on::before { box-shadow: inset 0 0 0 7px var(--ink); }
 .kn-mappdlg .kn-mh { margin: 0; line-height: 1.45; }
+.kn-filt { display: flex; gap: 6px; padding: 2px 10px 8px; overflow-x: auto; scrollbar-width: none; flex: none; } .kn-filt::-webkit-scrollbar { display: none; }
+.kn-filt .kn-tagc { flex: none; white-space: nowrap; } .kn-filt .kn-tagc.on { background: var(--ink); color: #fff !important; } .kn-filt .on :is(small, .kn-mi) { color: inherit !important; } .dark .kn-filt .kn-tagc.on { color: #17171A !important; }

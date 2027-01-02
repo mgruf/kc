@@ -210,3 +210,4 @@
 @keyframes kn-up { from { transform: translateY(60%); opacity: .4; } }
 @keyframes kn-push { from { transform: translateX(56px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .kn-aam, dialog { animation: none !important; } }
+@media (max-width: 760px) { :root.v3 .kn-filt { padding: 2px var(--kn-pad) 6px; margin: 10px 0 0; gap: 8px; } :root.v3 .kn-filt .kn-tagc.on { background: var(--ink); } }

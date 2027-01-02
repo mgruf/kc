@@ -5,7 +5,7 @@ import { invites, loadInvites, answerInvite, inboxTasks, strayLinks, inboxNotes 
 import { beeperChats, beeperPossible, beeperOpen, beeperState } from '../beeper.js';
 import { mailInbox, strayLink, fileStray, FACK, siteOf } from '../navet.js';
 import { isHandled } from '../triage.js';
-import { kcNotes, ensureText, moveTo, newFolder } from '../notes/store.js';
+import { kcNotes, ensureText, moveTo } from '../notes/store.js';
 import { under, ic, svg, btn, akt, valj, blad, kvitto, dagord, kl, antal, esc, toast, ymd, parseYmd, todayStr } from './bas.js';
 import { find, taBort } from './data.js';
 import { KI } from './ikon.js';
@@ -68,10 +68,9 @@ akt({
   },
   'ik-mapp': async b => {
     const [src, id] = b.dataset.id.split('/'), n = kcNotes().find(x => x._src === src && x.id === id); if (!n) return;
-    const { platser } = await import('../notes/app.js');   // samma platser som i Anteckningar: Projekt, Områden, Resurser, Arkiv
-    const v = await valj('Välj mapp', [...platser(src).filter(p => p[3] !== 'in').map(p => [p[0], p[1], p[2]]), ['__ny', ic('plus', 22), 'Ny mapp …']], '');
-    if (!v) return; let f = v;
-    if (v === '__ny') { f = await blad(`<h2>Ny mapp</h2><form class="m-kol"><input class="m-inp" placeholder="Namn" aria-label="Namn"><button class="m-btn mork">Skapa</button></form>`, { bind: d => { const i = d.querySelector('input'); i.focus(); d.querySelector('form').onsubmit = e => { e.preventDefault(); d.klar(i.value.trim()); }; } }); if (!f) return; newFolder(src, f); }
+    const { platser } = await import('../notes/app.js');   // samma platser som i Anteckningar: Projects med projekten, Areas, Resources, Archive
+    const v = await valj('Välj mapp', [...platser(src).filter(p => p[3] !== 'in').map(p => [p[0], p[1], p[2]])], '');
+    if (!v) return; const f = v;
     await ensureText(src, id).catch(() => {}); moveTo(n, f); kvitto('Flyttad till ' + f);   // texten först: flytten sparar hela anteckningen
   },
 });

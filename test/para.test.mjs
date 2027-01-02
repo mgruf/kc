@@ -23,3 +23,12 @@ assert.deepEqual([...new Set(['in', 'p', 'a', 'r', 'x'].flatMap(g => id(t[g].not
 assert.equal(allaPoster(t).length, 5);
 assert.equal(byggTrad({ projekt: [{ tag: '#HEM', name: 'Hemmet', omrade: true }] }).a.lista[0].namn, 'Hemmet', 'ansvarsområde ligger under Områden');
 console.log('para ok');
+// Bara projekt är undermappar; resten blir filter i gruppens lista
+{
+  const { byggTrad, undermappar, filter, gruppNamn } = await import('../js/notes/para.js');
+  const n = (id, folder) => ({ id, _src: 'apple', folder, tags: new Set() });
+  const t = byggTrad({ projekt: [{ tag: '#A', name: 'Alfa' }, { tag: '#B', name: 'Beta', arkiv: true }, { tag: '#C', name: 'Hem', omrade: true }], noter: [n(1, '2. Areas'), n(2, 'Delat'), n(3, '_Gammalt')] });
+  const k = (f, g) => f(t, g).map(x => x.namn).join();
+  const bra = k(undermappar, 'p') === 'Alfa' && k(undermappar, 'a') === '' && k(filter, 'a') === 'Hem,Delat' && k(undermappar, 'x') === 'Beta' && k(filter, 'x') === 'Gammalt' && t.a.noter.length === 2 && gruppNamn('a') === 'Areas';
+  if (!bra) throw new Error('platta grupper');
+}
