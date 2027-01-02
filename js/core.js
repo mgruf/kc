@@ -528,7 +528,7 @@ export async function saveCtxCfg(list, extra = {}) {
   try { await api('setLayout', { tag: '_CTX', layout: lay }, true); } catch { toast('Kunde inte spara kontexterna'); }
 }
 // ---------- uppgiftens egenskaper som rader i anteckningen (Google Tasks har inga egna fält för dem) ----------
-export const META_KEYS = ['Status', 'Kontakt', 'Kontext', 'Deadline', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk', 'Person', 'Fokus', 'Viktig', 'Brådskande', 'Blockerar'];
+export const META_KEYS = ['Status', 'Kontakt', 'Kontext', 'Deadline', 'Deadlinetid', 'Påminn', 'Visa från', 'Från', 'Upprepa', 'Öppna mailet', 'Öppna i MailPro', 'Tråd', 'Delegerad', 'Avstämning', 'Tid', 'Flagga', 'Prioritet', 'Klockan', 'Länk', 'Person', 'Fokus', 'Viktig', 'Brådskande', 'Blockerar'];
 const META_RE = new RegExp('^\\s*(' + META_KEYS.join('|') + ')\\s*:', 'i');
 export const isMetaLine = l => META_RE.test(l);
 /* Status (jan 2027, Mathias uppgiftssystem): en uppgift har exakt en status, utan status ligger den i Inkorg. Sparas som raden "Status: Nästa".
@@ -626,7 +626,9 @@ export function avatarHtml(p, size = 26, link = true) {
   return link && k ? `<a class="tav ${c?.photo ? 'ph' : ''}" href="#/person/${encodeURIComponent(k)}" title="${esc(p.name || k)}" style="${st}">${inner}</a>` : `<span class="tav ${c?.photo ? 'ph' : ''}" title="${esc(p.name || k)}" style="${st}">${inner}</span>`;
 }
 export const deadlineOf = t => { const m = /^\s*Deadline:\s*(\d{4}-\d{2}-\d{2})/mi.exec(t?.notes || ''); return m ? m[1] : null; };
-export const setDeadlineLine = (notes, d) => { const rest = String(notes || '').split('\n').filter(l => !/^\s*Deadline:/i.test(l)).join('\n').trim(); return d ? `Deadline: ${d}` + (rest ? '\n' + rest : '') : rest; };
+/** Klockslaget för deadline (egen rad), "" om det bara är en dag. Försvinner när deadline tas bort. */
+export const deadlineTimeOf = t => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(metaLine(t, 'Deadlinetid')); return m && deadlineOf(t) ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+export const setDeadlineLine = (notes, d) => { const rest = String(notes || '').split('\n').filter(l => !(d ? /^\s*Deadline:/i : /^\s*Deadline(tid)?:/i).test(l)).join('\n').trim(); return d ? `Deadline: ${d}` + (rest ? '\n' + rest : '') : rest; };
 export const isFire = t => { if (S.done[t.id]) return false; const d = deadlineOf(t); return d ? d <= todayStr() : false; };
 export const isLate = t => !S.done[t.id] && !!t.due && t.due < todayStr() && !isFire(t);
 export const WAIT_DAYS = 7;

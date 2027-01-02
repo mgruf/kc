@@ -741,3 +741,13 @@ html.dark { --pa-blue: #7fb2ff; --pa-green: #6fdc9a; --pa-teal: #3fd0c9; --pa-ye
   .lg-kn .qb { min-height: 40px; }
   .lg-visa { min-height: 44px; }
 }
+
+/* Påminnelser: bladet för att välja när, samma på telefon och Mac (js/mob/ny.js valjPaminn) */
+.p-in { display: flex; flex-direction: column; gap: 14px; }
+.p-in .p-dl, .p-in .m-txt { margin: 0 !important; }
+.p-kl { display: flex; align-items: center; gap: 12px; min-height: 48px; } .p-kl > span { flex: 1; font-weight: 600; } .p-kl small, .p-l small { display: block; font-size: 13.5px; font-weight: 400; color: var(--ink-3); line-height: 1.35; }
+:root.v3 :is(.p-kl, .p-e) :is(input, select) { height: 42px; width: auto; margin: 0; padding: 0 10px; border: 0 !important; border-radius: 12px; background: var(--ctl) !important; box-shadow: none !important; color: inherit; font: 600 16px Inter, system-ui, sans-serif; box-sizing: border-box; flex: none; }
+.p-l > div { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--hair); } .p-l > div:last-child { border: 0; } .p-l span { flex: 1; font-weight: 600; } .p-l button { width: 44px; height: 44px; margin-right: -10px; flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+.p-e { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } :root.v3 form.p-e.p-e { margin: 0; padding: 0; border: 0; background: none !important; box-shadow: none !important; } :root.v3 .p-e input[type=number] { width: 64px; } .p-e [hidden] { display: none !important; } .p-e .m-btn { margin-left: auto; }
+.mk-fa .xp.p-tid.p-tid { flex: none; justify-content: flex-end; }
+.p-dh { margin-bottom: 12px; }
