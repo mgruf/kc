@@ -85,6 +85,10 @@ const SOL = (x, y, r) => `<g stroke="#E58A00"><circle cx="${x}" cy="${y}" r="${r
 const DROPP = d => `<path d="${d}" stroke="#3B7DDD"/>`;
 export const VI = {
   sol: SOL(12, 12, 4.2) + '<path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5L7 7M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></g>',
+  natt: '<path d="M19 14.5A7.8 7.8 0 1 1 10.2 4.6a6.3 6.3 0 0 0 8.8 9.9z" stroke="#6C7FC4" fill="#6C7FC4" fill-opacity=".25"/>',
+  halvnatt: '<path d="M13.5 7.8A4.8 4.8 0 1 1 8.3 2.3a3.9 3.9 0 0 0 5.2 5.5z" stroke="#6C7FC4" fill="#6C7FC4" fill-opacity=".25"/>' + MOLN(2),
+  upp: '<g stroke="#E58A00"><path d="M7 17a5 5 0 0 1 10 0" fill="#F5A623" fill-opacity=".35"/><path d="M2.5 17h19M6 21h12M12 9V3M9.3 5.5L12 2.8l2.7 2.7"/></g>',
+  ner: '<g stroke="#D9622B"><path d="M7 17a5 5 0 0 1 10 0" fill="#E8763A" fill-opacity=".35"/><path d="M2.5 17h19M6 21h12M12 2.8v6M9.3 6.2L12 8.9l2.7-2.7"/></g>',
   halv: SOL(8.5, 7.5, 3) + '<path d="M8.5 1.8v1M2.8 7.5h1M4.5 3.5l.7.7M12.5 3.5l-.7.7"/></g>' + MOLN(2),
   moln: MOLN(),
   dimma: '<path d="M5 8h14M3.5 12h17M6 16h12" stroke="var(--m-moln)"/>',
