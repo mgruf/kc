@@ -4,7 +4,8 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.window = globalThis; globalThis.addEventListener ||= () => {};
 globalThis.document = { addEventListener() {}, documentElement: { classList: { toggle() {}, add() {} } }, querySelector: () => null };
-const { tolka, timmar, narmasteOrt, yrKod, smhiRader, yrRader, urRader, soltid } = await import('../js/vader.js');
+const { tolka, timmar, narmasteOrt, yrKod, smhiRader, yrRader, urRader, timmarTva } = await import('../js/vader.js');
+const { solen, ljuset, soltid, klock } = await import('../js/sol.js');
 
 const dagar = ['2027-01-01', '2027-01-02', '2027-01-03'];
 const tim = dagar.flatMap(d => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00`));
@@ -42,11 +43,26 @@ test('närmaste ort', () => {
 });
 
 const nyk = { lat: 58.75, lon: 17.01, name: 'Nyköping', tz: 'Europe/Stockholm' };
-test('soltiden räknas ut där källan saknar den', () => {
-  const m = s => +s.slice(0, 2) * 60 + +s.slice(3), a = soltid('2027-01-02', 58.75, 17.01, 3600);
-  assert.ok(Math.abs(m(a.upp) - m('08.42')) <= 2 && Math.abs(m(a.ner) - m('15.08')) <= 2, JSON.stringify(a));   // Open-Meteos tider samma dag
-  const s = soltid('2027-06-21', 59.33, 18.07, 7200); assert.ok(Math.abs(m(s.upp) - m('03.31')) <= 2 && Math.abs(m(s.ner) - m('22.08')) <= 2, JSON.stringify(s));
-  assert.equal(soltid('2026-12-20', 69, 20, 3600).dag, 0); assert.equal(soltid('2027-06-20', 69, 20, 7200).dag, 86400);
+const min = s => +s.slice(0, 2) * 60 + +s.slice(3), nara = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m}: ${a} mot ${b}`);
+test('solen mot MET Norways uträkning (api.met.no sunrise 3.0)', () => {
+  for (const [dag, la, lo, upp, aUpp, ner, aNer, hog] of [['2027-01-02', 58.75, 17.01, '08.43', 136.64, '15.08', 223.43, 8.33], ['2027-06-21', 59.33, 18.07, '03.30', 36.47, '22.08', 323.54, 54.11]]) {
+    const s = soltid(dag, la, lo, 'Europe/Stockholm'), l = ljuset(dag, la, lo);
+    nara(min(s.upp), min(upp), 1, 'upp'); nara(min(s.ner), min(ner), 1, 'ner'); nara(l.lage(l.upp).az, aUpp, .6, 'riktning upp'); nara(l.lage(l.ner).az, aNer, .6, 'riktning ner'); nara(l.hogst, hog, .2, 'högst');
+  }
+  assert.equal(soltid('2026-12-20', 69, 20, 'Europe/Stockholm').dag, 0); assert.equal(soltid('2027-06-20', 69, 20, 'Europe/Stockholm').dag, 86400);
+});
+test('blåtimme och gyllene timme ligger på rätt höjd och i rätt ordning', () => {
+  const l = ljuset('2027-03-20', 59.33, 18.07);
+  assert.deepEqual(l.delar.map(d => d.typ), ['natt', 'bla', 'gyllene', 'dag', 'gyllene', 'bla', 'natt']);
+  nara(l.alt[l.delar[1].fran], -6, .2, 'blå börjar'); nara(l.alt[l.delar[1].till], -4, .2, 'blå slutar'); nara(l.alt[l.delar[2].till], 6, .2, 'gyllene slutar');
+  assert.deepEqual(ljuset('2027-12-21', 62, 17).delar.map(d => d.typ), ['natt', 'bla', 'gyllene', 'bla', 'natt']);   // solen når aldrig 6 grader
+  assert.equal(ljuset('2027-06-21', 63.8, 20.3).delar[0].typ, 'gyllene');   // ljus natt i Umeå
+  nara(solen(Date.parse('2027-06-21T10:49:00Z'), 59.33, 18.07).az, 180, 1, 'söder mitt på dagen');
+});
+test('två källor under samma klockslag', () => {
+  const g = (off, n) => ({ days: [], tim: Array.from({ length: n }, (_, i) => [`2027-01-02T${String(off + i).padStart(2, '0')}`, off + i, 3, 0, 0]) });
+  const l = timmarTva(g(18, 3), g(17, 5), '2027-01-02', '2027-01-02T17:40');
+  assert.deepEqual(l.map(x => [x.tid, x.a?.temp, x.b?.temp]), [['18', 18, 18], ['19', 19, 19], ['20', 20, 20], ['21', undefined, 21]]);
 });
 test('symbolerna från Yr', () => assert.deepEqual(['clearsky_day', 'fair_night', 'cloudy', 'lightrain', 'heavyrainshowers_day', 'lightsleet', 'snow', 'rainandthunder'].map(yrKod), [0, 1, 3, 61, 82, 68, 73, 95]));
 test('SMHI: lokala dagar, i dag finns alltid, halv sista dag tas bort', () => {

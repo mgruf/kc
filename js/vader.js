@@ -1,9 +1,10 @@
 /* KC – vädret: platsen, hämtningen, rutorna i Idag och väderrutan med timmar, 14 dagar, sol upp och sol ner.
-   Prognosen kommer från Open-Meteo, SMHI eller Yr, som man väljer i väderrutan. Ingen kräver nyckel. Koordinaterna avrundas till ungefär en kilometer innan de skickas.
+   SMHI och Yr visas sida vid sida eller var för sig. Open-Meteo är reserv när ingen av dem går. Ingen kräver nyckel. Koordinaterna avrundas till ungefär en kilometer innan de skickas.
    Vilken knapp som helst med data-vader öppnar väderrutan, med data-vader="ÅÅÅÅ-MM-DD" på en viss dag. */
 import { S, store, emit, esc, WX, DAYS, MONTHS, todayStr, parseYmd, hasApple, native } from './core.js';
 import { svg, ic, cap, blad } from './mob/bas.js';
 import { VI } from './mob/ikon.js';
+import { ljuset, soltid, utc, klock, streck } from './sol.js';
 
 // ---------- platsen ----------
 /* vader_plats: lage 'min' (enhetens plats) eller 'vald', min {lat, lon, name, t}, vald {lat, lon, name}, senaste [de valda].
@@ -49,13 +50,12 @@ const FEL = {
 };
 
 // ---------- källorna ----------
-/* Varje källa ger samma form som tolka() nedan. Svarar den valda inte, eller täcker den inte platsen, tas nästa. */
-export const KALLOR = {
-  om: ['Open-Meteo', 'Hela världen, 14 dagar', 'https://open-meteo.com/'],
-  smhi: ['SMHI', 'Norden, ungefär 10 dagar', 'https://www.smhi.se/'],
-  yr: ['Yr', 'Norges väderinstitut, hela världen, ungefär 10 dagar', 'https://www.yr.no/'],
-};
-export const kalla = () => KALLOR[store.get('vader_kalla', 'om')] ? store.get('vader_kalla', 'om') : 'om';
+/* Varje källa ger samma form som tolka() nedan. */
+export const KALLOR = { smhi: ['SMHI', 'https://www.smhi.se/'], yr: ['Yr', 'https://www.yr.no/'], om: ['Open-Meteo', 'https://open-meteo.com/'] };
+/** Vad väderrutan visar: 'bada', 'smhi' eller 'yr'. */
+const visas = () => ['bada', 'smhi', 'yr'].includes(store.get('vader_visa', '')) ? store.get('vader_visa', '') : 'bada';
+/** Källan som styr Idag och kalendern. */
+const kalla = () => visas() === 'yr' ? 'yr' : 'smhi';
 const json = async u => { const r = await medTid(fetch(u), 12e3); if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; } return r.json(); };
 const HAMTA = {
   om: async p => tolka(await json(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,daylight_duration,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=14`), p),
@@ -80,26 +80,11 @@ export const yrRader = j => j.properties.timeseries.map(x => {
   return { ms: Date.parse(x.time), temp: d.air_temperature, lag: sex.air_temperature_min, hog: sex.air_temperature_max, code: yrKod(n.summary.symbol_code), regn: Math.round(n.details?.probability_of_precipitation ?? 0), vind: d.wind_speed, byar: d.wind_speed_of_gust ?? d.wind_speed, kanns: d.apparent_air_temperature };
 }).filter(Boolean);
 
-/** Sol upp och sol ner (NOAA:s förenklade beräkning), för källor utan soltider. off = sekunder från UTC. */
-export function soltid(date, lat, lon, off) {
-  const d = new Date(date + 'T12:00Z'), rad = Math.PI / 180, n = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1);
-  const eqt = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
-  const dek = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g);
-  const c = Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dek)) - Math.tan(lat * rad) * Math.tan(dek);
-  if (c >= 1) return { upp: '', ner: '', dag: 0 }; if (c <= -1) return { upp: '', ner: '', dag: 86400 };
-  const ha = Math.acos(c) / rad, m = x => { const v = (Math.round(x) % 1440 + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}.${String(v % 60).padStart(2, '0')}`; };
-  return { upp: m(720 - 4 * (lon + ha) - eqt + off / 60), ner: m(720 - 4 * (lon - ha) - eqt + off / 60), dag: Math.round(ha * 480) };
-}
-/** Sekunder från UTC i en tidszon vid en viss tid. */
-function utc(tz, ms) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(ms).map(x => [x.type, +x.value]));
-  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms) / 1000);
-}
 /** SMHI:s och Yr:s rader (tätt först, glesare sedan) till KC:s form. Ren funktion. */
 export function urRader(rader, pl, t = Date.now()) {
   const tz = pl.tz || Intl.DateTimeFormat().resolvedOptions().timeZone, off = utc(tz, t), iso = ms => new Date(ms + utc(tz, ms) * 1000).toISOString();
   const r = rader.filter(x => x.ms > t - 36e5).map(x => ({ ...x, k: iso(x.ms) })); if (!r.length) throw new Error('tomt');
-  const idag = iso(t).slice(0, 10), sol = d => soltid(d, pl.lat, pl.lon, utc(tz, Date.parse(d + 'T12:00Z'))), nu = r[0];
+  const idag = iso(t).slice(0, 10), sol = d => soltid(d, pl.lat, pl.lon, tz), nu = r[0];
   const ljus = k => { const s = sol(k.slice(0, 10)), h = k.slice(11, 16).replace(':', '.'); return s.upp ? h >= s.upp && h < s.ner : s.dag > 0; };
   const per = {}; r.forEach(x => (per[x.k.slice(0, 10)] ||= []).push(x)); per[idag] ||= [nu];
   // Den sista dagen är ofta bara en morgon, den säger inget om dagen.
@@ -107,7 +92,7 @@ export function urRader(rader, pl, t = Date.now()) {
     const l = per[date], vaken = l.filter(x => +x.k.slice(11, 13) >= 7 && +x.k.slice(11, 13) <= 21), v = vaken.length ? vaken : l;
     return { date, max: Math.max(...l.map(x => x.hog ?? x.temp)), min: Math.min(...l.map(x => x.lag ?? x.temp)), code: Math.max(...v.map(x => x.code)), regn: Math.max(...l.map(x => x.regn)), vind: Math.max(...l.map(x => x.vind)), ...sol(date) };
   });
-  return { v: 3, t, lat: pl.lat, lon: pl.lon, place: pl.name, off, temp: nu.temp, code: nu.code, ljus: ljus(iso(t)), kanns: nu.kanns ?? vindkyla(nu.temp, nu.vind), vind: nu.vind, byar: nu.byar, max: days[0].max, min: days[0].min, igar: sol(new Date(Date.parse(idag + 'T12:00Z') - 864e5).toISOString().slice(0, 10)).dag, days,
+  return { v: 4, t, lat: pl.lat, lon: pl.lon, place: pl.name, off, temp: nu.temp, code: nu.code, ljus: ljus(iso(t)), kanns: nu.kanns ?? vindkyla(nu.temp, nu.vind), vind: nu.vind, byar: nu.byar, max: days[0].max, min: days[0].min, igar: sol(new Date(Date.parse(idag + 'T12:00Z') - 864e5).toISOString().slice(0, 10)).dag, days,
     tim: r.map(x => [x.k.slice(0, 13), Math.round(x.temp), x.code, +ljus(x.k), x.regn]) };
 }
 
@@ -120,35 +105,43 @@ export function tolka(j, pl, t = Date.now()) {
   const alla = d.time.map((date, i) => { const l = d.daylight_duration[i], sol = l > 0 && l < 86400; return { date, max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], code: d.weather_code[i], regn: d.precipitation_probability_max[i], vind: d.wind_speed_10m_max[i], dag: l, upp: sol ? kl(d.sunrise[i]) : '', ner: sol ? kl(d.sunset[i]) : '' }; });
   const idag = new Date(t + j.utc_offset_seconds * 1000).toISOString().slice(0, 10), n = Math.max(0, alla.findIndex(x => x.date === idag));
   const days = alla.slice(n);
-  return { v: 3, t, lat: pl.lat, lon: pl.lon, place: pl.name, off: j.utc_offset_seconds, temp: c.temperature_2m, code: c.weather_code, ljus: !!c.is_day, kanns: c.apparent_temperature, vind: c.wind_speed_10m, byar: c.wind_gusts_10m, max: days[0].max, min: days[0].min, igar: alla[n - 1]?.dag ?? null, days,
+  return { v: 4, t, lat: pl.lat, lon: pl.lon, place: pl.name, off: j.utc_offset_seconds, temp: c.temperature_2m, code: c.weather_code, ljus: !!c.is_day, kanns: c.apparent_temperature, vind: c.wind_speed_10m, byar: c.wind_gusts_10m, max: days[0].max, min: days[0].min, igar: alla[n - 1]?.dag ?? null, days,
     tim: h.time.map((x, i) => [x.slice(0, 13), Math.round(h.temperature_2m[i]), h.weather_code[i], h.is_day[i], h.precipitation_probability[i] ?? 0]).filter(x => x[0] >= idag) };
 }
 let HAMTAR = '', FELT = false;
+/* Alla källors svar för platsen: {lat, lon, t, k: {smhi, yr, om}, fel: {smhi: 'plats' eller 'svar'}}. */
+let FLER = store.get('vader_fler', null);
+if (FLER?.v !== 4) FLER = null;
 /** Hämtar vädret om det är äldre än en halvtimme eller galler en annan plats. */
 export async function weather(tvinga = false) {
   const p = P();
   if (p.lage === 'min' && (!p.min || Date.now() - p.min.t > 20 * 60e3)) hittaPlats(false).then(f => { if (!f) hamta(); });
   return hamta(tvinga);
 }
+const valj1 = () => FLER && (FLER.k[kalla()] || FLER.k.smhi || FLER.k.yr || FLER.k.om);
+/** Källans väder för platsen, om det finns. */
+const ur = k => { const p = plats(); return FLER && FLER.lat === p.lat && FLER.lon === p.lon ? FLER.k[k] : null; };
+function anvand() { const w = valj1(); if (w) { S.weather = w; store.set('weather', w); } }
 async function hamta(tvinga) {
-  const pl = plats(), vill = kalla(), w = S.weather, nyckel = `${pl.lat},${pl.lon},${vill}`;
+  const pl = plats(), nyckel = `${pl.lat},${pl.lon}`;
   if (pl.sort === 'hem' && !S.data) return;
-  const samma = w && w.v === 3 && w.vill === vill && w.lat === pl.lat && w.lon === pl.lon;
-  if (samma && w.place !== pl.name) { w.place = pl.name; store.set('weather', w); rita(); }
-  if (!tvinga && samma && Date.now() - w.t < 30 * 60e3 || HAMTAR === nyckel) return;
-  HAMTAR = nyckel; let ny = null, varfor = '';
-  for (const k of [vill, ...Object.keys(KALLOR).filter(x => x !== vill)]) {
-    try { ny = { ...await HAMTA[k](pl), kalla: k, vill, varfor }; break; } catch (e) { if (k === vill) varfor = e.status === 404 || e.status === 400 ? 'plats' : 'svar'; }
-  }
+  const samma = FLER && FLER.lat === pl.lat && FLER.lon === pl.lon;
+  if (samma && S.weather?.place !== pl.name) { Object.values(FLER.k).forEach(w => { w.place = pl.name; }); store.set('vader_fler', FLER); anvand(); rita(); }
+  if (!tvinga && samma && Date.now() - FLER.t < 30 * 60e3 || HAMTAR === nyckel) return;
+  HAMTAR = nyckel; const k = {}, fel = {}, fore = samma ? FLER.k : {};
+  const hamta1 = async x => {
+    try {
+      const w = k[x] = { ...await HAMTA[x](pl), kalla: x }, f = fore[x]?.days[0], d = w.days[0];
+      // SMHI och Yr ger bara timmarna som är kvar. Dagens högsta och lägsta från tidigare i dag behålls.
+      if (x !== 'om' && f?.date === d.date) { d.max = w.max = Math.max(d.max, f.max); d.min = w.min = Math.min(d.min, f.min); }
+    } catch (e) { fel[x] = e.status === 404 || e.status === 400 ? 'plats' : 'svar'; if (fel[x] === 'svar' && fore[x]) k[x] = fore[x]; }
+  };
+  await Promise.all(['smhi', 'yr'].map(hamta1)); if (!k.smhi && !k.yr) await hamta1('om');
   if (HAMTAR === nyckel) HAMTAR = '';
-  const nu = plats(); if (nu.lat !== pl.lat || nu.lon !== pl.lon || kalla() !== vill) return;   // platsen eller källan byttes under tiden, nästa hämtning är redan på väg
-  FELT = !ny;
-  if (ny) {
-    // SMHI och Yr ger bara timmarna som är kvar. Dagens högsta och lägsta från tidigare i dag behålls.
-    const f = samma && w.kalla === ny.kalla && w.days[0]?.date === ny.days[0].date ? w.days[0] : null, d = ny.days[0];
-    if (f && ny.kalla !== 'om') { d.max = ny.max = Math.max(d.max, f.max); d.min = ny.min = Math.min(d.min, f.min); }
-    S.weather = ny; store.set('weather', ny);
-  }
+  const nu = plats(); if (nu.lat !== pl.lat || nu.lon !== pl.lon) return;   // platsen byttes under tiden, nästa hämtning är redan på väg
+  FELT = !['smhi', 'yr', 'om'].some(x => k[x] && !fel[x]);
+  // Gick ingenting att hämta försöker KC igen nästa gång, men det sparade ligger kvar.
+  if (Object.keys(k).length) { FLER = { v: 4, lat: pl.lat, lon: pl.lon, t: FELT ? FLER?.t || 0 : Date.now(), k, fel }; store.set('vader_fler', FLER); anvand(); }
   rita();
 }
 let RITA = null;   // den öppna väderrutan
@@ -170,18 +163,31 @@ const nuDar = () => new Date(Date.now() + (S.weather?.off ?? -new Date().getTime
 export function timmar(w, dag, nu) {
   const idag = dag === nu.slice(0, 10), t = (w.tim || []).filter(x => idag ? x[0] >= nu.slice(0, 13) : x[0].startsWith(dag)).slice(0, 24);
   if (!t.length) return [];
-  const ut = t.map((x, i) => ({ k: x[0] + ':00', tid: idag && !i ? 'Nu' : x[0].slice(11), temp: x[1], code: x[2], ljus: !!x[3], regn: x[4] }));
+  const ut = t.map(x => ({ k: x[0] + ':00', tid: x[0] === nu.slice(0, 13) ? 'Nu' : x[0].slice(11), temp: x[1], code: x[2], ljus: !!x[3], regn: x[4] }));
   const fran = idag ? nu : t[0][0], till = t[t.length - 1][0] + ':59';
   w.days.forEach(d => [['upp', 1], ['ner', 0]].forEach(([f, u]) => { const k = d[f] && `${d.date}T${d[f].replace('.', ':')}`; if (k && k > fran && k < till) ut.push({ k, tid: d[f], sol: u ? 'upp' : 'ner' }); }));
   return ut.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.sol ? 1 : -1);
 }
 const timRad = l => l.map(x => x.sol ? `<span class="vd-t sol"><small>${x.tid}</small>${solI(x.sol === 'upp', 24)}<em></em><b>${x.sol === 'upp' ? 'Upp' : 'Ner'}</b></span>` : `<span class="vd-t"><small>${x.tid}</small>${vikon(x.code, 24, x.ljus)}<em>${x.regn >= 10 ? x.regn + ' %' : ''}</em><b>${grad(x.temp)}</b></span>`).join('');
 
+/** Den andra källan på en rad, när båda visas. */
+function andra(w) {
+  const y = visas() === 'bada' && ur(w.kalla === 'yr' ? 'smhi' : 'yr'), d = y && y !== w && y.days.find(x => x.date === todayStr()); if (!d) return '';
+  return `<small>${KALLOR[y.kalla][0]}: ${grad(y.temp)}, ${esc(WX(y.code).toLowerCase())}, ${grad(d.min)} till ${grad(d.max)}</small>`;
+}
+const LJUS = { bla: 'Blåtimme', gyllene: 'Gyllene timme', dag: 'Dagsljus', natt: 'Natt' };
+const tz = () => plats().tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Dagens blåtimmar på en rad. */
+function blaText(date) {
+  const p = plats(), l = ljuset(date, p.lat, p.lon), b = l.delar.filter(x => x.typ === 'bla' && x.fran > 0 && x.till < 1440), t = m => klock(l.start + m * 6e4, tz());
+  return b.length ? `<span><i class="vd-prick p-bla"></i><span>Blåtimme ${b.map(x => `<b>${t(x.fran)}–${t(x.till)}</b>`).join(' och ')}</span></span>` : '';
+}
+
 /** Rutan i Idag på Mac. z = s, m eller l. */
 export function macRuta(z) {
   const w = S.weather, l = dagar(); if (!w || !l.length) return FELT ? '<p class="mk-tom">Vädret gick inte att hämta. KC provar igen nästa gång du öppnar det.</p>' : '';
-  return `<button type="button" class="vd vd-ruta" data-vader aria-label="Öppna vädret för ${esc(platsNamn())}"><span class="vd-nu">${vikon(w.code, 40, w.ljus !== false)}<b>${grad(w.temp)}</b><span><b>${esc(WX(w.code))}</b><small>${grad(l[0].min)} till ${grad(l[0].max)}${w.kanns != null ? `, känns som ${grad(w.kanns)}` : ''}</small></span></span>
-    ${solText(l[0]) ? `<span class="vd-solr">${solText(l[0])}</span>` : ''}${z === 's' ? '' : `<span class="vd-tr">${timRad(timmar(w, nuDar().slice(0, 10), nuDar()).slice(0, 6))}</span>`}
+  return `<button type="button" class="vd vd-ruta" data-vader aria-label="Öppna vädret för ${esc(platsNamn())}"><span class="vd-nu">${vikon(w.code, 40, w.ljus !== false)}<b>${grad(w.temp)}</b><span><b>${esc(WX(w.code))}</b><small>${grad(l[0].min)} till ${grad(l[0].max)}${w.kanns != null ? `, känns som ${grad(w.kanns)}` : ''}</small>${andra(w)}</span></span>
+    ${solText(l[0]) ? `<span class="vd-solr">${solText(l[0])}${z === 's' ? '' : blaText(l[0].date)}</span>` : ''}${z === 's' ? '' : `<span class="vd-tr">${timRad(timmar(w, nuDar().slice(0, 10), nuDar()).slice(0, 6))}</span>`}
     ${z === 'l' ? `<span class="vd-5">${l.slice(1, 6).map(x => `<span><small>${vdag(x.date)}</small>${vikon(x.code, 24)}<b>${grad(x.max)}</b><em>${grad(x.min)}</em></span>`).join('')}</span>` : ''}</button>`;
 }
 /** Platsen i rubriken på Mac-rutan. */
@@ -193,36 +199,94 @@ export function mobKort() {
 }
 
 // ---------- väderrutan ----------
-/** Solens bana över dagen. Pricken visar var solen är nu, bara för i dag. */
-function bana(d, nu) {
-  if (!d.upp) return '';
-  const m = s => +s.slice(0, 2) * 60 + +s.slice(3, 5), a = m(d.upp), b = m(d.ner), n = nu ? (m(nu.slice(11)) - a) / (b - a) : -1, uppe = n >= 0 && n <= 1;
-  const pt = k => [20 + 260 * k, 62 - 50 * Math.sin(Math.PI * k)], linje = (x, y) => Array.from({ length: 41 }, (_, i) => pt(x + (y - x) * i / 40).map(v => v.toFixed(1)).join(',')).join(' ');
-  const [x, y] = uppe ? pt(n) : [0, 0];
-  return `<svg class="vd-bana" viewBox="0 0 300 74" aria-hidden="true"><path d="M4 62H296" class="h"/><polyline points="${linje(0, 1)}" class="b"/>${uppe ? `<polyline points="${linje(0, n)}" class="g"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>` : ''}</svg>`;
+const X = m => m / 1440 * 440;
+/** Solens höjd över dygnet. Färgen bakom visar ljuset: natt, blåtimme, gyllene timme och dag. */
+function banan(l) {
+  const hi = Math.max(14, l.hogst + 5), lo = -18, Y = a => 8 + (hi - a) / (hi - lo) * 142;
+  const linje = (a, b) => { const p = []; for (let m = a; m < b; m += 6) p.push(m); p.push(b); return p.map(m => `${X(m).toFixed(1)},${Y(l.alt[m]).toFixed(1)}`).join(' '); };
+  const tim = []; for (let m = 0; m <= 1440; m++) { const k = klockM(l, m); if (/^(00|03|06|09|12|15|18|21)\.00$/.test(k)) tim.push([m, k.slice(0, 2)]); }
+  return { Y, svg: `<svg viewBox="0 0 440 170" aria-hidden="true">${l.delar.map(d => `<rect x="${X(d.fran).toFixed(1)}" y="0" width="${Math.max(.5, X(d.till) - X(d.fran)).toFixed(1)}" height="150" class="l-${d.typ}"/>`).join('')}<path d="M0 ${Y(0).toFixed(1)}H440" class="h"/><text x="4" y="${(Y(0) - 4).toFixed(1)}">Horisonten</text><svg width="440" height="150">${l.delar.map(d => `<polyline points="${linje(d.fran, d.till)}" class="k-${d.typ}"/>`).join('')}</svg>${tim.filter(([m]) => X(m) > 8 && X(m) < 432).map(([m, t]) => `<text x="${X(m).toFixed(1)}" y="165" text-anchor="middle">${t}</text>`).join('')}<path class="nu" d=""/><circle class="nu" r="7"/></svg>` };
+}
+const klockM = (l, m) => klock(l.start + m * 6e4, tz());
+const pol = (az, r) => [70 + r * Math.sin(az * Math.PI / 180), 70 - r * Math.cos(az * Math.PI / 180)].map(x => x.toFixed(1));
+/** Kompassen uppifrån: solens väg över himlen, var den går upp och ner, och var den står vid det valda klockslaget. */
+function kompass(l) {
+  const r = a => 52 * (90 - Math.max(0, a)) / 90, p = []; for (let m = 0; m <= 1440; m += 8) if (l.alt[m] > -.833) { const s = l.lage(m); p.push(pol(s.az, r(s.alt)).join(',')); }
+  const streckat = m => m == null ? '' : `<path d="M70 70L${pol(l.lage(m).az, 52).join(' ')}" class="ud"/>`;
+  return `<svg class="vd-komp" viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="52" class="ring"/>${[['N', 0], ['Ö', 90], ['S', 180], ['V', 270]].map(([t, a]) => { const [x, y] = pol(a, 62); return `<text x="${x}" y="${+y + 4}" text-anchor="middle">${t}</text>`; }).join('')}${streckat(l.upp)}${streckat(l.ner)}<polyline points="${p.join(' ')}" class="vag"/><path class="skugga" d=""/><path class="mot" d=""/><circle class="sol" r="6"/></svg>`;
+}
+/** Dagens ljus som rader, i tidsordning. */
+function ljusrader(l) {
+  const t = m => klockM(l, m), rad = l.delar.filter(d => d.typ === 'bla' || d.typ === 'gyllene').map(d => {
+    const fm = (d.fran + d.till) / 2 < 720, hela = d.fran < 720 && d.till > 720, kant = d.fran === 0 || d.till === 1440;
+    const nar = kant ? (d.fran === 0 && d.till === 1440 ? 'hela dygnet' : d.fran === 0 ? `till ${t(d.till)}` : `från ${t(d.fran)}`) : `${t(d.fran)} till ${t(d.till)}`;
+    return [hela ? (d.fran + 720) / 2 : d.fran, `<button type="button" data-solm="${Math.round((d.fran + d.till) / 2)}"><i class="vd-prick p-${d.typ}"></i><span>${LJUS[d.typ]}<small>${hela ? 'hela dagen, solen står lågt' : kant ? 'hela natten' : fm ? 'morgon' : 'kväll'}</small></span><b>${nar}</b></button>`];
+  });
+  [['upp', 'Sol upp'], ['ner', 'Sol ner']].forEach(([f, n]) => { if (l[f] != null) { const s = l.lage(l[f]); rad.push([l[f], `<button type="button" data-solm="${l[f]}">${solI(f === 'upp')}<span>${n}<small>i ${streck(s.az)}, ${Math.round(s.az)}°</small></span><b>${t(l[f])}</b></button>`]); } });
+  return rad.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
+}
+/** Rutan om solen. Går att se för vilket datum som helst, även utan prognos. */
+function solbox(date, idag) {
+  const p = plats(), l = ljuset(date, p.lat, p.lon), fore = soltid(new Date(Date.parse(date + 'T12:00Z') - 864e5).toISOString().slice(0, 10), p.lat, p.lon, tz()).dag, s = soltid(date, p.lat, p.lon, tz());
+  return `<header><h3>Solen och ljuset</h3><input type="date" value="${date}" min="2000-01-01" max="2099-12-31" aria-label="Datum för solen"></header>
+    <div class="vd-bana">${banan(l).svg}</div><input type="range" class="vd-dra" min="0" max="1440" step="1" aria-label="Klockslag" data-drag>
+    <div class="vd-las">${kompass(l)}<div aria-live="off"><div class="vd-kl"><b></b>${idag ? '<button type="button" data-solnu>Nu</button>' : ''}</div><p class="vd-ljus"></p><dl><dt>Höjd</dt><dd class="hojd"></dd><dt>Riktning</dt><dd class="rikt"></dd><dt>Skugga</dt><dd class="sk"></dd></dl></div></div>
+    <div class="vd-lr">${ljusrader(l)}</div>
+    <p>${s.upp ? `Solen är uppe i ${langd(s.dag)}${jamfor(s, fore)}. Högst ${Math.round(l.hogst)}° klockan ${klockM(l, 720)}.` : s.dag ? 'Midnattssol. Solen går inte ner.' : 'Polarnatt. Solen går inte upp.'}</p>
+    <details><summary>Så räknas ljuset</summary><p>Blåtimme är när solen står 4 till 6 grader under horisonten. Gyllene timme är från 4 grader under till 6 grader över. Berg, hus och skog räknas inte med. Skuggan pekar bort från solen, den streckade linjen i kompassen.</p></details>`;
+}
+/** Flyttar markeringen till minut m. Ritar inte om något annat, så att det går att dra mjukt. */
+function solflytt(box, l, m) {
+  const s = l.lage(m), { Y } = banan(l), uppe = s.alt > -.833, q = x => box.querySelector(x), del = l.delar.find(d => m >= d.fran && m < d.till) || l.delar[l.delar.length - 1];
+  q('.vd-bana path.nu').setAttribute('d', `M${X(m).toFixed(1)} 0V150`); const c = q('.vd-bana circle.nu'); c.setAttribute('cx', X(m).toFixed(1)); c.setAttribute('cy', Math.min(143, Y(s.alt)).toFixed(1)); c.classList.toggle('nere', !uppe);
+  const [x, y] = pol(s.az, 52 * (90 - Math.max(0, s.alt)) / 90), so = q('.vd-komp .sol'); so.setAttribute('cx', x); so.setAttribute('cy', y); so.classList.toggle('nere', !uppe);
+  q('.vd-komp .mot').setAttribute('d', `M70 70L${x} ${y}`); q('.vd-komp .skugga').setAttribute('d', s.alt > 0 ? `M70 70L${pol(s.az + 180, 46).join(' ')}` : '');
+  const kl = klockM(l, m), r = q('.vd-dra'); q('.vd-kl b').textContent = kl; q('.vd-ljus').innerHTML = `<i class="vd-prick p-${del.typ}"></i>${LJUS[del.typ]}`;
+  q('.hojd').textContent = `${Math.round(Math.abs(s.alt))}°${s.alt < 0 ? ' under horisonten' : ''}`; q('.rikt').textContent = `${cap(streck(s.az))}, ${Math.round(s.az) % 360}°`;
+  q('.sk').textContent = s.alt > 1 ? `${(1 / Math.tan(s.alt * Math.PI / 180)).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} × höjden` : uppe ? 'Mycket lång' : 'Ingen sol';
+  r.value = m; r.setAttribute('aria-valuetext', `${kl}, ${LJUS[del.typ]}`);
 }
 const langd = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} tim${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 function jamfor(d, fore) {
   if (fore == null || d.dag == null) return ''; const m = Math.round((d.dag - fore) / 60);
   return m ? `, ${Math.abs(m)} min ${m > 0 ? 'längre' : 'kortare'} än dagen före` : ', lika lång som dagen före';
 }
-/** Valet av källa, och varför en annan visas när den valda inte gick. */
+/** Båda källorna, en av dem, och varför någon saknas. */
 function kallval() {
-  const k = kalla(), w = S.weather, annan = w?.vill === k && w.kalla && w.kalla !== k;
-  return `<section class="vd-box"><h3>Källa</h3><div class="vd-seg" role="group" aria-label="Källa för vädret">${Object.entries(KALLOR).map(([id, [n]]) => `<button type="button" data-kalla="${id}" aria-pressed="${id === k}" class="${id === k ? 'on' : ''}">${n}</button>`).join('')}</div><p>${annan ? `${KALLOR[k][0]} ${w.varfor === 'plats' ? 'har ingen prognos för platsen' : 'svarade inte'}. Visar ${KALLOR[w.kalla][0]} i stället.` : `${KALLOR[k][1]}.`}</p></section>`;
+  const v = visas(), f = ['smhi', 'yr'].filter(k => (v === 'bada' || v === k) && FLER?.fel?.[k]), w = S.weather;
+  const namn = [...new Set(v === 'bada' ? ['smhi', 'yr'].filter(ur) : [w?.kalla])].map(k => KALLOR[k]?.[0]).filter(Boolean).join(' och ');
+  return `<div class="vd-seg" role="group" aria-label="Källa för vädret">${[['bada', 'SMHI och Yr'], ['smhi', 'SMHI'], ['yr', 'Yr']].map(([id, n]) => `<button type="button" data-visas="${id}" aria-pressed="${id === v}" class="${id === v ? 'on' : ''}">${n}</button>`).join('')}</div>${f.map(k => `<p class="vd-not">${KALLOR[k][0]} ${FLER.fel[k] === 'plats' ? 'har ingen prognos för platsen' : 'svarar inte just nu'}. ${ur(k) ? 'Visar den senaste prognosen.' : `Visar ${namn || KALLOR[w?.kalla]?.[0] || 'inget'}.`}</p>`).join('')}`;
 }
-function prognos(vald) {
-  const w = S.weather, nu = nuDar(), l = (w?.days || []).filter(x => x.date >= nu.slice(0, 10));
-  if (w?.v !== 3 || !l.length) return `<p class="vd-tom">${FELT ? 'Vädret gick inte att hämta. Kontrollera nätet och försök igen.' : 'Hämtar vädret …'}</p>${FELT ? '<button type="button" class="m-btn" data-v="igen">Försök igen</button>' : ''}${kallval()}`;
-  const d = l.find(x => x.date === vald) || l[0], idag = d.date === nu.slice(0, 10), i = w.days.indexOf(d), dt = parseYmd(d.date);
-  const lo = Math.min(...l.map(x => x.min)), hi = Math.max(...l.map(x => x.max)), sp = Math.max(1, hi - lo);
-  const rubrik = idag ? 'I dag' : `${cap(DAYS[dt.getDay()])} ${dt.getDate()} ${MONTHS[dt.getMonth()]}`, tim = timmar(w, d.date, nu);
-  return `<section class="vd-topp">${vikon(idag ? w.code : d.code, 56, !idag || w.ljus)}<div class="vd-stor">${idag ? grad(w.temp) : grad(d.max)}</div><div><b>${esc(WX(idag ? w.code : d.code))}</b><p>${idag ? `Känns som ${grad(w.kanns)}. ${grad(d.min)} till ${grad(d.max)} i dag.` : `Lägst ${grad(d.min)}. ${rubrik}.`}</p><p>${idag ? `Vind ${Math.round(w.vind)} m/s, byar ${Math.round(w.byar)}.` : `Vind upp till ${Math.round(d.vind)} m/s.`}${d.regn >= 10 ? ` ${d.regn} % risk för nederbörd.` : ''}</p></div></section>
-    <section class="vd-box"><h3>${rubrik}, solen</h3>${d.upp ? `${bana(d, idag ? nu : '')}<div class="vd-tv"><div><small>Sol upp</small><b>${d.upp}</b></div><div><small>Sol ner</small><b>${d.ner}</b></div></div><p>Ljust i ${langd(d.dag)}${jamfor(d, i ? w.days[i - 1].dag : w.igar)}.</p>` : `<p>${d.dag ? 'Midnattssol. Solen går inte ner.' : 'Polarnatt. Solen går inte upp.'}</p>`}</section>
-    ${tim.length ? `<section class="vd-box"><h3>${tim.filter(x => !x.sol).length > 8 || idag ? 'Timme för timme' : 'Under dagen'}</h3><div class="vd-tr rulla" tabindex="0" aria-label="Timme för timme">${timRad(tim)}</div></section>` : ''}
-    <section class="vd-box"><h3>${l.length} dagar</h3><div class="vd-dl">${l.map(x => `<button type="button" data-dag="${x.date}" class="${x === d ? 'on' : ''}" aria-pressed="${x === d}" aria-label="${x.date === nu.slice(0, 10) ? 'I dag' : `${DAYS[parseYmd(x.date).getDay()]} ${parseYmd(x.date).getDate()} ${MONTHS[parseYmd(x.date).getMonth()]}`}, ${WX(x.code)}, ${grad(x.min)} till ${grad(x.max)}"><span>${x.date === nu.slice(0, 10) ? 'I dag' : `${vdag(x.date)} ${parseYmd(x.date).getDate()}`}</span>${vikon(x.code, 24)}<em>${x.regn >= 10 ? x.regn + ' %' : ''}</em><small>${grad(x.min)}</small><i class="vd-st"><i style="left:${((x.min - lo) / sp * 100).toFixed(1)}%;right:${((hi - x.max) / sp * 100).toFixed(1)}%"></i></i><b>${grad(x.max)}</b></button>`).join('')}</div></section>
-    ${kallval()}
-    <p class="vd-fot">Från <a href="${KALLOR[w.kalla][2]}" target="_blank" rel="noopener">${KALLOR[w.kalla][0]}</a> (CC BY 4.0), hämtat ${new Date(w.t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}${FELT ? '. Det gick inte att hämta nytt just nu' : ''}.</p>`;
+/** Timmarna från två källor under samma klockslag. */
+export function timmarTva(a, b, dag, nu) {
+  const la = timmar(a, dag, nu), lb = timmar(b, dag, nu), ut = new Map(), forst = l => l.find(x => !x.sol)?.k || '';
+  const fran = forst(la) > forst(lb) ? forst(la) : forst(lb);   // källorna börjar inte alltid på samma timme
+  la.forEach(x => ut.set(x.k + (x.sol || ''), x.sol ? x : { k: x.k, tid: x.tid, a: x })); lb.forEach(x => { if (x.sol) return; const f = ut.get(x.k); if (f) f.b = x; else ut.set(x.k, { k: x.k, tid: x.tid, b: x }); });
+  return [...ut.values()].filter(x => x.k >= fran).sort((x, y) => x.k < y.k ? -1 : x.k > y.k ? 1 : x.sol ? 1 : -1);
+}
+const cell = x => x ? `<span class="vd-c">${vikon(x.code, 24, x.ljus)}<b>${grad(x.temp)}</b><em>${x.regn >= 10 ? x.regn + ' %' : ''}</em></span>` : '<span class="vd-c"></span>';
+const tvaRad = (l, a, b) => `<div class="vd-tr2"><div class="vd-n2"><span>${KALLOR[a][0]}</span><span>${KALLOR[b][0]}</span></div><div class="vd-tr rulla" tabindex="0" aria-label="Timme för timme">${l.map(x => x.sol ? `<span class="vd-t sol"><small>${x.tid}</small><span class="vd-sm">${solI(x.sol === 'upp', 24)}<b>${x.sol === 'upp' ? 'Upp' : 'Ner'}</b></span></span>` : `<span class="vd-t"><small>${x.tid}</small>${cell(x.a)}${cell(x.b)}</span>`).join('')}</div></div>`;
+const datumNamn = (s, nu) => s === nu.slice(0, 10) ? 'I dag' : `${cap(DAYS[parseYmd(s).getDay()])} ${parseYmd(s).getDate()} ${MONTHS[parseYmd(s).getMonth()]}`;
+function prognos(vald, solDag) {
+  const w = S.weather, nu = nuDar(), l = (w?.days || []).filter(x => x.date >= nu.slice(0, 10)), sd = solDag || vald || nu.slice(0, 10), sol = `<section class="vd-box vd-solb">${solbox(sd, sd === nu.slice(0, 10))}</section>`;
+  if (w?.v !== 4 || !l.length) return `<div class="vd-a"><p class="vd-tom">${FELT ? 'Vädret gick inte att hämta. Kontrollera nätet och försök igen.' : 'Hämtar vädret …'}</p>${FELT ? '<button type="button" class="m-btn" data-v="igen">Försök igen</button>' : ''}</div><div class="vd-b">${sol}</div>`;
+  const y = visas() === 'bada' && w.kalla === 'smhi' ? ur('yr') : null, d = l.find(x => x.date === vald) || l[0], idag = d.date === nu.slice(0, 10), rubrik = datumNamn(d.date, nu);
+  const alla = [...l, ...(y ? y.days : [])], lo = Math.min(...alla.map(x => x.min)), hi = Math.max(...alla.map(x => x.max)), sp = Math.max(1, hi - lo);
+  const regn = x => x.regn >= 10 ? `${x.regn} % risk för nederbörd.` : '', dy = y?.days.find(x => x.date === d.date);
+  const kort = (q, e) => e ? `<div class="vd-kk"><small>${KALLOR[q.kalla][0]}</small><div>${vikon(idag ? q.code : e.code, 44, !idag || q.ljus)}<b>${grad(idag ? q.temp : e.max)}</b></div><strong>${esc(WX(idag ? q.code : e.code))}</strong><p>${idag ? `Känns som ${grad(q.kanns)}.` : `Lägst ${grad(e.min)}.`} Vind ${Math.round(idag ? q.vind : e.vind)} m/s${idag ? `, byar ${Math.round(q.byar)}` : ''}. ${regn(e)}</p></div>` : `<div class="vd-kk"><small>${KALLOR[q.kalla][0]}</small><p>Ingen prognos så långt fram.</p></div>`;
+  const topp = y ? `<section class="vd-tva"><h3>${rubrik}</h3><div>${kort(w, d)}${kort(y, dy)}</div></section>`
+    : `<section class="vd-topp">${vikon(idag ? w.code : d.code, 56, !idag || w.ljus)}<div class="vd-stor">${idag ? grad(w.temp) : grad(d.max)}</div><div><b>${esc(WX(idag ? w.code : d.code))}</b><p>${idag ? `Känns som ${grad(w.kanns)}. ${grad(d.min)} till ${grad(d.max)} i dag.` : `Lägst ${grad(d.min)}. ${rubrik}.`}</p><p>${idag ? `Vind ${Math.round(w.vind)} m/s, byar ${Math.round(w.byar)}.` : `Vind upp till ${Math.round(d.vind)} m/s.`} ${regn(d)}</p></div></section>`;
+  const tim = y && dy ? timmarTva(w, y, d.date, nu) : timmar(w, d.date, nu), rt = idag || tim.filter(x => !x.sol).length > 8 ? 'Timme för timme' : 'Under dagen';
+  const stapel = x => `${vikon(x.code, 24)}<em>${x.regn >= 10 ? x.regn + ' %' : ''}</em><small>${grad(x.min)}</small><i class="vd-st"><i style="left:${((x.min - lo) / sp * 100).toFixed(1)}%;right:${((hi - x.max) / sp * 100).toFixed(1)}%"></i></i><b>${grad(x.max)}</b>`;
+  const dagrad = x => {
+    const z = y?.days.find(q => q.date === x.date), sag = (q, n) => `${n ? n + ' ' : ''}${WX(q.code)}, ${grad(q.min)} till ${grad(q.max)}`, kn = x.date === nu.slice(0, 10) ? 'I dag' : `${vdag(x.date)} ${parseYmd(x.date).getDate()}`;
+    return `<button type="button" data-dag="${x.date}" class="${x === d ? 'on' : ''}" aria-pressed="${x === d}" aria-label="${datumNamn(x.date, nu)}, ${sag(x, y ? 'SMHI' : '')}${z ? '. ' + sag(z, 'Yr') : ''}"><span class="vd-dn">${kn}</span>${y ? `<span class="vd-dk"><span><u>SMHI</u>${stapel(x)}</span>${z ? `<span><u>Yr</u>${stapel(z)}</span>` : ''}</span>` : `<span class="vd-dk"><span>${stapel(x)}</span></span>`}</button>`;
+  };
+  const fr = (y ? ['smhi', 'yr'] : [w.kalla]).map(k => `<a href="${KALLOR[k][1]}" target="_blank" rel="noopener">${KALLOR[k][0]}</a>`).join(' och ');
+  return `<div class="vd-a"><div class="vd-vk">${kallval()}</div>${topp}
+    ${tim.length ? `<section class="vd-box vd-timb"><h3>${rt}</h3>${y && dy ? tvaRad(tim, 'smhi', 'yr') : `<div class="vd-tr rulla" tabindex="0" aria-label="${rt}">${timRad(tim)}</div>`}</section>` : ''}
+    <section class="vd-box vd-dagb"><h3>${l.length} dagar</h3><div class="vd-dl ${y ? 'tva' : ''}">${l.map(dagrad).join('')}</div></section></div>
+    <div class="vd-b">${sol}<p class="vd-fot">Från ${fr} (CC BY 4.0), hämtat ${new Date(w.t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}${FELT ? '. Det gick inte att hämta nytt just nu' : ''}.</p></div>`;
 }
 const ortRad = (attr, namn, sub, on, i = '') => `<button type="button" ${attr} class="${on ? 'on' : ''}">${i}<span><b>${esc(namn)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${on ? ic('bock', 20, 2.2) : ''}</button>`;
 const PIL = svg('<path d="M20 4L3.5 11l7 2.5L13 20.5z"/>', 20, 1.8);
@@ -234,7 +298,7 @@ function platslista(traffar, medd) {
 }
 export function oppnaVader(start = '') {
   if (document.querySelector('dialog.vd-blad[open]')) return;
-  let valjer = start === 'plats', dag = valjer ? '' : start;
+  let valjer = start === 'plats', dag = valjer ? '' : start, solDag = '', solm = null, drar = false;
   weather();
   blad('<header class="vd-h"></header><div class="vd-in"></div>', { cls: 'vd vd-blad', bind: d => {
     const H = d.querySelector('.vd-h'), I = d.querySelector('.vd-in'), bl = d.querySelector('.m-blin'); let traffar = null, medd = '', nr = 0, vanta;
@@ -244,10 +308,18 @@ export function oppnaVader(start = '') {
       H.innerHTML = valjer ? `<button type="button" class="vd-k" data-v="bak" aria-label="Tillbaka till vädret">${ic('back', 22)}</button><h2>Byt plats</h2><button type="button" class="vd-k" data-v="stang" aria-label="Stäng">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2)}</button>`
         : `<h2><button type="button" data-v="plats" aria-label="Byt plats, nu ${esc(pl.name)}">${pl.sort === 'min' ? `<i class="vd-pil">${PIL}</i>` : ''}<span>${esc(pl.name)}</span><em>Byt plats</em></button></h2><button type="button" class="vd-k" data-v="stang" aria-label="Stäng">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2)}</button>`;
       const rx = I.querySelector('.rulla')?.scrollLeft || 0;
-      I.innerHTML = valjer ? '<input type="search" class="vd-sok" placeholder="Sök ort" aria-label="Sök ort" autocomplete="off" autocorrect="off" enterkeyhint="search"><div class="vd-pl"></div>' : prognos(dag);
+      I.innerHTML = valjer ? '<input type="search" class="vd-sok" placeholder="Sök ort" aria-label="Sök ort" autocomplete="off" autocorrect="off" enterkeyhint="search"><div class="vd-pl"></div>' : prognos(dag, solDag);
       if (valjer) { lista(); const s = I.querySelector('input'); s.oninput = () => sok(s.value.trim()); if (!matchMedia('(pointer: coarse)').matches) s.focus(); }
-      else if (!topp) { const r = I.querySelector('.rulla'); if (r) r.scrollLeft = rx; }
+      else solbind();
+      if (!valjer && !topp) { const r = I.querySelector('.rulla'); if (r) r.scrollLeft = rx; }
       if (topp) bl.scrollTop = 0;
+    };
+    const solbind = () => {
+      const box = I.querySelector('.vd-solb'), p = plats(), idag = nuDar().slice(0, 10), sd = solDag || dag || idag, l = ljuset(sd, p.lat, p.lon), r = box.querySelector('.vd-dra');
+      const nuM = Math.round((Date.now() - l.start) / 6e4), stat = solm ?? (sd === idag && nuM >= 0 && nuM <= 1440 ? nuM : 720), satt = m => { solflytt(box, l, m); box.querySelector('[data-solnu]')?.toggleAttribute('hidden', solm === null); };
+      satt(stat); r.oninput = () => { solm = +r.value; satt(solm); }; r.onpointerdown = () => { drar = true; }; r.onpointerup = r.onpointercancel = () => { drar = false; };
+      box.onclick = e => { const b = e.target.closest('[data-solm], [data-solnu]'); if (!b) return; if ('solnu' in b.dataset) { solm = null; satt(Math.min(1440, Math.max(0, nuM))); } else { solm = +b.dataset.solm; satt(solm); } };
+      box.querySelector('[type=date]').onchange = e => { const v = e.target.value; if (!/^20\d\d-\d\d-\d\d$/.test(v)) return; solDag = v; solm = null; box.innerHTML = solbox(v, v === idag); solbind(); box.querySelector('[type=date]').focus(); };
     };
     const sok = q => {
       clearTimeout(vanta); const n = ++nr; medd = ''; if (q.length < 2) { traffar = null; return lista(); }
@@ -261,7 +333,7 @@ export function oppnaVader(start = '') {
         lista();
       }, 250);
     };
-    const tillbaka = () => { valjer = false; traffar = null; medd = ''; dag = ''; visa(); emit('render'); };
+    const tillbaka = () => { valjer = false; traffar = null; medd = ''; dag = ''; solDag = ''; solm = null; visa(); emit('render'); };
     const valj = x => { const o = { name: x.name, lat: x.lat, lon: x.lon, ...(x.tz ? { tz: x.tz } : {}), ...(x.sub ? { sub: x.sub } : {}) }; spara({ lage: 'vald', vald: o, senaste: [o, ...P().senaste.filter(y => y.lat !== o.lat || y.lon !== o.lon)].slice(0, 6) }); bytt(); };
     const bytt = () => { if (!galler()) S.weather = null; tillbaka(); hamta(); };
     const galler = () => { const p = plats(); return S.weather?.lat === p.lat && S.weather?.lon === p.lon; };
@@ -271,14 +343,14 @@ export function oppnaVader(start = '') {
       if (s.v === 'plats') { valjer = true; return visa(); }
       if (s.v === 'bak') return tillbaka();
       if (s.v === 'igen') { FELT = false; visa(); return hamta(true); }
-      if (s.kalla) { if (s.kalla === kalla()) return; store.set('vader_kalla', s.kalla); visa(false); I.querySelector(`[data-kalla="${s.kalla}"]`)?.focus({ preventScroll: true }); return hamta(); }
-      if (s.dag) { dag = s.dag; return visa(); }
+      if (s.visas) { store.set('vader_visa', s.visas); anvand(); visa(false); I.querySelector(`[data-visas="${s.visas}"]`)?.focus({ preventScroll: true }); emit('render'); return hamta(); }
+      if (s.dag) { dag = s.dag; solDag = ''; solm = null; const y = bl.scrollTop; visa(false); bl.scrollTop = matchMedia('(min-width: 1000px)').matches ? y : 0; I.querySelector('.rulla')?.scrollTo(0, 0); return; }
       if (s.traff) return valj(traffar[+s.traff]);
       if (s.sen) return valj(P().senaste[+s.sen]);
       if ('hem' in s) { const h = hem(); return valj({ name: h.name, lat: h.lat, lon: h.lon, tz: 'Europe/Stockholm' }); }
       if ('min' in s) { const n = nr; medd = 'Söker din plats …'; lista(); const f = await hittaPlats(true); if (n !== nr || !valjer || !d.open) return; if (f) { medd = FEL[f] || FEL.saknas; return lista(); } spara({ lage: 'min' }); bytt(); }
     };
-    RITA = () => { if (!valjer) visa(false); };
+    RITA = () => { if (!valjer && !drar && !d.contains(document.activeElement?.closest?.('[type=date]'))) visa(false); };
     d.addEventListener('close', () => { RITA = null; clearTimeout(vanta); });
     visa();
   } });
