@@ -7,6 +7,7 @@ import { taskHoursOf } from '../plan.js';
 import { recurOf, labelRule } from '../recur.js';
 import { paminnOf, kortRad, tider, narText } from '../paminn.js';
 import { openTaskDeck } from '../tasktriage.js';
+import { projektRuta } from '../nyttprojekt.js';
 import { ring, sq, cic, lic, ic, fic, ava, svg, cap, dagord, dagen_, kortdag, tim, antal, proj, projNamn, valj } from '../mob/bas.js';
 import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
 import { tidText } from '../mob/tolka.js';
@@ -108,8 +109,9 @@ export function nav(v) {
   const H = (t, knapp = '') => `<h2>${t}${knapp}</h2>`, kug = a => `<button type="button" ${a} title="Ändra" aria-label="Ändra">${ic('kug', 15)}</button>`, plus = (a, l) => `<button type="button" ${a} title="${l}" aria-label="${l}">${ic('plus', 15)}</button>`;
   const g = idagGrupper(), alla = oppna(), cfg = U.cfg(), hid = U.hiddenKeys(), per = {}; U.viewTasks({ kind: 'alla' }).forEach(t => { const s = statusOf(t); if (s && !S.done[t.id]) per[s.id] = (per[s.id] || 0) + 1; });
   const utan = alla.filter(t => !statusOf(t)).length, smart = (cfg.smart || []).filter(s => !hid.includes('smart:' + s.id)), fasta = U.fastaListor();
-  const pj = U.projList(), pj0 = 8, oppen = U.rowOpen('proj'), vald = pj.findIndex(p => 'tagg:' + p.tag.slice(1).toLowerCase() === v.raw.toLowerCase());
+  const pjAlla = U.projList(), omr = pjAlla.filter(p => p.typ === 'område'), pj = pjAlla.filter(p => p.typ !== 'område'), pj0 = 8, oppen = U.rowOpen('proj'), vald = pj.findIndex(p => 'tagg:' + p.tag.slice(1).toLowerCase() === v.raw.toLowerCase());
   const visade = oppen || pj.length <= pj0 + 1 ? pj : pj.filter((p, i) => i < pj0 || i === vald);
+  const prad = p => r('tagg:' + p.tag.slice(1), `<i class="mk-sq">${sq(p.tag, 12)}</i>`, p.name, p.n, `data-dropproj="${esc(p.tag)}"`);
   const m = new Map(); alla.forEach(t => { const p = personOf(t); if (p) { const k = pkey(p); m.has(k) ? m.get(k).n++ : m.set(k, { p, n: 1 }); } });
   const folk = [...m.values()].sort((a, b) => b.n - a.n || a.p.name.localeCompare(b.p.name, 'sv')), ctxn = {}; alla.forEach(t => ctxOf(t).forEach(c => { const k = c.toLowerCase(); ctxn[k] = (ctxn[k] || 0) + 1; }));
   const isP = p => v.kind === 'person' && (String(p.email || p.name).toLowerCase() === String(v.val).toLowerCase() || (personByKey(v.val)?.key && pkey(p) === personByKey(v.val).key));
@@ -126,7 +128,8 @@ export function nav(v) {
     ${r('sortera', `<i class="c-sort">${lic('sortera', '', 19)}</i>`, 'Sortera', sortera().length)}
     ${smart.length || fasta.length ? H('Egna listor', plus('data-newsmart', 'Ny smart lista')) + smart.map(s => r('smart:' + s.id, `<i style="color:${esc(s.color || 'var(--ink-3)')}">${lic(s.icon || 'tag', '', 18)}</i>`, s.name, U.viewTasks({ kind: 'smart', val: s.id }).length)).join('') + fasta.map(lrad).join('') : ''}
     ${H('Status', kug('data-tptiles'))}${statuses().map(s => r('status:' + s.id, ring(s.id, 19), s.name, per[s.id] || 0, `data-dropstatus="${esc(s.id)}" title="${esc(s.hint || '')}"`)).join('')}${utan ? r('status:ingen', ring('', 19), 'Utan status', utan, 'data-dropstatus=""') : ''}
-    ${pj.length ? H('Projekt') + visade.map(p => r('tagg:' + p.tag.slice(1), `<i class="mk-sq">${sq(p.tag, 12)}</i>`, p.name, p.n, `data-dropproj="${esc(p.tag)}"`)).join('') + (pj.length > pj0 + 1 ? `<button type="button" class="mk-fler" data-mkfler="proj">${oppen ? 'Visa färre' : `Visa ${pj.length - visade.length} till`}</button>` : '') : ''}
+    ${H('Projekt', plus('data-nyproj="projekt" class="syns"', 'Nytt projekt')) + visade.map(prad).join('') + (pj.length > pj0 + 1 ? `<button type="button" class="mk-fler" data-mkfler="proj">${oppen ? 'Visa färre' : `Visa ${pj.length - visade.length} till`}</button>` : '')}
+    ${H('Områden', plus('data-nyproj="område" class="syns"', 'Nytt område')) + omr.map(prad).join('')}
     ${folk.length ? H('Personer') + `<div class="mk-folk">${folk.slice(0, U.rowOpen('pers') ? 99 : 11).map(({ p, n }) => `<a href="#/uppgifter/${A('person:' + String(p.email || p.name).toLowerCase())}" class="${isP(p) ? 'on' : ''}" title="${esc(p.name)}, ${antal(n, 'uppgift', 'uppgifter')}" aria-label="${esc(p.name)}">${ava(p, 30)}</a>`).join('')}${folk.length > 11 ? `<button type="button" data-mkfler="pers">${U.rowOpen('pers') ? '−' : '+' + (folk.length - 11)}</button>` : ''}</div>` : ''}
     ${H('Kontext', plus('data-newctx', 'Ny kontext'))}<div class="mk-ctx">${allContexts().map(c => `<a href="#/uppgifter/${A('kontext:' + c)}" class="${v.raw.toLowerCase() === 'kontext:' + c.toLowerCase() ? 'on' : ''}" title="${esc(c)}${ctxn[c.toLowerCase()] ? ', ' + antal(ctxn[c.toLowerCase()], 'uppgift', 'uppgifter') : ''}" aria-label="${esc(c)}">${cic(c, 19)}</a>`).join('')}</div>
     <details class="mk-mer" data-mkmer ${iMer || pref('t2_fler', false) ? 'open' : ''}><summary>${ic('chev', 14, 2.2)}Fler listor</summary>${smart.length || fasta.length ? '' : `<button type="button" class="mk-ny" data-newsmart>${ic('plus', 17)}<span>Ny smart lista</span></button>`}${MER.map(([k, i, n]) => r(k, `<i class="mk-gr">${ic(i, 18)}</i>`, n, antalI(k))).join('')}<h2>I Google Tasks</h2>${googl.filter(l => !fasta.includes(l)).map(lrad).join('')}</details></nav>`;
@@ -188,7 +191,7 @@ export function uppgiftpanel(t) {
     <div class="mk-ur" data-rulla="upp">
     <textarea class="mk-ti" data-xtitle rows="1" aria-label="Rubrik">${esc(cleanTitle(t.title))}</textarea>
     <div class="mk-sta" role="group" aria-label="Status">${statuses().map(y => `<button type="button" data-xstatus="${esc(y.id)}" class="${s?.id === y.id ? 'on' : ''}" aria-pressed="${s?.id === y.id}" title="${esc(y.name)}${y.hint ? ': ' + esc(y.hint) : ''}">${ring(y.id, 21)}<small>${esc(y.name)}</small></button>`).join('')}</div>
-    ${f('projekt', 'Projekt', `<label class="xp">${g ? sq(g, 11) : ''}<select data-xproj aria-label="Projekt"><option value="">Inget</option>${pj.some(q => q.tag === g) || !g ? '' : `<option value="${esc(g)}" selected>${esc(projNamn(g))}</option>`}${pj.map(q => `<option value="${esc(q.tag)}" ${g === q.tag ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}<option value="+">Nytt projekt …</option></select></label>`)}
+    ${f('projekt', 'Projekt', `<label class="xp">${g ? sq(g, 11) : ''}<select data-xproj aria-label="Projekt"><option value="">Inget</option>${pj.some(q => q.tag === g) || !g ? '' : `<option value="${esc(g)}" selected>${esc(projNamn(g))}</option>`}${pj.map(q => `<option value="${esc(q.tag)}" ${g === q.tag ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}<option value="+">Nytt projekt eller område …</option></select></label>`)}
     ${f('person', 'Person', `<label class="xp">${p ? ava(p, 22) : ''}<input data-xperson list="tpxPeople" placeholder="Ingen" value="${esc(p?.name || '')}" autocomplete="off" aria-label="Person"></label>${p ? x('data-xnoperson', 'Ta bort personen') : ''}`)}
     ${andras ? f('uppfoljning', 'Följ upp', dag('data-xcheck', uppfoljning(t), 'Välj dag')) : ''}
     ${f('kontext', 'Kontext', `<label class="xp">${c[0] ? cic(c[0], 18) : ''}<select data-xctx aria-label="Kontext"><option value="">Ingen</option>${allContexts().map(y => `<option ${c.some(z => z.toLowerCase() === y.toLowerCase()) ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select>${c.length > 1 ? `<small>och ${c.length - 1} till</small>` : ''}</label>`)}
@@ -229,6 +232,7 @@ async function bokaTid(t) {
 const slutaDra = () => document.querySelectorAll('.mk-slapp').forEach(x => x.remove());
 export function bind(el, v, { oppen } = {}) {
   el.querySelectorAll('[data-mkfler]').forEach(b => b.onclick = () => { const k = 't2_row:' + b.dataset.mkfler; setPref(k, !pref(k, false)); emit('render'); });
+  el.querySelectorAll('[data-nyproj]').forEach(b => b.onclick = async () => { const g = await projektRuta({ typ: b.dataset.nyproj }); if (g) location.hash = '#/uppgifter/' + A('tagg:' + g.slice(1)); });
   el.querySelector('[data-mkmer]')?.addEventListener('toggle', e => setPref('t2_fler', e.target.open));
   el.querySelector('[data-xfler]')?.addEventListener('toggle', e => setPref('mk_fler', e.target.open));
   el.querySelectorAll('[data-mkkort]').forEach(b => b.onclick = () => openTaskDeck(v.kind === 'lista' ? U.viewTasks(v) : sortera()));

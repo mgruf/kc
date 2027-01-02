@@ -24,7 +24,7 @@ export function render(el, args) {
   if (args[0]) {
     const tag = decodeURIComponent(args[0]).toUpperCase();
     const p = projects().find(x => x.tag === tag);
-    if (!p) { el.innerHTML = head('Projektet finns inte') + empty(`Inget i KC har taggen ${esc(tag)} än.`); return; }
+    if (!p) { el.innerHTML = head('Projektet finns inte') + empty(`Inget i KC har taggen ${esc(tag)} än.`) + '<p style="text-align:center"><button class="btn" data-skapa>Gör ett projekt av den</button></p>'; el.querySelector('[data-skapa]').onclick = () => import('../nyttprojekt.js').then(m => m.projektRuta({ namn: tag.slice(1) })); return; }
     ctx.hideTag = p.tag;
     try { return page(el, p, args[1] || 'oversikt', args.slice(2)); } finally { ctx.hideTag = null; }
   }
@@ -37,8 +37,9 @@ function overview(el) {
   if (pedit) return manage(el, 'proj', () => { pedit = false; overview(el); });
   const every = projects().filter(visible), act = new Set(activeProjects().map(p => p.tag)), arch = every.filter(p => !act.has(p.tag)), all = every.filter(p => act.has(p.tag));
   /* Arkiverade taggar utan uppgifter eller registerpost saknas i projects(); visa dem ändå i arkivet. */
-  archivedTags().filter(t => !every.some(p => p.tag === t)).forEach(t => arch.push({ tag: t, name: cfgProject(t)?.name || t.slice(1), tasks: [], notes: [], rows: [], fire: [], cfg: cfgProject(t) || null, mode: cfgProject(t)?.mode || 'jobb' }));
-  const main = all.filter(p => p.cfg), rest = all.filter(p => !p.cfg).sort((a, b) => b.tasks.length - a.tasks.length);
+  const kal = new Set((S.data?.events || []).flatMap(e => (e.tags0 || []).filter(g => !e.tags.includes(g))));   // kalendrarnas egna # är inga projekt
+  archivedTags().filter(t => !kal.has(t) && !every.some(p => p.tag === t)).forEach(t => arch.push({ tag: t, name: cfgProject(t)?.name || t.slice(1), tasks: [], notes: [], rows: [], fire: [], cfg: cfgProject(t) || null, mode: cfgProject(t)?.mode || 'jobb' }));
+  const main = all.filter(p => p.cfg), sma = main.filter(p => p.cfg.typ === 'projekt'), omr = main.filter(p => p.cfg.typ === 'område'), prod = main.filter(p => p.cfg.typ === 'produktion'), rest = all.filter(p => !p.cfg).sort((a, b) => b.tasks.length - a.tasks.length);
   const card = p => {
     const open = p.tasks.filter(x => !S.done[x.id]).length;
     const sum = (S.data?.summaries?.[p.tag] || '').split('\n')[0];
@@ -52,8 +53,8 @@ function overview(el) {
       ${next ? `<div class="pc-small">Nästa: ${esc(next.name)} · ${esc(dayLabel(next.date))}</div>` : ''}
       <div class="pc-stats"><span><b>${open}</b> uppgifter</span><span><b>${p.notes.length}</b> anteckningar</span>${p.rows.length ? `<span><b>${p.rows.length}</b> rader</span>` : ''}</div></a>`;
   };
-  el.innerHTML = head('Projekt', `${main.length} aktiva`, `<button class="btn" data-pedit title="Arkivera och återställ projekt">Redigera</button><a class="btn" href="#/taggar">Taggar</a><a class="btn solid" href="#/samling/Projekt/ny">+ Nytt projekt</a><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
-    `<div class="pcards">${main.map(card).join('') || empty('Inga projekt än. Lägg till ett i projektregistret, eller tagga en uppgift med #NAMN.')}</div>` +
+  el.innerHTML = head('Projekt', `${main.length} aktiva`, `<button class="btn" data-pedit title="Arkivera och återställ projekt">Redigera</button><a class="btn" href="#/taggar">Taggar</a><button class="btn solid" data-newproject>+ Nytt projekt</button><a class="btn" href="#/samling/Projekt">Projektregistret</a>`) +
+    (main.length ? [['prodproj', 'Produktioner', prod], ['smaproj', 'Projekt', sma], ['omrproj', 'Områden', omr]].filter(x => x[2].length).map(([k, n, l], i, a) => a.length > 1 ? section(k, n, l.length, `<div class="pcards">${l.map(card).join('')}</div>`) : `<div class="pcards">${l.map(card).join('')}</div>`).join('') : empty('Inga projekt än. Skapa ett med Nytt projekt.')) +
     (rest.length ? section('restproj', 'Övriga taggar', rest.length, `<div class="pcards small">${rest.map(card).join('')}</div>`) : '') +
     (`<details class="parch" ${pref('p_arch_open', false) ? 'open' : ''}><summary>${icon('right', 12)}<span>Arkiverade projekt</span><b>${arch.length}</b></summary>${arch.length ? `<div class="pcards small archived">${arch.map(card).join('')}</div>` : empty('Inga arkiverade projekt än. Arkivera med Redigera eller på projektsidan.')}</details>`);
   el.querySelector('[data-pedit]').onclick = () => { pedit = true; overview(el); window.scrollTo(0, 0); };
@@ -73,6 +74,8 @@ function nextMilestone(p) {
 }
 
 /* Läget läser jobbkontots mejl, så det finns bara på jobbprojekt som KC känner till. */
+/* En resa eller ett ansvarsområde behöver inte manus, plan och team. */
+const STORA = ['lage', 'produktion', 'manus', 'plan', 'team', 'material'], LITEN = c => ['projekt', 'område'].includes(c.typ);
 const harLage = p => !!p.cfg && p.mode !== 'privat' && p.cfg._src !== 'privat';
 
 // ---------- projektsidan ----------
@@ -80,19 +83,20 @@ function page(el, p, tab, rest) {
   if (tab === 'plan' && el.querySelector(`iframe.v-plan-frame[data-key="emb/${CSS.escape(p.tag)}"]`)) return; // rita inte om planen vid bakgrundshämtning
   const c = p.cfg || {};
   const hasProd = !!(c.hasProduction || c.shoot || c.sceneSheetUrl);
-  const tabs = TABS.filter(([k]) => (k !== 'produktion' || hasProd) && (k !== 'lage' || harLage(p)));
+  const tabs = TABS.filter(([k]) => (k !== 'produktion' || hasProd) && (k !== 'lage' || harLage(p)) && (!LITEN(c) || !STORA.includes(k)));
   const counts = { lage: kvar(lageAv(p.tag)), team: safeCount(() => teamFor(p.tag).length), uppgifter: p.tasks.length, anteckningar: p.notes.length, kalender: p.events.filter(e => evDay(e) >= todayStr()).length, samlingar: p.rows.length };
   const arch = isArchived(p.tag);
   el.style.setProperty('--pc', tagColor(p.tag));
   el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
     head(`<span class="ptag" style="--tc:${tagColor(p.tag)}">${esc(p.tag.slice(1))}</span>${esc(p.name)}`, [c.phase, c.client].filter(Boolean).map(esc).join(' · '),
-      `<button class="btn" data-pteam>+ Person</button><button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button><button class="btn icon pcolbtn" data-pcol title="Projektets färg" aria-label="Projektets färg"><i style="background:${tagColor(p.tag)}"></i></button>${c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
+      `${LITEN(c) ? '' : '<button class="btn" data-pteam>+ Person</button>'}<button class="btn solid" data-ptask>+ Uppgift</button><button class="btn" data-parch title="${arch ? 'Ta tillbaka projektet' : 'Göm projektet i arkivet'}">${arch ? 'Återställ' : 'Arkivera'}</button><button class="btn icon pcolbtn" data-pcol title="Projektets färg" aria-label="Projektets färg"><i style="background:${tagColor(p.tag)}"></i></button>${LITEN(c) ? '<button class="btn icon" data-pandra title="Ändra namn, typ och färg" aria-label="Ändra">⚙</button>' : c.rowId ? `<a class="btn icon" href="#/samling/Projekt/${encodeURIComponent(c.rowId)}" title="Projektets inställningar" aria-label="Inställningar">⚙</a>` : ''}`) +
     (tab === 'oversikt' ? statusStrip(p) : '') +
     `<nav class="ptabs">${tabs.map(([k, l]) => `<a href="#/projekt/${encodeURIComponent(p.tag)}/${k}" class="${k === tab ? 'on' : ''}">${l}${counts[k] ? `<span>${counts[k]}</span>` : ''}</a>`).join('')}</nav>
     <div class="ptab" id="ptab"></div>`;
   const box = $('#ptab', el);
   el.querySelector('[data-ptask]').onclick = () => openTask(null, { tag: p.tag });
-  el.querySelector('[data-pteam]').onclick = () => openTeamAdd({ tag: p.tag });
+  el.querySelector('[data-pandra]')?.addEventListener('click', () => import('../nyttprojekt.js').then(m => m.projektRuta({ p: p.cfg })));
+  const pt = el.querySelector('[data-pteam]'); if (pt) pt.onclick = () => openTeamAdd({ tag: p.tag });
   el.querySelector('[data-pcol]').onclick = e => colorPop(e.currentTarget, p.tag);
   el.querySelector('[data-parch]').onclick = async () => {
     if (!arch && !confirm(`Arkivera ${p.name}? Det försvinner från sidomenyn och Idag men finns kvar under Projekt → Arkiv.`)) return;

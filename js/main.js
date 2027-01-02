@@ -187,7 +187,7 @@ document.addEventListener('click', async ev => {
   if (b.matches('[data-railmore]')) return openMore();
   if (b.id === 'setupBtn' || b.matches('[data-opensetup]')) return openSetup();
   if (b.id === 'moreBtn') { location.hash = '#/mer'; return; }
-  if (b.matches('[data-newproject]')) return mall.openNewProject();
+  if (b.matches('[data-newproject]')) return import('./nyttprojekt.js').then(m => m.projektRuta());
   if (b.matches('[data-newarea]')) return addArea();
   if (b.matches('[data-newcoll]')) return go('samling/_ny');
   if (b.matches('.sec > h2') && !t.closest('.act')) { const s = b.parentElement, id = s.dataset.sec; S.closed[id] = !s.classList.contains('closed'); store.set('closed', S.closed); s.classList.toggle('closed'); return; }

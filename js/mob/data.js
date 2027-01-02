@@ -126,12 +126,14 @@ export function dagen() {
 const lugn = t => importance(t).on && !urgency(t).on;
 
 // ---------- produktioner ----------
-export const produktioner = () => cfgProjects().filter(p => visible(p) && !isArchived(p.tag));
+/** Allt i Projektregistret som är igång: produktioner, små projekt och områden (p.typ). */
+export const registret = () => cfgProjects().filter(p => visible(p) && !isArchived(p.tag));
+export const produktioner = () => registret().filter(p => p.typ === 'produktion');
 /** Alla projekt att välja mellan: produktionerna först, sedan taggar som används. */
 export const valbaraProjekt = () => projects().filter(p => !isArchived(p.tag) && (p.cfg || p.tasks.length)).sort((a, b) => !!b.cfg - !!a.cfg || a.name.localeCompare(b.name, 'sv'));
-/** Produktioner som personen hör till, via kontaktens etiketter ("#JF5 · Foto") och uppgifter. */
+/** Projekt som personen hör till, via kontaktens etiketter ("#JF5 · Foto") och uppgifter. */
 export function projektFor(p) {
-  const k = p?.email && personByEmail(p.email), out = new Set(), on = new Set(produktioner().map(x => x.tag));
+  const k = p?.email && personByEmail(p.email), out = new Set(), on = new Set(registret().map(x => x.tag));
   (k?.labels || []).forEach(l => (String(l).match(TAG_RE) || []).forEach(g => on.has(g.toUpperCase()) && out.add(g.toUpperCase())));
   if (!out.size) (S.data?.tasks || []).forEach(t => { const q = personOf(t); if (q && pkey(q) === pkey(p)) (t.tags || []).forEach(g => on.has(g) && out.add(g)); });
   return [...out];

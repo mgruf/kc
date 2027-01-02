@@ -19,6 +19,7 @@ import * as MAC from '../mac/uppg.js';
 import { MS, valda, gor, KNAPPAR } from '../flera.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 import { paminnOf } from '../paminn.js';
+import { projektRuta } from '../nyttprojekt.js';
 
 // ---------- data ----------
 // Antal öppna deluppgifter per förälder – räknas en gång per omritning (förut: alla uppgifter genomsöktes för varje rad).
@@ -358,10 +359,10 @@ function bindTileEdit(el) {
 const projOf = t => (t.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT') || '';
 export function projList() {
   const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { if (!isDateTag(g) && g !== '#PRIVAT') n[g] = (n[g] || 0) + 1; }));
-  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag) }));
+  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag), typ: p.cfg?.typ || '', reg: !!p.cfg && visible(p) }));
   Object.keys(n).forEach(g => { if (!ps.some(p => p.tag === g)) ps.push({ tag: g, name: g.slice(1), n: n[g], arch: false }); });
   const hid = cfg().hideProj || [], cur = '#' + String(CUR?.val || '').toUpperCase();
-  return ps.filter(p => p.tag === cur || !p.arch && !hid.includes(p.tag) && p.n).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
+  return ps.filter(p => p.tag === cur || !p.arch && !hid.includes(p.tag) && (p.n || p.reg)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
 }
 /* Väntar på är både en status och en lista i Google Tasks. Status styr: KC flyttar uppgiften till eller från listan i bakgrunden. */
 const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
@@ -924,7 +925,7 @@ function bindExpand(el) {
     meta(k, (k === 'Viktig' ? importance(t) : urgency(t)).on ? 'nej' : 'ja');
   });
   on('[data-xstatus]', 'click', e => setStatus(t, e.currentTarget.dataset.xstatus));
-  on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
+  on('[data-xproj]', 'change', async e => { let g = e.target.value; if (g === '+') { g = await projektRuta({ mode: t.mode }); if (!g) return emit('render'); } setProject(findOpen(t.id) || t, g); });
   on('[data-xrecbtn]', 'click', () => recDlg(recurOf(t), r => setRecur(t, r || '')));
   on('[data-xurl]', 'change', e => { const v = e.target.value.trim(); meta('Länk', v && !/^https?:\/\//.test(v) ? 'https://' + v : v); });
   on('[data-xfull]', 'click', () => openTask(t.id, { allt: true }));

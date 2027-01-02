@@ -128,7 +128,7 @@ function projCards() {
       ${prog != null ? `<div class="pc-bar"><i style="width:${Math.round(prog * 100)}%"></i></div>` : ''}
       <div class="pc-m"><span>${open} ${open === 1 ? 'uppgift' : 'uppgifter'}</span>${ms ? `<span>${esc(ms.name)} · ${esc(shortDate(ms.date))}</span>` : ''}</div></a>`;
   };
-  const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Nytt område</button>` : `<a class="pc pc-add" href="#/mall">${icon('plus', 16)} Nytt projekt</a>`;
+  const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Nytt område</button>` : `<button class="pc pc-add" data-newproject>${icon('plus', 16)} Nytt projekt</button>`;
   return { html: ps.map(card).join('') + (ps.length ? '' : add), n: ps.length, priv };
 }
 function upcoming() {
