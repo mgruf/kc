@@ -19,8 +19,8 @@ export function render(el) {
   if (!S.data) { el.innerHTML = head('Andra hjärnan') + '<p class="empty">Ingen data än.</p>'; return; }
   const all = projects().filter(visible).filter(p => p.cfg);
   const act = new Set(activeProjects().map(p => p.tag));
-  const proj = all.filter(p => act.has(p.tag) && p.mode !== 'privat');
-  const areas = all.filter(p => act.has(p.tag) && p.mode === 'privat');
+  const proj = all.filter(p => act.has(p.tag) && p.cfg.typ !== 'område');
+  const areas = all.filter(p => act.has(p.tag) && p.cfg.typ === 'område');
   const arch = all.filter(p => !act.has(p.tag));
   // Notes-mappar: en mapp som hör till ett projekt (#-mapp vars anteckningar bär projektets tagg) visas på projektets rad, inte som egen rad.
   const folders = {}; notes().forEach(n => { const k = n.folder || ''; const f = (folders[k] ||= { n: 0, m: '', tags: {} }); f.n++; if (String(n.modified) > f.m) f.m = String(n.modified); (n.tags || []).forEach(g => f.tags[g] = (f.tags[g] || 0) + 1); });
@@ -45,4 +45,4 @@ export function render(el) {
     </div>`;
   el.querySelectorAll('[data-hjf]').forEach(b => b.onclick = e => { e.preventDefault(); setPref('kn_folder', 'apple:' + b.dataset.hjf); setPref('kn_mview', 'list'); setPref('kn_q', ''); location.hash = '#/anteckningar'; });
 }
-export function context() { return 'Min andra hjärna ordnad enligt PARA: projekt, områden, resurser och arkiv.'; }
+export function context() { return 'Min andra hjärna ordnad enligt PARA: Projects, Areas, Resources och Archive.'; }
