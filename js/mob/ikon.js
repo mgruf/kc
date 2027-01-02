@@ -66,6 +66,7 @@ export const FI = {
   tid: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M10 3h4"/>',
   planerat: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   deadline: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
+  paminn: '<circle cx="12" cy="13" r="7"/><path d="M12 9.3V13l2.4 1.5M4 6.8L7 4M20 6.8L17 4"/>',
   upprepa: '<path d="M5 11a6 6 0 0 1 6-5h7M15.5 3L18.5 6l-3 3M19 13a6 6 0 0 1-6 5H6M8.5 21l-3-3 3-3"/>',
   bilaga: '<path d="M19 11l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L13 4.3a3 3 0 0 1 4.3 4.3l-7.7 7.7a1.5 1.5 0 0 1-2.2-2.2L14 7.5"/>',
   uppfoljning: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10.5 20.5h3"/>',

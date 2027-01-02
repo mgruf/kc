@@ -1,10 +1,11 @@
 /* KC på Mac (och liggande iPad): Uppgifter i tre spalter som MailPro. Listorna till vänster, uppgifterna i mitten,
    dagen eller den öppna uppgiften till höger. Logiken är gemensam med telefonen (js/mob/data.js); allt som fanns förut
    (tavla, sektioner, markera flera, egna smarta listor, granska, återkommande) ligger kvar i js/views/uppgifter.js. */
-import { S, emit, esc, toast, ymd, parseYmd, addDays, monday, todayStr, statuses, statusOf, ctxOf, allContexts, tagColor, setMetaLine, metaLine, deadlineOf, timeOf, urlOf, mailHref, flagOf, prioOf, noteBody, inFocus, importance, urgency, blocks, quadOf, QUAD, tagHtml, dayLabel, eventsOnce, evOnDay, evColor, isShootDup, cleanName, people, firstName, DAYS, MONTHS, hhmm, deferOf, isDateTag, cfgProjects, visible, personByKey, isWorkday, joinChip } from '../core.js';
+import { S, emit, esc, toast, ymd, parseYmd, addDays, monday, todayStr, statuses, statusOf, ctxOf, allContexts, tagColor, setMetaLine, metaLine, deadlineOf, deadlineTimeOf, timeOf, urlOf, mailHref, flagOf, prioOf, noteBody, inFocus, importance, urgency, blocks, quadOf, QUAD, tagHtml, dayLabel, eventsOnce, evOnDay, evColor, isShootDup, cleanName, people, firstName, DAYS, MONTHS, hhmm, deferOf, isDateTag, cfgProjects, visible, personByKey, isWorkday, joinChip } from '../core.js';
 import { pref, setPref, timeBlock } from '../ui.js';
 import { taskHoursOf } from '../plan.js';
 import { recurOf, labelRule } from '../recur.js';
+import { paminnOf, kortRad, tider, narText } from '../paminn.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { ring, sq, cic, lic, ic, fic, ava, svg, cap, dagord, dagen_, kortdag, tim, antal, proj, projNamn, valj } from '../mob/bas.js';
 import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
@@ -175,7 +176,7 @@ export function dagpanel() {
 
 // ---------- höger: den öppna uppgiften ----------
 export function uppgiftpanel(t) {
-  const td = todayStr(), tm = ymd(addDays(nu(), 1)), p = personOf(t), g = proj(t), s = statusOf(t), pr = prioOf(t), rec = recurOf(t), c = ctxOf(t), steg = delar(t), kl = timeOf(t), dl = deadlineOf(t), lank = urlOf(t), andras = ANDRAS.includes(s?.id);
+  const td = todayStr(), tm = ymd(addDays(nu(), 1)), p = personOf(t), g = proj(t), s = statusOf(t), pr = prioOf(t), rec = recurOf(t), c = ctxOf(t), steg = delar(t), kl = timeOf(t), dl = deadlineOf(t), dk = deadlineTimeOf(t), pam = paminnOf(t), lank = urlOf(t), andras = ANDRAS.includes(s?.id);
   const ls = U.lists().filter(x => x._src === t._src && (!x.waiting || x.id === t.listId)), mh = mailHref(t), pj = valbaraProjekt();
   const f = (ikon, namn, fält, attr = '') => `<div class="mk-fa" ${attr}>${fic(ikon, 18)}<span>${namn}</span><div>${fält}</div></div>`;
   const dag = (attr, v, tom) => `<label class="xp pk ${v ? 'set' : ''}"><span>${v ? esc(cap(dayLabel(v))) : tom}</span><input type="date" ${attr} value="${esc(v || '')}"></label>`;
@@ -192,7 +193,8 @@ export function uppgiftpanel(t) {
     ${andras ? f('uppfoljning', 'Följ upp', dag('data-xcheck', uppfoljning(t), 'Välj dag')) : ''}
     ${f('kontext', 'Kontext', `<label class="xp">${c[0] ? cic(c[0], 18) : ''}<select data-xctx aria-label="Kontext"><option value="">Ingen</option>${allContexts().map(y => `<option ${c.some(z => z.toLowerCase() === y.toLowerCase()) ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select>${c.length > 1 ? `<small>och ${c.length - 1} till</small>` : ''}</label>`)}
     ${f('planerat', 'Dag', `${dag('data-xdue', t.due, 'Ingen')}${t.due ? x('data-xq=""', 'Ta bort dagen') : ''}<span class="mk-sn">${!t.due || t.due > td ? `<button type="button" class="xq" data-xq="${td}">I dag</button>` : ''}${!t.due || t.due <= td ? `<button type="button" class="xq" data-xq="${tm}">I morgon</button>` : ''}</span>`)}
-    ${f('deadline', 'Deadline', `${dag('data-xdl', dl, 'Ingen')}${dl ? x('data-xnodl', 'Ta bort deadline') : ''}`)}
+    ${f('deadline', 'Deadline', `${dag('data-xdl', dl, 'Ingen')}${dl ? x('data-xnodl', 'Ta bort deadline') + `<label class="xp pk p-tid ${dk ? 'set' : ''}"><span>${dk ? punkt(dk) : 'Klockslag'}</span><input type="time" data-xdltid value="${esc(dk)}" aria-label="Klockslag för deadline"></label>` : ''}`)}
+    ${f('paminn', 'Påminn', `<button type="button" class="xp" data-xpaminn title="${esc(tider(t).map(y => narText(new Date(y.at))).join(', '))}">${pam ? esc(kortRad(pam)) : 'Aldrig'}</button>`)}
     ${f('tid', 'Tid', `<label class="xp"><select data-xtid aria-label="Tid">${(() => { const h = metaLine(t, 'Tid') ? taskHoursOf(t) : 0, o = [0, .25, .5, .75, 1, 1.5, 2, 3, 4, 8]; if (!o.includes(h)) o.push(h); return o.sort((a, b) => a - b).map(z => `<option value="${z}" ${z === h ? 'selected' : ''}>${z ? tim(z) : 'Ingen'}</option>`).join(''); })()}</select></label>`)}
     ${f('upprepa', 'Upprepa', `<button type="button" class="xp" data-xrecbtn>${rec ? esc(cap(labelRule(rec))) : 'Aldrig'}</button>`)}
     <textarea class="mk-not tpx-notes" data-xnotes rows="2" placeholder="Anteckning" aria-label="Anteckning">${esc(noteBody(t.notes))}</textarea>

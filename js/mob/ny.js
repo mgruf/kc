@@ -1,7 +1,8 @@
 /* KC på telefonen: uppgiften. En ny uppgift skrivs som en rad som KC fyller i ("Ring Erik om båtarna på fredag 15 min"),
    en befintlig öppnas med alla fält. Samma utkast (D) ligger bakom båda, och bara det som ändrats skrivs tillbaka. */
-import { S, api, people, on, refresh, TAG_RE, statuses, ctxOf, setCtxLine, allContexts, ctxIcon, deadlineOf, setDeadlineLine, metaLine, setMetaLine, noteBody, withBody, inFocus, FOCUS_MAX, blocks, importance, urgency, quadOf, QUAD, timeOf, mailHref, firstName, addWorkdays, monday, isWorkday, MONTHS, events, isShootDup, inboxFor } from '../core.js';
+import { S, api, people, on, refresh, TAG_RE, statuses, ctxOf, setCtxLine, allContexts, ctxIcon, deadlineOf, deadlineTimeOf, setDeadlineLine, metaLine, setMetaLine, noteBody, withBody, inFocus, FOCUS_MAX, blocks, importance, urgency, quadOf, QUAD, timeOf, mailHref, firstName, addWorkdays, monday, isWorkday, MONTHS, events, isShootDup, inboxFor } from '../core.js';
 import { recurOf, withRule, RULES, labelRule } from '../recur.js';
+import { paminnOf, tolkaEn, tolkaRad, textEn, radAv, kortRad, bas, nar, narText } from '../paminn.js';
 import { taskHoursOf, capSettings } from '../plan.js';
 import { timeBlock } from '../ui.js';
 import { recDlg } from '../views/uppgifter.js';
@@ -18,10 +19,10 @@ const klon = o => structuredClone(o);
 function franUppgift(t) {
   const g = [...new Set((String(t.title).match(TAG_RE) || []))], p = proj({ tags: g.map(x => x.toUpperCase()) });
   return { title: cleanTitle(t.title), body: noteBody(t.notes), tags: p ? [p] : [], rest: g.filter(x => x.toUpperCase() !== p), status: statusId(t), person: personOf(t), ctx: ctxOf(t),
-    tid: metaLine(t, 'Tid') ? taskHoursOf(t) : 0, due: t.due || '', deadline: deadlineOf(t) || '', check: uppfoljning(t) || '', recur: recurOf(t) || '', viktig: jn(t, 'Viktig'), brad: jn(t, 'Brådskande'),
+    tid: metaLine(t, 'Tid') ? taskHoursOf(t) : 0, due: t.due || '', deadline: deadlineOf(t) || '', dltid: deadlineTimeOf(t), paminn: paminnOf(t), check: uppfoljning(t) || '', recur: recurOf(t) || '', viktig: jn(t, 'Viktig'), brad: jn(t, 'Brådskande'),
     block: metaLine(t, 'Blockerar'), lank: metaLine(t, 'Länk'), fokus: inFocus(t), clock: timeOf(t), listId: t.listId };
 }
-export const tomt = () => ({ title: '', body: '', tags: [], rest: [], status: '', person: null, ctx: [], tid: 0, due: '', deadline: '', check: '', recur: '', viktig: null, brad: null, block: '', lank: '', fokus: false, clock: '', listId: '' });
+export const tomt = () => ({ title: '', body: '', tags: [], rest: [], status: '', person: null, ctx: [], tid: 0, due: '', deadline: '', dltid: '', paminn: '', check: '', recur: '', viktig: null, brad: null, block: '', lank: '', fokus: false, clock: '', listId: '' });
 /** Anteckningen med de rader som ändrats sedan D0. Allt annat i texten lämnas orört. */
 export function rader(notes, D, D0, t = {}) {
   let n = notes || ''; const ny = k => JSON.stringify(D[k] ?? '') !== JSON.stringify(D0[k] ?? '');
@@ -32,6 +33,8 @@ export function rader(notes, D, D0, t = {}) {
     n = radMedStatus({ ...t, notes: n }, D.status, { person: D.person, check: ANDRAS.has(D.status) ? D.check || undefined : '' });
   }
   if (ny('deadline')) n = setDeadlineLine(n, D.deadline);
+  if (ny('dltid') || ny('deadline')) n = setMetaLine(n, 'Deadlinetid', D.deadline ? D.dltid : '');
+  if (ny('paminn')) n = setMetaLine(n, 'Påminn', D.paminn);
   if (ny('tid')) n = setMetaLine(n, 'Tid', tidText(D.tid));
   if (ny('recur')) n = withRule(n, D.recur || null);
   if (ny('clock')) n = setMetaLine(n, 'Klockan', D.clock);
@@ -76,16 +79,16 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       fyll(D, man, T);
     };
     // ---------- fälten ----------
-    const val = (k, ikon, namn, v, extra = '') => `<button type="button" class="n-f" data-f="${k}">${fic(ikon)}<span>${namn}${extra ? `<small>${extra}</small>` : ''}</span><b class="${v ? '' : 'tom'}">${v || { upprepa: 'Aldrig', lank: 'Lägg till' }[k] || 'Ingen'}</b>${ic('chev', 18)}</button>`;
+    const val = (k, ikon, namn, v, extra = '') => `<button type="button" class="n-f" data-f="${k}">${fic(ikon)}<span>${namn}${extra ? `<small>${extra}</small>` : ''}</span><b class="${v ? '' : 'tom'}">${v || { upprepa: 'Aldrig', paminn: 'Aldrig', lank: 'Lägg till' }[k] || 'Ingen'}</b>${ic('chev', 18)}</button>`;
     const v_ = {
       person: () => D.person ? ava(D.person, 24) + esc(D.person.name) : '', projekt: () => D.tags[0] ? sq(D.tags[0], 12) + esc(projNamn(D.tags[0])) : '',
       kontext: () => D.ctx.length ? D.ctx.slice(0, 2).map(c => cic(c, 18) + esc(c)).join(' ') + (D.ctx.length > 2 ? ` +${D.ctx.length - 2}` : '') : '',
-      tid: () => D.tid ? tim(D.tid) : '', due: () => D.due ? kortdag(D.due) + (D.clock ? ' ' + D.clock.replace(':', '.') : '') : '', deadline: () => D.deadline ? kortdag(D.deadline) : '', upprepa: () => D.recur ? esc(cap(labelRule(D.recur))) : '',
+      tid: () => D.tid ? tim(D.tid) : '', due: () => D.due ? kortdag(D.due) + (D.clock ? ' ' + D.clock.replace(':', '.') : '') : '', deadline: () => D.deadline ? kortdag(D.deadline) + (D.dltid ? ' ' + D.dltid.replace(':', '.') : '') : '', paminn: () => esc(kortRad(D.paminn)), upprepa: () => D.recur ? esc(cap(labelRule(D.recur))) : '',
       lank: () => D.lank ? esc(D.lank.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]) : '', check: () => kortdag(D.check || ymd(addWorkdays(new Date(), 3))),
     };
     const f = {
       person: () => val('person', 'person', 'Person', v_.person()), projekt: () => val('projekt', 'projekt', 'Projekt', v_.projekt()), kontext: () => val('kontext', 'kontext', 'Kontext', v_.kontext()), tid: () => val('tid', 'tid', 'Tid', v_.tid()),
-      due: () => val('due', 'planerat', 'Planerat', v_.due()), deadline: () => val('deadline', 'deadline', 'Deadline', v_.deadline()), upprepa: () => val('upprepa', 'upprepa', 'Upprepa', v_.upprepa()), lank: () => val('lank', 'bilaga', 'Länk', v_.lank()),
+      due: () => val('due', 'planerat', 'Planerat', v_.due()), deadline: () => val('deadline', 'deadline', 'Deadline', v_.deadline()), paminn: () => val('paminn', 'paminn', 'Påminn', v_.paminn()), upprepa: () => val('upprepa', 'upprepa', 'Upprepa', v_.upprepa()), lank: () => val('lank', 'bilaga', 'Länk', v_.lank()),
       check: () => val('check', 'uppfoljning', 'Uppföljning', v_.check(), D.check ? '' : 'Om tre arbetsdagar'),
     };
     const vaxel = (k, ikon, namn, sub, on) => `<button type="button" class="n-f n-v" data-v="${k}" role="switch" aria-checked="${!!on}">${fic(ikon)}<span>${namn}<small>${esc(sub)}</small></span><i class="m-vx"></i></button>`;
@@ -107,8 +110,8 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
     const falt = () => {
       const a = ANDRAS.has(D.status);
       return `<div class="m-lab">Status</div>${statusar()}
-        ${a ? `<div class="m-lab">${D.status === 'delegerad' ? 'Behövs när du delegerar' : 'Vem du väntar på'}</div><div class="m-kort n-k">${f.person()}${f.check()}</div><div class="m-lab">Om du vill</div><div class="m-kort n-k">${f.deadline()}${f.projekt()}${f.kontext()}${f.tid()}${f.due()}${f.upprepa()}${f.lank()}</div>`
-          : `<div class="m-kort n-k">${f.due()}${f.deadline()}${f.tid()}${f.upprepa()}</div><div class="m-kort n-k">${f.projekt()}${f.person()}${f.kontext()}${f.lank()}</div>`}
+        ${a ? `<div class="m-lab">${D.status === 'delegerad' ? 'Behövs när du delegerar' : 'Vem du väntar på'}</div><div class="m-kort n-k">${f.person()}${f.check()}</div><div class="m-lab">Om du vill</div><div class="m-kort n-k">${f.deadline()}${f.projekt()}${f.kontext()}${f.tid()}${f.due()}${f.paminn()}${f.upprepa()}${f.lank()}</div>`
+          : `<div class="m-kort n-k">${f.due()}${f.deadline()}${f.paminn()}${f.tid()}${f.upprepa()}</div><div class="m-kort n-k">${f.projekt()}${f.person()}${f.kontext()}${f.lank()}</div>`}
         ${vaxlar()}${t ? deluppg() : ''}${a ? andrasText() : ''}${slut()}`;
     };
     // ---------- chipsen under raden ----------
@@ -138,7 +141,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       d.innerHTML = `<div class="n-in0"><header class="n-h"><button type="button" class="n-av" data-g="avbryt">${ny ? 'Avbryt' : 'Stäng'}</button><b>${ny ? 'Ny uppgift' : 'Uppgift'}</b><button type="button" class="m-btn mork liten" data-g="spara">Spara</button></header>
         ${full ? `<div class="m-kort n-t">${t ? `<button type="button" class="m-bock" data-g="klar" aria-label="Markera klar">${ring(D.status, 26)}</button>` : ''}<div><textarea class="n-ti" rows="1" placeholder="Vad ska göras?" aria-label="Rubrik" enterkeyhint="done">${esc(D.title)}</textarea><textarea class="n-bo" rows="1" placeholder="Anteckning" aria-label="Anteckning">${esc(D.body)}</textarea></div></div><div class="n-falt"></div>`
           : `<div class="m-kort n-r"><div class="n-mk" aria-hidden="true"></div><textarea class="n-in" rows="2" placeholder="Ring Erik om båtarna på fredag 15 min" aria-label="Ny uppgift" enterkeyhint="done" autocapitalize="sentences">${esc(rad)}</textarea></div><div class="n-chips"></div>
-            <button type="button" class="m-mer n-alla" data-g="alla"><span>Alla fält</span><em>Deadline, blockerar, upprepa</em>${ic('chev', 18)}</button><p class="m-txt">Skriver du bara en rubrik hamnar den i Inkorg, så sorterar du den senare.</p>`}</div>${full ? '' : '<div class="n-bar"></div>'}`;
+            <button type="button" class="m-mer n-alla" data-g="alla"><span>Alla fält</span><em>Deadline, påminn, upprepa</em>${ic('chev', 18)}</button><p class="m-txt">Skriver du bara en rubrik hamnar den i Inkorg, så sorterar du den senare.</p>`}</div>${full ? '' : '<div class="n-bar"></div>'}`;
       const a = d.querySelector('.n-in'), ti = d.querySelector('.n-ti'), bo = d.querySelector('.n-bo');
       if (a) { a.oninput = () => { rad = a.value.replace(/\n/g, ' '); if (rad !== a.value) a.value = rad; ritaRad(); hog(a); }; a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); klar(); } }; a.onclick = a.onkeyup = bar; a.focus(); a.setSelectionRange(a.value.length, a.value.length); hog(a); }
       if (ti) { ti.oninput = () => { D.title = ti.value.replace(/\n/g, ' '); hog(ti); knapp(); }; ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ti.blur(); } }; hog(ti); }
@@ -154,9 +157,10 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       kontext: async () => { const x = await valjKontext(D.ctx); if (x) satt('ctx', x); },
       tid: async () => { const x = await valjTid(D.tid); if (x !== undefined) satt('tid', x); },
       due: async () => { const x = await valjDag('Planerat', D.due, { tim: D.tid || .5 }); if (x !== undefined) { if (!x) D.clock = ''; satt('due', x); } },
-      deadline: async () => { const x = await valjDag('Deadline', D.deadline, { lugn: true }); if (x !== undefined) satt('deadline', x); },
+      deadline: async () => { const x = await valjDag('Deadline', D.deadline, { lugn: true, kl: D.dltid, sattKl: k => { D.dltid = k; if (D.deadline) satt('dltid', k); } }); if (x !== undefined) { if (!x) D.dltid = ''; satt('deadline', x); } },
+      paminn: async () => { const x = await valjPaminn(D); if (x) { Object.assign(D, x); satt('paminn', x.paminn); } },
       check: async () => { const x = await valjDag('Uppföljning', D.check || ymd(addWorkdays(new Date(), 3)), { lugn: true, utan: false }); if (x) satt('check', x); },
-      upprepa: async () => { const x = await valj('Upprepa', [...RULES.map(([r, l]) => [r, '', l]), ['egen', '', 'Egen regel …']], D.recur, { tom: 'Aldrig' }); if (x === 'egen') recDlg(D.recur || 'varje vecka', r => { if (r && !D.due) D.due = todayStr(); satt('recur', r); }); else if (x !== undefined) { if (x && !D.due) D.due = todayStr(); satt('recur', x); } },
+      upprepa: async () => { const x = await valj('Upprepa', [...RULES.map(([r, l]) => [r, '', l]), ['egen', '', 'Egen regel …']], D.recur, { tom: 'Aldrig' }); if (x === 'egen') recDlg(D.recur || 'varje vecka', r => { if (r && !D.due && !D.deadline) D.due = todayStr(); satt('recur', r); }); else if (x !== undefined) { if (x && !D.due && !D.deadline) D.due = todayStr(); satt('recur', x); } },
       lank: async () => { const x = await valjLank(D.lank); if (x !== undefined) satt('lank', x); },
       fokus: () => satt('fokus', false),
       prio: async () => { const q = await valjRuta(som(D, null)); if (q !== undefined) { D.viktig = q < 2; D.brad = q % 2 === 0; satt('viktig', D.viktig); } },
@@ -293,18 +297,18 @@ export const valjLank = cur => blad(`<h2>Länk</h2><form class="m-kol"><input cl
 /** Eisenhower som fyra rutor. Ger 0–3. */
 export const valjRuta = (t, q = quadOf(t)) => { return blad(`<h2>Prioritet</h2><div class="m-rut2">${QUAD.map((n, i) => `<button type="button" data-q="${i}" class="${i === q ? 'on' : ''}">${quad(i, 22)}<b>${n}</b><small>${['Viktig och brådskande', 'Viktig, inte brådskande', 'Brådskande, inte viktig', 'Varken eller'][i]}</small></button>`).join('')}</div>`, { bind: d => d.querySelectorAll('[data-q]').forEach(b => b.onclick = () => d.klar(+b.dataset.q)) }); };
 /** Dag: genvägar överst, hela månaden under. Ger 'ÅÅÅÅ-MM-DD', '' för ingen dag, undefined om man ångrar sig. */
-export function valjDag(titel, cur, { tim: h = 0, lugn = false, utan = true, bort = !!cur } = {}) {
+export function valjDag(titel, cur, { tim: h = 0, lugn = false, utan = true, bort = !!cur, kl, sattKl } = {}) {
   const t0 = new Date(), i1 = ymd(addDays(t0, 1)), na = ymd(addDays(monday(t0), 7)); let m = parseYmd(cur || todayStr()); m = new Date(m.getFullYear(), m.getMonth(), 1);
   const fre = ymd(addDays(monday(t0), 4)), snabb = [[todayStr(), 'I dag'], [i1, 'I morgon'], ...(fre > i1 ? [[fre, 'På fredag']] : [[ymd(addWorkdays(t0, 3)), cap(dagord(ymd(addWorkdays(t0, 3))))]]), [na, 'Nästa måndag']].filter(([d], i, a) => a.findIndex(x => x[0] === d) === i);
   const fri = s => { if (lugn) return kortdag(s); const l = ledigt(s); return l === null ? 'Ledig dag' : l < .5 ? 'Fullt' : tim(l) + ' ledigt'; };
-  return blad(`<h2>${titel}</h2><div class="m-rut2 dag">${snabb.map(([s, l]) => `<button type="button" data-d="${s}" class="${s === cur ? 'on' : ''}"><b>${l}</b><small>${fri(s)}</small></button>`).join('')}</div><div class="m-man"></div>${utan && bort ? '<button type="button" class="m-btn tyst" data-d="">Ta bort datumet</button>' : ''}`, { bind: d => {
+  return blad(`${sattKl ? `<div class="m-bh p-dh"><h2>${titel}</h2><button type="button" class="m-btn mork liten" data-kl-klar>Klar</button></div>` : `<h2>${titel}</h2>`}<div class="m-rut2 dag">${snabb.map(([s, l]) => `<button type="button" data-d="${s}" class="${s === cur ? 'on' : ''}"><b>${l}</b><small>${fri(s)}</small></button>`).join('')}</div><div class="m-man"></div>${sattKl ? `<label class="p-kl"><span>Klockslag</span><input type="time" value="${esc(kl || '')}" aria-label="Klockslag"></label>` : ''}${utan && bort ? '<button type="button" class="m-btn tyst" data-d="">Ta bort datumet</button>' : ''}`, { bind: d => {
     const box = d.querySelector('.m-man');
     const rita = () => {
       const s0 = monday(m), t = todayStr();
       box.innerHTML = `<div class="mh"><button type="button" data-n="-1" aria-label="Föregående månad">${ic('back', 22)}</button><b>${cap(MONTHS[m.getMonth()])}${m.getFullYear() !== t0.getFullYear() ? ' ' + m.getFullYear() : ''}</b><button type="button" data-n="1" aria-label="Nästa månad">${ic('chev', 22)}</button></div><div class="mg">${['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<i>${x}</i>`).join('')}${Array.from({ length: 42 }, (_, i) => addDays(s0, i)).map((x, i) => x.getMonth() !== m.getMonth() ? (i < 7 || x < addDays(m, 31) ? '<span></span>' : '') : `<button type="button" data-d="${ymd(x)}" class="${ymd(x) === cur ? 'on' : ''} ${ymd(x) === t ? 'nu' : ''} ${ymd(x) < t ? 'forr' : ''} ${isWorkday(x) ? '' : 'we'}">${x.getDate()}</button>`).join('')}</div>`;
     };
-    rita();
-    d.querySelector('.m-blin').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n) { m = new Date(m.getFullYear(), m.getMonth() + +b.dataset.n, 1); return rita(); } if (b.dataset.d !== undefined) d.klar(b.dataset.d); });
+    rita(); if (sattKl) d.querySelector('.p-kl input').onchange = e => sattKl(e.target.value);
+    d.querySelector('.m-blin').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.klKlar !== undefined) return d.klar(); if (b.dataset.n) { m = new Date(m.getFullYear(), m.getMonth() + +b.dataset.n, 1); return rita(); } if (b.dataset.d !== undefined) d.klar(b.dataset.d); });
   } });
 }
 /** Lediga starttider en dag, varje halvtimme under arbetsdagen. */
@@ -320,3 +324,34 @@ async function valjTidpunkt(h, due) {
   return k ? { dag, kl: k } : undefined;
 }
 akt({ nyupp: b => ny({ tag: b.dataset.tag, status: b.dataset.status, due: b.dataset.due }) });
+/** Påminnelser: välj hur många man vill. v = { deadline, dltid, due, clock, paminn }. Ger samma fält tillbaka, eller undefined om inget ändrats. */
+const PSNABB = ['1 vecka innan', '2 dagar innan', '1 dag innan', 'dagen innan kl 19:00', '3 timmar innan', '1 timme innan', 'samma dag kl 07:00', 'när det är dags'];
+export async function valjPaminn(v) {
+  const V = { deadline: v.deadline || '', dltid: v.dltid || '', due: v.due || '', clock: v.clock || '', paminn: v.paminn || '' }, V0 = JSON.stringify(V);
+  const pt = s => cap(s.replace(/(\d{2}):(\d{2})/, '$1.$2'));
+  await blad('', { cls: 'p-blad', bind: d => {
+    const box = d.querySelector('.m-blin'); box.insertAdjacentHTML('beforeend', '<div class="p-in"></div>'); const in_ = box.querySelector('.p-in');
+    const rita = () => {
+      const b = bas(V), l = tolkaRad(V.paminn), har = new Set(l.map(textEn));
+      in_.innerHTML = `<div class="m-bh"><h2>Påminn</h2><button type="button" class="m-btn mork liten" data-p="klar">Klar</button></div>
+        ${b ? `<label class="p-kl"><span>${b.deadline ? 'Deadline' : 'Planerad'} ${esc(kortdag(b.dag))}<small>${b.exakt ? 'Påminnelserna räknas härifrån' : 'Utan klockslag räknas de från 9.00'}</small></span><input type="time" value="${esc(b.exakt ? b.kl : '')}" aria-label="Klockslag"></label>`
+          : '<p class="m-txt">Påminnelser räknas från en deadline eller en planerad dag. Den här uppgiften har ingen ännu.</p>'}
+        ${b && b.deadline ? '' : `<button type="button" class="m-btn p-dl" data-p="deadline">${b ? 'Räkna från en deadline i stället' : 'Välj deadline'}</button>`}
+        ${l.length ? `<div class="p-l">${l.map((p, i) => { const t = b && nar(p, b); return `<div><span>${esc(pt(textEn(p)))}${t ? `<small>${esc(narText(t))}${t < new Date() ? ', har redan varit' : ''}</small>` : ''}</span><button type="button" data-bort="${i}" aria-label="Ta bort ${esc(textEn(p))}">${ic('kryss', 18, 2.2)}</button></div>`; }).join('')}</div>` : ''}
+        <div class="m-rut2 p-s">${PSNABB.filter(x => !har.has(x)).map(x => `<button type="button" data-ny="${esc(x)}">${esc(pt(x).replace(' kl ', ' '))}</button>`).join('')}</div>
+        <form class="p-e"><input type="number" min="1" max="999" inputmode="numeric" value="2" aria-label="Antal"><select aria-label="Enhet"><option value="minuter">minuter</option><option value="timmar" selected>timmar</option><option value="dagar">dagar</option><option value="veckor">veckor</option></select><span>innan</span><input type="time" aria-label="Klockslag den dagen" hidden><button class="m-btn">Lägg till</button></form>`;
+      const e = in_.querySelector('.p-e'), [n, kl] = e.querySelectorAll('input'), en = e.querySelector('select');
+      en.onchange = () => { kl.hidden = en.value !== 'dagar'; };
+      e.onsubmit = x => { x.preventDefault(); const p = tolkaEn(`${Math.round(+n.value)} ${en.value} innan${!kl.hidden && kl.value ? ' kl ' + kl.value : ''}`); if (+n.value >= 1 && p) lagg(p); };
+      const k = in_.querySelector('.p-kl input'); if (k) k.onchange = () => { V[bas(V).deadline ? 'dltid' : 'clock'] = k.value; rita(); };
+    };
+    const lagg = p => { V.paminn = radAv([...tolkaRad(V.paminn), p]); rita(); };
+    in_.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return; const x = b.dataset;
+      if (x.ny) lagg(tolkaEn(x.ny)); else if (x.bort) { V.paminn = radAv(tolkaRad(V.paminn).filter((_, i) => i !== +x.bort)); rita(); }
+      else if (x.p === 'klar') d.klar(); else if (x.p === 'deadline') { const s = await valjDag('Deadline', V.due, { lugn: true, bort: false }); if (s) { V.deadline = s; rita(); } }
+    });
+    rita();
+  } });
+  return JSON.stringify(V) === V0 ? undefined : V;
+}

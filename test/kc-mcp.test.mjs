@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const env = { SUPABASE_URL: 'https://sb.test', SUPABASE_ANON_KEY: 'anon', KC_OWNER: 'agare', KC_JOBB_URL: 'https://jobb.test', KC_JOBB_KEY: 'hemlig-j', KC_PRIVAT_URL: 'https://privat.test', KC_PRIVAT_KEY: 'hemlig-p' };
 globalThis.Deno = { env: { get: k => env[k] }, serve() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-const { handler, nextDate, parseRule, nextOccurrence, setMeta, withBody } = await import('../supabase/functions/kc-mcp/index.ts');
+const { handler, nextDate, parseRule, nextOccurrence, reminder, setMeta, withBody } = await import('../supabase/functions/kc-mcp/index.ts');
 const recur = await import('../js/recur.js');
 
 const TODAY = '2026-12-21';
@@ -190,6 +190,25 @@ test('upprepning tar slut', () => {
   assert.equal(nextOccurrence(t('2 gånger till'), TODAY).notes, 'Upprepa: varje dag · 1 gång till');
   assert.equal(nextOccurrence(t('1 gång till'), TODAY).notes, '');
   assert.equal(nextOccurrence(t('tills 2026-12-21'), TODAY), null);
+});
+test('deadline, klockslag och påminnelser', async () => {
+  const r = await call('create_task', { title: 'Ställ ut kärlet', deadline: '2027-01-05', deadline_time: '7:00', reminders: ['1 dygn innan', '3 timmar innan', 'dagen före kl 19'] });
+  assert.equal(calls.pop().notes, 'Deadline: 2027-01-05\nDeadlinetid: 07:00\nPåminn: 1 dag innan, 3 timmar innan, dagen innan kl 19:00');
+  assert.deepEqual([r.created.deadline_time, r.created.reminders], ['07:00', '1 dag innan, 3 timmar innan, dagen innan kl 19:00']);
+  db.jobb.tasks.push(task('p', 'Kärl', { notes: 'Gammal\nDeadline: 2027-01-05\nDeadlinetid: 07:00\nPåminn: 1 dag innan' }), task('q', 'Utan dag')); await fresh();
+  await call('update_task', { id: 'p', notes: 'Ny' }); assert.equal(calls.pop().notes, 'Ny\nDeadline: 2027-01-05\nDeadlinetid: 07:00\nPåminn: 1 dag innan');
+  await call('update_task', { id: 'p', deadline: '', reminders: [] }); assert.equal(calls.pop().notes, 'Gammal');
+  for (const [a, re] of [[{ reminders: ['1 dag innan'] }, /har ingen av dem/], [{ deadline_time: '07:00' }, /kräver en deadline/], [{ due: '2027-01-05', reminders: ['snart'] }, /Förstår inte/]]) await assert.rejects(call('update_task', { id: 'q', ...a }), re);
+  assert.deepEqual(calls, []);
+});
+test('påminnelser skrivs likadant i KC och kopplingen', async () => {
+  const { tolkaEn, textEn } = await import('../js/paminn.js');
+  for (const s of ['1 dag', '24 h', '90 min', '2 veckor före', '120 minuter innan', 'samma dag kl 7', 'dagen före kl. 19.30', '1 dygn före kl 8', '3 dagar innan kl 08:15', 'vid deadline', '0 min', 'dagen innan kl 25', 'sen']) { const p = tolkaEn(s); assert.equal(reminder(s), p ? textEn(p) : '', s); }
+});
+test('deadline följer med när en upprepad uppgift klarmarkeras, räknat från dagen som passar regeln', () => {
+  const rad = d => `Upprepa: var 4:e vecka tis\nDeadline: ${d}\nDeadlinetid: 07:00\nPåminn: 1 dag innan`;
+  assert.deepEqual(nextOccurrence({ due: '2027-01-04', notes: rad('2027-01-05') }, '2027-01-04'), { due: '2027-02-01', next: '2027-02-02', notes: rad('2027-02-02') });
+  assert.deepEqual(nextOccurrence({ due: null, notes: rad('2027-01-05') }, '2027-01-05'), { due: '', next: '2027-02-02', notes: rad('2027-02-02') });
 });
 test('en egenskap kan inte smuggla in fler rader', () => {
   assert.equal(setMeta('Hej', 'Kontakt', 'A\nStatus: Fokus'), 'Hej\nKontakt: A Status: Fokus');
