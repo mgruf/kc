@@ -3,15 +3,14 @@
    Den ordningen måste hålla även utan möten och vanor: Idag får aldrig bli en nästan tom sida (Mathias jan 2027). */
 import { S, eventsOnce, evOnDay, isShootDup, cfgProjects, visible, cleanTitle, modeCls, isWorkday, DAYS, MONTHS, WX, todayStr, joinNow, firstName, deadlineOf } from '../core.js';
 import { vanor, doneOn, streak, toggle, addHabit, renameHabit, removeHabit } from '../vanor.js';
-import { sokB, svg, ic, sq, bock, mer, akt, blad, fraga, cap, dagord, kl, tim, antal, proj, projNamn, esc, ymd, parseYmd, addDays } from './bas.js';
-import { VI } from './ikon.js';
+import { sokB, ic, sq, bock, mer, akt, blad, fraga, cap, dagord, kl, tim, antal, proj, projNamn, esc, ymd, parseYmd, addDays } from './bas.js';
+import { mobKort, grad } from '../vader.js';
 import { dagen, andra, skal } from './data.js';
 import { saker, aldst } from './inkorg.js';
 
 const halsning = h => h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
 export function citat() { const q = window.KC_QUOTES || []; return q.length ? q[Math.floor((parseYmd(todayStr()) - new Date(2026, 0, 1)) / 864e5) % q.length] : null; }
 const citatHtml = () => { const q = citat(); return q ? `<blockquote class="i-cit"><p>${esc(q[0])}</p><cite>${esc(q[1])}</cite></blockquote>` : ''; };
-const grad = x => `${Math.round(x) < 0 ? '−' : ''}${Math.abs(Math.round(x))}°`;
 
 /** Dagens händelser: tider i ordning, heldagar, inspelning och födelsedagar. */
 export function dagrader(day, fran = 0) {
@@ -71,13 +70,7 @@ akt({
   },
 });
 // ---------- vädret och det som kommer ----------
-const vikon = c => c === 0 ? 'sol' : c <= 2 ? 'halv' : c === 3 ? 'moln' : c <= 48 ? 'dimma' : c <= 67 ? 'regn' : c <= 77 ? 'sno' : c <= 82 ? 'regn' : c <= 86 ? 'sno' : 'aska';
 const veckodag = s => cap(DAYS[parseYmd(s).getDay()].slice(0, 3));
-/** Fem dagar. Sparat väder kan vara gammalt, så bara dagar från och med i dag räknas. */
-function vaderKort() {
-  const l = (S.weather?.days || []).filter(x => x.date >= todayStr()).slice(0, 5); if (l.length < 2) return '';
-  return `<section class="m-kort i-vad" aria-label="Vädret i ${esc(S.weather.place || 'Stockholm')}">${l.map((x, i) => `<div><small>${i ? veckodag(x.date) : 'I dag'}</small>${svg(VI[vikon(x.code)], 30, 1.7)}<b>${grad(x.max)}</b><em>${grad(x.min)}</em><span class="i-dold">${WX(x.code)}</span></div>`).join('')}</section>`;
-}
 /** Det som kommer de närmaste sju dagarna efter dagen "fran", högst n rader. En händelse över flera dagar visas en gång. */
 function kommande(fran, n) {
   const ut = [], sett = new Set(eventsOnce().filter(e => e.allDay && evOnDay(e, fran)).map(e => e.id + e.start));
@@ -104,13 +97,13 @@ export function render(el) {
   const nastaNu = nx && (!lugn || +new Date(nx.start) - now < 3 * 36e5), resten = rader({ ...d, timed: nastaNu ? d.timed.slice(1) : d.timed }, t, 'I dag');
   const kort = nastaNu ? nastaKort(nx) : '', hast = vanorKort(), dagens = resten ? `<div class="i-evs">${resten}</div>` : '';
   if (!lugn) {
-    const dagfor = `${vaderKort()}${hast}${snart() ? `<div class="i-evs">${snart()}</div>` : ''}`;
-    el.innerHTML = `<div class="mob idag">${topp}${citatHtml()}${kort}${dagens || (kort ? '' : inget('Inga fler möten i dag.'))}${inkorgKort()}${uppgifter()}${foljUpp()}${dagfor ? `<section class="i-dfd"><div class="m-rub"><h2>Dag för dag</h2></div>${dagfor}</section>` : ''}</div>`;
+    const dagfor = `${hast}${snart() ? `<div class="i-evs">${snart()}</div>` : ''}`;
+    el.innerHTML = `<div class="mob idag">${topp}${citatHtml()}${kort}${dagens || (kort ? '' : inget('Inga fler möten i dag.'))}${mobKort()}${inkorgKort()}${uppgifter()}${foljUpp()}${dagfor ? `<section class="i-dfd"><div class="m-rub"><h2>Dag för dag</h2></div>${dagfor}</section>` : ''}</div>`;
     return;
   }
   // På kvällen är morgondagen viktigast, på en ledig dag det som kommer.
   const kvall = h >= 17, morgon = kvall ? rader(dagrader(i1), i1, 'Heldag') : '', n = morgon ? 2 : 4, sen = kommande(kvall ? i1 : t, n);
-  el.innerHTML = `<div class="mob idag lugn">${topp}${citatHtml()}${kort}${dagens || (kort || kvall ? '' : inget('Inget i kalendern i dag.'))}${vaderKort()}
+  el.innerHTML = `<div class="mob idag lugn">${topp}${citatHtml()}${kort}${dagens || (kort || kvall ? '' : inget('Inget i kalendern i dag.'))}${mobKort()}
     ${del('I morgon', morgon || (kvall ? inget('Inget i kalendern i morgon.') : ''), 'kalender/dag/' + i1)}${del('Kommande', sen, 'kalender/lista', 'bred')}
     ${hast}${inkorgKort()}${uppgifter(kvall ? 'Om du hinner mer' : 'Om du vill få något gjort')}</div>`;
 }

@@ -1,15 +1,15 @@
 /* KC på Mac och liggande iPad: Idag i tre spalter. Dagen, det jag ska göra, och allt runt omkring.
    Varje möte och varje uppgift står på ett ställe. Det man dolt under Anpassa är fortfarande dolt (samma lagring som rutorna). */
-import { S, esc, WX, week, todayStr, ymd, addDays, cfgProjects, visible } from '../core.js';
+import { S, esc, week, todayStr, ymd, addDays, cfgProjects, visible } from '../core.js';
 import { vanor, vanorHtml } from '../vanor.js';
 import { icon } from '../icons.js';
 import { ic, sq, cap, dagord, antal, angra } from '../mob/bas.js';
 import { saker } from '../mob/inkorg.js';
+import { macRuta, macPlats } from '../vader.js';
 import { dagpanel, rad, stapel, idagGrupper, bind as bindDag } from './uppg.js';
 
 const halsning = h => h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 17 ? 'Hej' : h < 22 ? 'God kväll' : 'God natt';
 const SORT = { inbjudan: ['Inbjudan', 'vecka', '#E5484D'], meddelande: ['Meddelande', 'andra', '#0B8457'], uppgift: ['Uppgift', 'upp', '#2F6FE0'], anteckning: ['Anteckning', 'ant', '#B98400'], sparat: ['Länk', 'lank', '#7A5AC8'] };
-const grad = x => `${Math.round(x) < 0 ? '−' : ''}${Math.abs(Math.round(x))}°`;
 /** Det som väntar på ett beslut. Samma räkning som siffran vid Inkorg. */
 const beslut = () => saker().filter(x => x.sort !== 'anteckning' || x.apple);
 const stallning = x => {
@@ -22,7 +22,7 @@ const till = (href, txt) => `<a class="id-l" href="#/${href}">${txt}</a>`;
    Platserna är över spalterna (t), de tre spalterna (1 till 3) och under spalterna (b). I spalterna styr storleken
    hur mycket som visas, över och under styr den bredden. */
 const PLATS = ['t', '1', '2', '3', 'b'];
-const BAS = { cal: '1', todo: '2', need: '2', inbox: '2', wait: '3', vanor: '3', runt: '3', notes: 'b', files: 'b' };
+const BAS = { cal: '1', todo: '2', need: '2', inbox: '2', vader: '3', wait: '3', vanor: '3', runt: '3', notes: 'b', files: 'b' };
 const ORDN = Object.keys(BAS);
 const STL = { s: 'Liten', m: 'Mellan', l: 'Stor' };
 const FARG = [['', 'Ingen färg'], ['sand', 'Sand'], ['salvia', 'Salvia'], ['dimma', 'Dimma'], ['rosa', 'Rosa'], ['lila', 'Lila']];
@@ -52,7 +52,7 @@ export function flytta(ut, id, a) {
 }
 
 export function html({ dold, lay, mf, qi, kvall, privat, brand, brandRad, projekt, projRuta, anteckningar, filer }) {
-  const now = new Date(), t = todayStr(), w = S.weather, h = now.getHours(), g = idagGrupper(), ink = beslut();
+  const now = new Date(), t = todayStr(), h = now.getHours(), g = idagGrupper(), ink = beslut();
   const st = id => STL[lay[id]?.z] ? lay[id].z : 'm', antalRader = (id, s, m) => ({ s, m, l: 99 })[st(id)];
   const visade = new Set([...g.fokus, ...g.ocksa, ...g.folj].map(x => x.id)), brandU = brand.filter(x => x.kind === 'task' && !visade.has(x.t.id)).map(x => rad(x.t, { vy: 'idag' })), brandO = brand.map(brandRad).filter(Boolean);
   const vald = g.d.fokus.length, o = { tid: true, vy: 'idag' };
@@ -60,13 +60,14 @@ export function html({ dold, lay, mf, qi, kvall, privat, brand, brandRad, projek
   const gor = `${stapel()}${syns.map(x => rad(x, o)).join('') || '<p class="mk-tom">Inget för i dag.</p>'}${kvar ? `<a class="id-mer" href="#/uppgifter/idag">${antal(kvar, 'uppgift till i dag', 'uppgifter till i dag')}${ic('chev', 15, 2)}</a>` : ''}`;
   const fodda = dold('bday') ? [] : (S.data?.birthdays || []).filter(b => b.date >= t && b.date <= ymd(addDays(now, 14))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, antalRader('runt', 1, 3));
   const insp = cfgProjects().filter(visible).flatMap(p => (p.shootDays || []).filter(d => d.date > t && d.date <= ymd(addDays(now, 14))).map(d => ({ p, d }))).sort((a, b) => a.d.date.localeCompare(b.d.date))[0];
-  const runt = `${w ? `<div class="id-r lugn"><i>${ic('sol', 20)}</i><span><b>${grad(w.temp)} och ${esc((WX(w.code) || '').toLowerCase())}</b><small>${esc([w.place, w.days?.[1] ? `i morgon ${grad(w.days[1].min)} till ${grad(w.days[1].max)}` : ''].filter(Boolean).join(', '))}</small></span></div>` : ''}${fodda.map(b => `<a class="id-r" href="#/kalender/dag/${b.date}"><i>${icon('gift', 20)}</i><span><b>${esc(/fyller/i.test(b.title) ? b.title : b.title.replace(/s?\s+födelsedag$/i, '') + ' fyller år')}</b><small>${cap(dagord(b.date))}</small></span></a>`).join('')}${insp ? `<a class="id-r" href="#/projekt/${encodeURIComponent(insp.p.tag)}/produktion"><i>${sq(insp.p.tag, 13)}</i><span><b>${esc(insp.p.name)}, inspelningsdag ${esc(insp.d.day)}</b><small>${cap(dagord(insp.d.date))}</small></span></a>` : ''}`;
+  const runt = `${fodda.map(b => `<a class="id-r" href="#/kalender/dag/${b.date}"><i>${icon('gift', 20)}</i><span><b>${esc(/fyller/i.test(b.title) ? b.title : b.title.replace(/s?\s+födelsedag$/i, '') + ' fyller år')}</b><small>${cap(dagord(b.date))}</small></span></a>`).join('')}${insp ? `<a class="id-r" href="#/projekt/${encodeURIComponent(insp.p.tag)}/produktion"><i>${sq(insp.p.tag, 13)}</i><span><b>${esc(insp.p.name)}, inspelningsdag ${esc(insp.d.day)}</b><small>${cap(dagord(insp.d.date))}</small></span></a>` : ''}`;
   // [namn, innehåll, länk i rubriken]. Dagen har egen rubrik.
   const nI = antalRader('inbox', 2, 5), nW = antalRader('wait', 2, 5), D = {
     cal: ['Dagen', dagpanel()],
     todo: [vald ? 'Tre saker i dag' : 'Mitt förslag för i dag', gor, !vald && g.fokus.length ? `<button type="button" class="mk-b liten" data-m="u-tatre">${g.fokus.length === 1 ? 'Ta den' : `Ta dessa ${{ 2: 'två', 3: 'tre' }[g.fokus.length]}`}</button>` : ''],
     need: ['Brinner', [...brandO, ...brandU].slice(0, antalRader('need', 2, 7)).join('')],
     inbox: ['Ta ställning till', ink.slice(0, nI).map(stallning).join(''), ink.length > nI ? till('inkorg', `Alla ${ink.length}`) : till('inkorg', 'Inkorgen')],
+    vader: ['Väder', macRuta(st('vader')), macPlats()],
     wait: ['Följ upp', g.folj.slice(0, nW).map(x => rad(x, { folj: true, vy: 'idag' })).join(''), g.folj.length > nW ? till('uppgifter/andra', `Alla ${g.folj.length}`) : ''],
     ...(privat ? { vanor: ['Vanor', vanorHtml()] } : {}),
     runt: ['Runt omkring', runt],
