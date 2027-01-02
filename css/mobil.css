@@ -137,6 +137,16 @@
 :root.mob .i-ev:last-child { border: 0; }
 :root.mob .i-ev time { width: 62px; flex: none; font-size: 15px; color: var(--m-mut); font-variant-numeric: tabular-nums; }
 :root.mob .i-ev span { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.mob .i-evs.bred time { width: 82px; }
+:root.mob .i-inget { margin: 0; color: var(--m-mut); font-size: 16px; }
+:root.mob .i-dfd { display: flex; flex-direction: column; gap: 14px; } :root.mob .i-dfd .m-rub { margin-bottom: -8px !important; }
+:root.mob { --m-moln: #7C8796; } :root.mob.dark { --m-moln: #A7B1C0; }
+:root.mob .i-vad { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 14px 8px; }
+:root.mob .i-vad div { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+:root.mob .i-vad small { font-size: 14px; font-weight: 600; color: var(--m-mut); } :root.mob .i-vad .mi { margin: 4px 0; }
+:root.mob .i-vad b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; } :root.mob .i-vad em { font-size: 14px; color: var(--m-mut); font-variant-numeric: tabular-nums; }
+:root.mob .i-dold { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root.mob .i-nyv { width: 100%; text-align: left; }
 :root.mob .i-ink { display: flex; align-items: center; gap: 13px; padding: 14px 16px 14px 18px; }
 :root.mob .ik-i { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--c) var(--m-tint), var(--m-card)); color: var(--cc); }
 :root.mob .i-ink span { flex: 1; min-width: 0; }
@@ -393,3 +403,22 @@
 :root.mob .v-bar :is(.m-fi, .mi) { display: block; color: inherit; }
 :root.mob.mob-valj .m-kvitto { bottom: calc(max(14px, env(safe-area-inset-bottom) - 8px) + 130px); }
 @media (orientation: landscape) { :root.mob .v-bar { grid-template-columns: repeat(8, 1fr); } :root.mob.mob-valj .m-kvitto { bottom: calc(max(14px, env(safe-area-inset-bottom) - 8px) + 74px); } }
+
+/* ---------- Nytt projekt eller område (js/nyttprojekt.js), samma ruta på Mac och telefon ---------- */
+.np-f { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.m-blad.np h2 { margin-bottom: 14px !important; }
+.m-blad .np-n { width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--m-seg, var(--ctl)); color: inherit; font: 600 17px/1.2 Inter, system-ui, sans-serif; outline: none; }
+.m-blad .np-n:focus { box-shadow: 0 0 0 2px #2457D6; }
+.m-blad .np-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 13px; background: var(--m-seg, var(--ctl)); }
+.m-blad .np-seg button { min-height: 42px; border: 0; border-radius: 10px; background: none; color: inherit; font: 500 15px Inter, system-ui, sans-serif; text-align: center !important; cursor: pointer; }
+:root:not(.mob) .m-blad .np-seg button { min-height: 32px; font-size: 14px; }
+.m-blad .np-seg [aria-pressed=true] { background: var(--m-card); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 20, 30, .12); }
+.dark .m-blad .np-seg [aria-pressed=true] { background: #45454D; }
+.m-blad .np-h, .m-blad .np-fel { margin: -4px 2px 0 !important; font-size: 14px; line-height: 1.4; color: var(--m-mut, var(--ink-3)); }
+.m-blad .np-fel { color: var(--m-rod); } .m-blad .np-fel:empty { display: none; }
+.m-blad .np-c { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; justify-items: center; }
+.m-blad .np-c button { width: 44px; height: 44px; padding: 0; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.m-blad .np-c button::before { content: ''; width: 26px; height: 26px; border-radius: 9px; background: var(--c); }
+.m-blad .np-c [aria-pressed=true]::before { box-shadow: 0 0 0 2.5px var(--m-card), 0 0 0 4.5px var(--c); }
+:root:not(.mob) .m-blad .np-c { grid-template-columns: repeat(12, 1fr); } :root:not(.mob) .m-blad .np-c button { width: 28px; height: 32px; } :root:not(.mob) .m-blad .np-c button::before { width: 18px; height: 18px; border-radius: 6px; }
+:root.mob .u-np { gap: 8px; margin: 14px 0; }

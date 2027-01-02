@@ -66,6 +66,7 @@ export const FI = {
   tid: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M10 3h4"/>',
   planerat: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   deadline: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
+  paminn: '<circle cx="12" cy="13" r="7"/><path d="M12 9.3V13l2.4 1.5M4 6.8L7 4M20 6.8L17 4"/>',
   upprepa: '<path d="M5 11a6 6 0 0 1 6-5h7M15.5 3L18.5 6l-3 3M19 13a6 6 0 0 1-6 5H6M8.5 21l-3-3 3-3"/>',
   bilaga: '<path d="M19 11l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L13 4.3a3 3 0 0 1 4.3 4.3l-7.7 7.7a1.5 1.5 0 0 1-2.2-2.2L14 7.5"/>',
   uppfoljning: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10.5 20.5h3"/>',
@@ -76,4 +77,17 @@ export const FI = {
   ordna: '<path d="M7 5v14M4 16l3 3 3-3M13 7h7M13 12h5M13 17h3"/>',
   gruppera: '<rect x="4" y="4" width="16" height="6" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/>',
   visa: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+};
+/** Väder: solen orange, molnet grått, regn och snö blått. */
+const MOLN = (y = 0) => `<path d="M7.5 ${17 + y}a3.7 3.7 0 0 1-.4-7.4 5 5 0 0 1 9.6-.9 4.2 4.2 0 0 1-.4 8.3z" stroke="var(--m-moln)" fill="var(--m-moln)" fill-opacity=".22"/>`;
+const SOL = (x, y, r) => `<g stroke="#E58A00"><circle cx="${x}" cy="${y}" r="${r}" fill="#F5A623" fill-opacity=".35"/>`;
+const DROPP = d => `<path d="${d}" stroke="#3B7DDD"/>`;
+export const VI = {
+  sol: SOL(12, 12, 4.2) + '<path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5L7 7M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></g>',
+  halv: SOL(8.5, 7.5, 3) + '<path d="M8.5 1.8v1M2.8 7.5h1M4.5 3.5l.7.7M12.5 3.5l-.7.7"/></g>' + MOLN(2),
+  moln: MOLN(),
+  dimma: '<path d="M5 8h14M3.5 12h17M6 16h12" stroke="var(--m-moln)"/>',
+  regn: MOLN(-3) + DROPP('M9 17.5l-1 3M12.5 17.5l-1 3M16 17.5l-1 3'),
+  sno: MOLN(-3) + DROPP('M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01').replace('/>', ' stroke-width="2.6"/>'),
+  aska: MOLN(-3) + '<path d="M12.5 15.5l-2 3h3l-2 3" stroke="#E58A00"/>',
 };

@@ -2,8 +2,9 @@
    morgonläget), dagens sammanfattning till widgeten och källorna till delningsbladet. Allt stannar på enheten.
    I webbläsaren gör den här filen ingenting. */
 import { S, store, tasks, eventsOnce, evOnDay, isShootDup, todayStr, ymd, addDays, cleanTitle, cleanName, hhmm,
-  timeOf, deadlineOf, contactOf, isFire, sources, visible } from './core.js';
+  timeOf, deadlineOf, deadlineTimeOf, contactOf, isFire, sources, visible } from './core.js';
 import { recurOf } from './recur.js';
+import { tider } from './paminn.js';
 
 const NATIVE = /KCApp\//.test(navigator.userAgent);
 const post = msg => { try { window.webkit.messageHandlers.kc.postMessage(JSON.parse(JSON.stringify(msg))); } catch {} };
@@ -11,7 +12,8 @@ export const notifyOn = () => store.get('pref_notif', true) !== false;
 /** Notistyper som kan slås av och på var för sig (Inställningar → Notiser). */
 export const NOTIF_TYPES = [
   ['uppgifter', 'Uppgifter med klockslag', 'När det är dags för en uppgift som har en tid', true],
-  ['deadlines', 'Deadlines', 'Kl 9 dagen före och samma dag', true],
+  ['paminn', 'Egna påminnelser', 'De du själv valt under Påminn på uppgiften', true],
+  ['deadlines', 'Deadlines', 'Kl 9 dagen före och samma dag, om uppgiften inte har egna påminnelser', true],
   ['morgon', 'Morgonläget', 'Dagens möten och uppgifter varje morgon', true],
   ['handelser', 'Kalenderhändelser', 'En stund innan något börjar i kalendern', false],
   ['inbjudningar', 'Nya inbjudningar', 'När någon bjuder in dig till ett möte', true],
@@ -52,9 +54,13 @@ export function notifyPlan() {
     const task = { id: x.id, listId: x.listId, src: x._src || 'jobb', recur: !!recurOf(x) };
     const tm = timeOf(x);
     if (notifType('uppgifter') && x.due && tm && x.due <= horizon) out.push({ id: 't-' + x.id, at: at(x.due, tm), title: cleanTitle(x.title), body: where, link: 'kc://uppgifter/idag', task });
-    const dl = deadlineOf(x);
-    if (notifType('deadlines') && dl && dl <= horizon) {
-      out.push({ id: 'd0-' + x.id, at: at(dl, '09:00'), title: 'Deadline idag', body: cleanTitle(x.title), link: 'kc://uppgifter/forsenade', task });
+    // Egna påminnelser ersätter kl 9-notiserna. Här gäller dagen den ringer, så "1 vecka innan" kommer med i tid.
+    const egna = notifType('paminn') ? tider(x) : [], redan = notifType('uppgifter') && x.due && tm ? at(x.due, tm) : 0;
+    egna.forEach((p, i) => { if (p.at !== redan && ymd(new Date(p.at)) <= horizon) out.push({ id: `p${i}-` + x.id, at: p.at, title: cleanTitle(x.title), body: p.text, link: 'kc://uppgifter/alla', task }); });
+    const dl = deadlineOf(x), dk = deadlineTimeOf(x);
+    if (notifType('deadlines') && dl && dl <= horizon && !egna.length) {
+      // Är deadline kl 9 eller tidigare kommer dagens notis en timme innan, annars vore den för sen.
+      out.push({ id: 'd0-' + x.id, at: dk && dk <= '09:00' ? at(dl, dk) - 36e5 : at(dl, '09:00'), title: 'Deadline idag' + (dk ? ' kl ' + dk.replace(':', '.') : ''), body: cleanTitle(x.title), link: 'kc://uppgifter/forsenade', task });
       out.push({ id: 'd1-' + x.id, at: at(ymd(addDays(new Date(dl + 'T12:00:00'), -1)), '09:00'), title: 'Deadline imorgon', body: cleanTitle(x.title), link: 'kc://uppgifter/alla', task });
     }
   });

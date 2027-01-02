@@ -3,7 +3,7 @@
 import {
   S, api, emit, on, samla, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
-  metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
+  metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, deadlineTimeOf, contactByEmail,
   completeTask,
   personByEmail, personByKey,
   afterPress, setStatusLine, inFocus, FOCUS_MAX, importance, urgency, blocks, isImportant, isUrgent, QUAD,
@@ -18,6 +18,8 @@ import { spara, satt, personOf, pkey, statusId } from '../mob/data.js';
 import * as MAC from '../mac/uppg.js';
 import { MS, valda, gor, KNAPPAR } from '../flera.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
+import { paminnOf } from '../paminn.js';
+import { projektRuta } from '../nyttprojekt.js';
 
 // ---------- data ----------
 // Antal öppna deluppgifter per förälder – räknas en gång per omritning (förut: alla uppgifter genomsöktes för varje rad).
@@ -357,10 +359,10 @@ function bindTileEdit(el) {
 const projOf = t => (t.tags || []).find(g => !isDateTag(g) && g !== '#PRIVAT') || '';
 export function projList() {
   const n = {}; allOpenAll().forEach(t => (t.tags || []).forEach(g => { if (!isDateTag(g) && g !== '#PRIVAT') n[g] = (n[g] || 0) + 1; }));
-  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag) }));
+  const ps = projects().map(p => ({ tag: p.tag, name: p.cfg?.name || p.tag.slice(1), n: n[p.tag] || 0, arch: isArchived(p.tag), typ: p.cfg?.typ || '', reg: !!p.cfg && visible(p) }));
   Object.keys(n).forEach(g => { if (!ps.some(p => p.tag === g)) ps.push({ tag: g, name: g.slice(1), n: n[g], arch: false }); });
   const hid = cfg().hideProj || [], cur = '#' + String(CUR?.val || '').toUpperCase();
-  return ps.filter(p => p.tag === cur || !p.arch && !hid.includes(p.tag) && p.n).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
+  return ps.filter(p => p.tag === cur || !p.arch && !hid.includes(p.tag) && (p.n || p.reg)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'sv'));
 }
 /* Väntar på är både en status och en lista i Google Tasks. Status styr: KC flyttar uppgiften till eller från listan i bakgrunden. */
 const waitList = src => (S.data?.taskLists || []).find(l => l.waiting && l._src === src);
@@ -894,6 +896,13 @@ function bindExpand(el) {
   on('[data-xq]', 'click', e => patch(t, { due: e.currentTarget.dataset.xq }));
   on('[data-xtime]', 'change', e => { const v = e.target.value; const p = { notes: setMetaLine(t.notes, 'Klockan', v) }; if (v && !t.due) p.due = today(); patch(t, p); });
   on('[data-xdl]', 'change', e => patch(t, { notes: setDeadlineLine(t.notes, e.target.value || '') }));
+  on('[data-xdltid]', 'change', e => meta('Deadlinetid', e.target.value || ''));
+  on('[data-xpaminn]', 'click', async () => {
+    const { valjPaminn } = await import('../mob/ny.js'), n = findOpen(t.id) || t;
+    const v = await valjPaminn({ deadline: deadlineOf(n), dltid: deadlineTimeOf(n), due: n.due, clock: timeOf(n), paminn: paminnOf(n) }); if (!v) return;
+    const nu = findOpen(t.id) || n; let r = setMetaLine(setDeadlineLine(nu.notes, v.deadline), 'Deadlinetid', v.deadline ? v.dltid : '');
+    r = setMetaLine(setMetaLine(r, 'Klockan', v.clock), 'Påminn', v.paminn); if (r !== nu.notes) patch(nu, { notes: r });
+  });
   on('[data-xnotime]', 'click', () => meta('Klockan', ''));
   on('[data-xnodl]', 'click', () => patch(t, { notes: setDeadlineLine(t.notes, '') }));
   x.querySelectorAll('.xp.pk').forEach(l => l.addEventListener('click', e => { const i = l.querySelector('input'); try { i.showPicker?.(); } catch {} }));
@@ -916,7 +925,7 @@ function bindExpand(el) {
     meta(k, (k === 'Viktig' ? importance(t) : urgency(t)).on ? 'nej' : 'ja');
   });
   on('[data-xstatus]', 'click', e => setStatus(t, e.currentTarget.dataset.xstatus));
-  on('[data-xproj]', 'change', e => { let g = e.target.value; if (g === '+') { const n = prompt('Nytt projekt (kort namn, blir #TAGG):'); if (!n?.trim()) return emit('render'); g = '#' + n.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ_-]/g, ''); } setProject(t, g); });
+  on('[data-xproj]', 'change', async e => { let g = e.target.value; if (g === '+') { g = await projektRuta({ mode: t.mode }); if (!g) return emit('render'); } setProject(findOpen(t.id) || t, g); });
   on('[data-xrecbtn]', 'click', () => recDlg(recurOf(t), r => setRecur(t, r || '')));
   on('[data-xurl]', 'change', e => { const v = e.target.value.trim(); meta('Länk', v && !/^https?:\/\//.test(v) ? 'https://' + v : v); });
   on('[data-xfull]', 'click', () => openTask(t.id, { allt: true }));
@@ -1034,8 +1043,8 @@ async function setRecur(t, rule) {
   if (notes === (t.notes || '')) return;
   t.notes = notes; t.pending = true; emit('render');
   try {
-    await api('updateTask', { listId: t.listId, taskId: t.id, notes, due: rule && !t.due ? today() : undefined }, true, t._src);
-    if (rule && !t.due) t.due = today();
+    await api('updateTask', { listId: t.listId, taskId: t.id, notes, due: rule && !t.due && !deadlineOf(t) ? today() : undefined }, true, t._src);
+    if (rule && !t.due && !deadlineOf(t)) t.due = today();
     t.pending = false; toast(rule ? labelRule(rule) : 'Upprepas inte'); emit('render');
   } catch (e) { t.notes = before; t.pending = false; emit('render'); toast('Kunde inte spara – ' + e.message); }
 }

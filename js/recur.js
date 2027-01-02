@@ -124,8 +124,19 @@ export function nextDate(from, rule) {
   return null;
 }
 
-function nextFrom(t, r) {
-  let next = nextDate(t.due || todayStr(), r), guard = 0;
+/** Passar dagen in i regeln? "Var 4:e vecka tis" passar en tisdag men inte måndagen före. */
+function fits(day, r) {
+  const d = parseYmd(day);
+  if (r.f === 'w') return !r.days?.length || r.days.includes(dow(d));
+  if (r.f !== 'm') return true;
+  if (r.nth && r.wday) { const c = nthWeekday(d.getFullYear(), d.getMonth(), r.nth, r.wday); return !!c && ymd(c) === day; }
+  return !r.mday || d.getDate() === Math.min(r.mday, daysIn(d.getFullYear(), d.getMonth()));
+}
+/** Dagen regeln räknas från: den planerade, men deadline om bara den passar regeln (eller är den enda som finns).
+    Annars skulle "ställ ut kärlet" planerad på måndagen före tömningstisdagen flytta deadline till en onsdag. */
+export function anchorOf(t, r) { const dl = deadlineOf(t); return !dl ? t.due || todayStr() : !t.due || (fits(dl, r) && !fits(t.due, r)) ? dl : t.due; }
+function nextFrom(from, r) {
+  let next = nextDate(from, r), guard = 0;
   while (next && next < todayStr() && guard++ < 400) next = nextDate(next, r);
   return next;
 }
@@ -136,33 +147,35 @@ export async function undoNext(t) {
   try { await api('deleteTask', { listId: n.listId, taskId: n.id }, true, n.src); } catch {}   // redan borttagen
 }
 /** Nästa gång för en återkommande uppgift: { due, notes } eller { slut } när upprepningen är över. null om den inte upprepas.
-    Nästa datum räknas från förfallodatumet; ligger det i det förflutna räknas det fram tills det är idag eller senare.
+    due är tomt när uppgiften bara har deadline; next är dagen regeln ger. Nästa datum räknas från anchorOf; ligger det i det förflutna räknas det fram tills det är idag eller senare.
     Används också av klockans serverdel (klocka/server.js). */
 export function nextInstance(t) {
   const rule = recurOf(t);
   if (!rule) return null;
   const r = parseRule(rule);
   if (r.count !== null && r.count <= 0) return { slut: 'Sista gången – upprepningen är slut' };
-  let next = nextFrom(t, r);
+  const from = anchorOf(t, r);
+  let next = nextFrom(from, r);
   if (!next || (r.until && next > r.until)) return { slut: 'Upprepningen är slut' };
   let notes = t.notes || '';
   // "Varje månad" från den 31:a ska tillbaka till den 31:a efter februari, så dagen skrivs in i regeln.
-  if (r.f === 'm' && !r.mday && !r.nth && t.due && parseYmd(t.due).getDate() > 28) { r.mday = parseYmd(t.due).getDate(); notes = withRule(notes, fmtRule(r)); next = nextFrom(t, r); }
+  if (r.f === 'm' && !r.mday && !r.nth && (t.due || deadlineOf(t)) && parseYmd(from).getDate() > 28) { r.mday = parseYmd(from).getDate(); notes = withRule(notes, fmtRule(r)); next = nextFrom(from, r); }
   if (r.count !== null) { const left = r.count - 1; notes = left > 0 ? withRule(notes, fmtRule({ ...r, count: left })) : withRule(notes, ''); }
-  // Deadline och Visa från följer med lika många dagar framåt, annars är nästa uppgift försenad från start.
-  const step = Math.round((parseYmd(next) - parseYmd(t.due || todayStr())) / 864e5), mv = d => ymd(addDays(parseYmd(d), step));
+  // Dagen, deadline och Visa från följer med lika många dagar framåt, annars är nästa uppgift försenad från start.
+  // Påminnelserna (raden Påminn) räknas från deadline och behöver inte ändras.
+  const step = Math.round((parseYmd(next) - parseYmd(from)) / 864e5), mv = d => ymd(addDays(parseYmd(d), step));
   if (deadlineOf(t)) notes = setDeadlineLine(notes, mv(deadlineOf(t)));
   if (deferOf(t)) notes = setMetaLine(notes, 'Visa från', mv(deferOf(t)));
-  return { due: next, notes };
+  return { due: t.due ? mv(t.due) : deadlineOf(t) ? '' : next, next, notes };
 }
 /** Anropas efter att en uppgift bockats av. Skapar nästa instans om uppgiften är återkommande. Returnerar nästa datum eller null. */
 export async function afterComplete(t) {
   const n0 = nextInstance(t);
   if (!n0) return null;
   if (n0.slut) { toast(n0.slut); return null; }
-  const { due: next, notes } = n0;
+  const { due, next, notes } = n0;
   try {
-    const n = await api('addTask', { title: t.title, notes, due: next, listId: t.listId }, true, t._src || 'jobb');
+    const n = await api('addTask', { title: t.title, notes, due, listId: t.listId }, true, t._src || 'jobb');
     if (n.id) store.set('recur_next', { ...Object.fromEntries(Object.entries(store.get('recur_next', {})).slice(-40)), [t.id]: { id: n.id, listId: t.listId, src: t._src || 'jobb' } });
     toast('Nästa: ' + next);
     refresh();

@@ -31,6 +31,7 @@ const CORS = {
 };
 
 const INSTRUCTIONS = `KC är Mathias uppgifter (Google Tasks) med status, projekt och person, och hans anteckningar, projekt och samlingar.
+- reminders är påminnelser han får som notis, räknade från deadline. Sätt dem bara när han bett om det.
 - due är dagen han tänkt göra uppgiften, deadline är när den måste vara klar. Sätt deadline bara om han säger det.
 - Hämta get_task_options om du är osäker på vilka statusar, projekt eller listor som finns. Hitta inte på egna.
 - Delegerat och Väntar på ska ha en person och follow_up, dagen han ska följa upp. Fråga om någon av dem saknas.
@@ -176,6 +177,8 @@ const TOOLS = [
         person: { type: "string", description: "Personens namn (slås upp i kontakterna) eller mejladress." },
         due: { ...DATE, description: "Dagen uppgiften ska göras, ÅÅÅÅ-MM-DD." },
         deadline: { ...DATE, description: "Sista dag, ÅÅÅÅ-MM-DD." },
+        deadline_time: { type: "string", description: "Klockslag för deadline, HH:MM." },
+        reminders: { type: "array", items: { type: "string" }, description: "Påminnelser som räknas från deadline (eller due om deadline saknas): \"3 timmar innan\", \"1 dag innan\", \"dagen innan kl 19:00\", \"samma dag kl 07:00\", \"när det är dags\"." },
         hide_until: { ...DATE, description: "Göm uppgiften till den här dagen, ÅÅÅÅ-MM-DD." },
         context: { type: "array", items: { type: "string" }, description: "Kontexter ur get_task_options, till exempel Ringa." },
         important: { type: "boolean", description: "Viktig." },
@@ -207,6 +210,8 @@ const TOOLS = [
         person: { type: "string", description: "Personens namn eller mejladress." },
         due: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
         deadline: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
+        deadline_time: { type: "string", description: "Klockslag för deadline, HH:MM. Tom text tar bort." },
+        reminders: { type: "array", items: { type: "string" }, description: "Påminnelser som räknas från deadline (eller due om deadline saknas): \"3 timmar innan\", \"1 dag innan\", \"dagen innan kl 19:00\", \"samma dag kl 07:00\", \"när det är dags\". Ersätter de gamla, tom lista tar bort alla." },
         hide_until: { ...DATE_OR_EMPTY, description: "ÅÅÅÅ-MM-DD." },
         context: { type: "array", items: { type: "string" }, description: "Kontexter ur get_task_options, till exempel Ringa. Ersätter de gamla, tom lista tar bort alla." },
         important: { type: ["boolean", "null"], description: "Viktig. null tar bort hans val, så att KC föreslår igen." },
@@ -356,7 +361,7 @@ const STATUS_ALIAS: Record<string, string> = { fokus: "nasta", planerad: "nasta"
 const OLD_ST = new Set(["fokus", "planerad", "svara"]);
 export const normStatuses = (s: Status[]): Status[] =>
   s.some((x) => OLD_ST.has(x.id)) ? [...STATUS_DEF, ...s.filter((x) => !OLD_ST.has(x.id) && !STATUS_DEF.some((d) => d.id === x.id))] : s;
-const META_RE = /^\s*(Status|Kontakt|Kontext|Deadline|Visa från|Från|Upprepa|Öppna mailet|Öppna i MailPro|Tråd|Delegerad|Avstämning|Tid|Flagga|Prioritet|Klockan|Länk|Person|Fokus|Viktig|Brådskande|Blockerar)\s*:/i;
+const META_RE = /^\s*(Status|Kontakt|Kontext|Deadline|Deadlinetid|Påminn|Visa från|Från|Upprepa|Öppna mailet|Öppna i MailPro|Tråd|Delegerad|Avstämning|Tid|Flagga|Prioritet|Klockan|Länk|Person|Fokus|Viktig|Brådskande|Blockerar)\s*:/i;
 const metaKey = (line: string) => META_RE.exec(line)?.[1].toLowerCase() ?? "";
 const lines = (notes: unknown) => String(notes ?? "").split("\n");
 const oneLine = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -435,6 +440,42 @@ const timeText = (min: number) => !min ? "" : min < 60 ? `${min} min` : `${Strin
 const FOLLOWS = new Set(["delegerad", "vantar"]);
 
 /** Raderna som delas av create_task och update_task. s = uppgiftens status efter ändringen. */
+/** En påminnelse i samma form som js/paminn.js skriver den, eller "" om den inte går att tolka. */
+export function reminder(v: unknown): string {
+  const s = oneLine(v).toLowerCase(), pad = (h: string, m = "00") => +h < 24 && +m < 60 ? `${h.padStart(2, "0")}:${m}` : "";
+  if (/^(när det är dags|vid deadline)$/.test(s)) return "när det är dags";
+  let m = /^(samma dag|dagen (?:innan|före)|(\d{1,3}) (?:dagar|dag|dygn) (?:innan|före)) kl\.? ?(\d{1,2})(?:[:.](\d{2}))?$/.exec(s);
+  if (m) {
+    const kl = pad(m[3], m[4]), n = m[2] ? +m[2] : m[1] === "samma dag" ? 0 : 1;
+    return kl && `${n === 0 ? "samma dag" : n === 1 ? "dagen innan" : `${n} dagar innan`} kl ${kl}`;
+  }
+  m = /^(\d{1,4}) ?(minuter|minut|min|timmar|timme|tim|h|dagar|dag|dygn|veckor|vecka)(?: (?:innan|före))?$/.exec(s);
+  if (!m) return "";
+  const min = +m[1] * (/^min/.test(m[2]) ? 1 : /^(h|tim)/.test(m[2]) ? 60 : /^(dag|dygn)/.test(m[2]) ? 1440 : 10080);
+  if (!min) return "när det är dags";
+  const [size, one, many] = ([[10080, "vecka", "veckor"], [1440, "dag", "dagar"], [60, "timme", "timmar"], [1, "minut", "minuter"]] as [number, string, string][]).find(([x]) => min % x === 0)!;
+  return `${min / size} ${min === size ? one : many} innan`;
+}
+/** Klockslaget för deadline och påminnelserna. Klockslaget försvinner med deadline. */
+function setReminders(notes: string, args: Args, due: unknown): string {
+  if (args.deadline_time !== undefined && args.deadline_time !== null) {
+    const s = oneLine(args.deadline_time), m = /^(\d{1,2})[:.](\d{2})$/.exec(s);
+    if (s && (!m || +m[1] > 23 || +m[2] > 59)) throw new ToolError("deadline_time ska vara HH:MM.");
+    if (s && !metaLine(notes, "Deadline")) throw new ToolError("deadline_time kräver en deadline.");
+    notes = setMeta(notes, "Deadlinetid", m ? `${m[1].padStart(2, "0")}:${m[2]}` : "");
+  }
+  if (!metaLine(notes, "Deadline")) notes = setMeta(notes, "Deadlinetid", "");
+  if (args.reminders !== undefined && args.reminders !== null) {
+    const list = [args.reminders].flat().map(oneLine).filter(Boolean).map((x: string) => {
+      const r = reminder(x);
+      if (!r) throw new ToolError(`Förstår inte påminnelsen "${x}". Skriv till exempel "1 dag innan", "3 timmar innan" eller "dagen innan kl 19:00".`);
+      return r;
+    });
+    if (list.length && !metaLine(notes, "Deadline") && !due) throw new ToolError("Påminnelser räknas från deadline eller due. Uppgiften har ingen av dem.");
+    notes = setMeta(notes, "Påminn", [...new Set(list)].join(", "));
+  }
+  return notes;
+}
 function setFields(notes: string, args: Args, w: World, s: Status | null): string {
   if (args.context !== undefined && args.context !== null) {
     const names = [args.context].flat().map(oneLine).filter(Boolean).map((c: string) => pick("kontext", c, w.contexts, (x) => [x]));
@@ -555,6 +596,8 @@ function view(t: Task, w: World, full = false) {
   put("person", p && (p.name === p.email ? p.email : `${p.name} <${p.email}>`));
   put("due", t.due);
   put("deadline", metaLine(t.notes, "Deadline"));
+  put("deadline_time", metaLine(t.notes, "Deadlinetid"));
+  put("reminders", metaLine(t.notes, "Påminn"));
   put("hidden_until", metaLine(t.notes, "Visa från"));
   put("context", ctxOf(t).join(", "));
   const imp = yesNo(t, "Viktig"), urg = yesNo(t, "Brådskande");
@@ -831,6 +874,7 @@ async function createTask(args: Args) {
   let notes = String(args.notes ?? "").trim();
   if (args.person) notes = setMeta(notes, "Kontakt", await findPerson(args.person, w));
   if (args.deadline) notes = setMeta(notes, "Deadline", checkDate("deadline", args.deadline));
+  notes = setReminders(notes, args, due);
   if (args.hide_until) notes = setMeta(notes, "Visa från", checkDate("hide_until", args.hide_until));
   if (status) notes = setMeta(notes, "Status", status.name);
   notes = setFields(notes, args, w, status);
@@ -850,7 +894,7 @@ async function createTask(args: Args) {
 
 async function updateTask(args: Args) {
   const has = (k: string) => args[k] !== undefined && args[k] !== null;
-  if (!["title", "notes", "append_notes", "status", "project", "person", "due", "deadline", "hide_until", "context", "minutes", "follow_up", "list"].some(has) && args.important === undefined && args.urgent === undefined) {
+  if (!["title", "notes", "append_notes", "status", "project", "person", "due", "deadline", "deadline_time", "reminders", "hide_until", "context", "minutes", "follow_up", "list"].some(has) && args.important === undefined && args.urgent === undefined) {
     throw new ToolError("Inget att ändra skickades med.");
   }
   // Alltid färskt: hela anteckningen skrivs tillbaka, så en gammal kopia skulle skriva över ändringar.
@@ -874,6 +918,7 @@ async function updateTask(args: Args) {
   if (has("append_notes")) notes = withBody(notes, [noteBody(notes), String(args.append_notes).trim()].filter(Boolean).join("\n\n"));
   if (has("person")) notes = setMeta(notes, "Kontakt", oneLine(args.person) ? await findPerson(args.person, w) : "");
   if (has("deadline")) notes = setMeta(notes, "Deadline", checkDate("deadline", args.deadline));
+  notes = setReminders(notes, args, has("due") ? checkDate("due", args.due) : t.due);
   if (has("hide_until")) notes = setMeta(notes, "Visa från", checkDate("hide_until", args.hide_until));
 
   let list: any = null;
@@ -919,9 +964,9 @@ async function completeTask(args: Args) {
   try {
     await kc(src, "addTask", { title: t.title, notes: next.notes, due: next.due, listId: t.listId });
   } catch (e) {
-    throw new ToolError(`"${cleanTitle(t.title)}" är klar, men nästa tillfälle (${next.due}) kunde inte skapas: ${(e as Error).message}`);
+    throw new ToolError(`"${cleanTitle(t.title)}" är klar, men nästa tillfälle (${next.next}) kunde inte skapas: ${(e as Error).message}`);
   }
-  return `"${cleanTitle(t.title)}" är klar. Den upprepas, nästa gång ${next.due}.`;
+  return `"${cleanTitle(t.title)}" är klar. Den upprepas, nästa gång ${next.next}.`;
 }
 
 // ---------- Upprepning (samma regler som js/recur.js i KC; test/kc-mcp.test.mjs jämför dem) ----------
@@ -990,11 +1035,15 @@ export function nextDate(from: string, r: Rule): string | null {
   return null;
 }
 
+/** Passar dagen in i regeln? "Var 4:e vecka tis" passar en tisdag men inte måndagen före. */
+const fits = (day: string, r: Rule) => !(r.days.length || r.mday || r.nth) || nextDate(plusDays(day, -1), { ...r, n: 1 }) === day;
 /** Nästa tillfälle för en upprepad uppgift: idag eller senare, räknat från datumet den hade. */
-export function nextOccurrence(t: Task, today: string): { due: string; notes: string } | null {
+export function nextOccurrence(t: Task, today: string): { due: string; next: string; notes: string } | null {
   const raw = metaLine(t.notes, "Upprepa"), r = parseRule(raw);
   if (!r || (r.count !== null && r.count <= 0)) return null;
-  let next = nextDate(t.due || today, r);
+  // Räknas från den planerade dagen, men från deadline om bara den passar regeln eller är den enda som finns (som anchorOf i js/recur.js).
+  const dl = metaLine(t.notes, "Deadline").slice(0, 10), from = !dl ? t.due || today : !t.due || (fits(dl, r) && !fits(t.due, r)) ? dl : t.due;
+  let next = nextDate(from, r);
   for (let i = 0; next && next < today && i < 5000; i++) next = nextDate(next, r);
   if (!next || (r.until && next > r.until)) return null;
   let notes = String(t.notes ?? "");
@@ -1002,7 +1051,13 @@ export function nextOccurrence(t: Task, today: string): { due: string; notes: st
     const left = r.count - 1;
     notes = lines(notes).flatMap((l) => metaKey(l) !== "upprepa" ? [l] : left > 0 ? [l.replace(/\d+\s+gång(?:er)?/i, `${left} ${left === 1 ? "gång" : "gånger"}`)] : []).join("\n");
   }
-  return { due: next, notes };
+  // Dagen, deadline och Visa från flyttas lika långt. Påminnelserna räknas från deadline och följer med av sig själva.
+  const step = Math.round((Date.parse(`${next}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5);
+  for (const key of ["Deadline", "Visa från"]) {
+    const d = metaLine(notes, key).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) notes = lines(notes).map((l) => metaKey(l) === key.toLowerCase() ? `${key}: ${plusDays(d, step)}` : l).join("\n");
+  }
+  return { due: t.due ? plusDays(t.due, step) : dl ? "" : next, next, notes };
 }
 
 // ---------- Anrop ----------
@@ -1088,7 +1143,7 @@ async function handleMessage(msg: any): Promise<unknown | null> {
       return rpcResult(msg.id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "kc", title: "KC", version: "1.2.0" },
+        serverInfo: { name: "kc", title: "KC", version: "1.3.0" },
         instructions: INSTRUCTIONS,
       });
     case "ping":

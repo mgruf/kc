@@ -18,6 +18,7 @@ const COMMANDS = [
   ['Ny samling (databas)', () => go('samling/_ny')],
   ['Lägg till person i projekt', () => import('./views/team.js').then(m => m.openTeamAdd({}))],
   ['Läs in manus', () => { const p = projects().find(x => x.cfg); go('projekt/' + encodeURIComponent(p ? p.tag : '') + '/manus'); }],
+  ['Nytt projekt eller area', () => import('./nyttprojekt.js').then(m => m.projektRuta())],
   ['Nytt projekt från mall', () => import('./views/mall.js').then(m => m.openNewProject())],
   ['Veckostart / veckoavslut', () => go('vecka')],
   ['Mallar', () => go('mall')],
