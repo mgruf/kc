@@ -1,11 +1,12 @@
 /* KC – skal: navigering, rendering, globala klick, kortkommandon, drag. */
 import { syncNative, nativeReady } from './notify.js';
 import {
-  S, store, refresh, weather, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge, api,
+  S, store, refresh, on, emit, go, parseRoute, $, $$, esc, toast, sources, merge, api,
   fireCount, projects, activeProjects, tagColor, cleanName, isFire, isWaitingLong, claudeUrl, visible, loadContacts,
   afterPress, pressed, releasePress,
 } from './core.js';
 import { initDialogs, openTask, openEvent, openAdd, openSetup, toggleDone, HOOK } from './ui.js';
+import { weather } from './vader.js';
 import { openPalette } from './search.js';
 import { bindHold } from './snabbval.js';
 import { comboOf, actionFor } from './keys.js';

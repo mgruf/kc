@@ -140,7 +140,6 @@
 :root.mob .i-evs.bred time { width: 82px; }
 :root.mob .i-inget { margin: 0; color: var(--m-mut); font-size: 16px; }
 :root.mob .i-dfd { display: flex; flex-direction: column; gap: 14px; } :root.mob .i-dfd .m-rub { margin-bottom: -8px !important; }
-:root.mob { --m-moln: #7C8796; } :root.mob.dark { --m-moln: #A7B1C0; }
 :root.mob .i-vad { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 14px 8px; }
 :root.mob .i-vad div { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
 :root.mob .i-vad small { font-size: 14px; font-weight: 600; color: var(--m-mut); } :root.mob .i-vad .mi { margin: 4px 0; }
