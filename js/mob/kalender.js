@@ -1,9 +1,12 @@
 /* KC på telefonen: kalendern. Dag, Lista, Vecka, Månad och År, alla en knapptryckning bort, och I dag alltid uppe till höger.
    Veckan är alltid liggande: vrids telefonen kommer den av sig själv, annars ritas den på tvären. */
-import { S, go, $, events, cleanTitle, todayStr, ymd, parseYmd, addDays, monday, week, DAYS, MONTHS, ensureRange, tagColor } from '../core.js';
-import { openEvent, moveEvent } from '../ui.js';
-import { visaSet, timedOn, allDayOn, birthdaysOn, shootOn, layout, edge, evs, activeSet, openPanelSheet } from '../views/kalender.js';
-import { seg, sokB, ic, akt, cap, kl, dagord, langdag, tim, esc, isLand, kvitto } from './bas.js';
+import { S, go, $, events, cleanTitle, todayStr, ymd, parseYmd, addDays, monday, week, DAYS, MONTHS, ensureRange, tagColor, WX } from '../core.js';
+import { openEvent, moveEvent, pref, setPref } from '../ui.js';
+import { visaSet, timedOn, allDayOn, birthdaysOn, shootOn, layout, edge, evs, activeSet, openPanelSheet, markt } from '../views/kalender.js';
+import { openDetail } from '../views/handelse.js';
+import { vader } from '../views/kaldelar.js';
+import { hamtaInfo, period, rakna, tim as timmar, tidHtml } from '../kaltid.js';
+import { blad, seg, sokB, ic, akt, cap, kl, dagord, langdag, tim, esc, isLand, kvitto } from './bas.js';
 import { produktioner } from './data.js';
 import { faser } from './uppgifter.js';
 
@@ -26,6 +29,7 @@ export function render(el, args) {
   visaSet(); const t0 = todayStr();
   let mode = ALIAS[args?.[0]] || args?.[0] || 'dag', day = /^\d{4}-\d\d-\d\d$/.test(args?.[1] || '') ? args[1] : t0;
   if (/^\d{4}-\d\d-\d\d$/.test(mode)) { day = mode; mode = 'dag'; } if (!LAGE.some(l => l[0] === mode)) mode = 'dag';
+  if (S.data && mode !== 'ar') hamtaInfo(ymd(monday(parseYmd(day))), ymd(addDays(monday(parseYmd(day)), 21)));
   LAST = { mode, day }; document.documentElement.classList.toggle('mob-vecka', mode === 'vecka' || isLand());
   if (mode === 'vecka' || isLand()) return vecka(el, day);
   ({ dag, lista, manad, ar })[mode](el, day);
@@ -44,11 +48,32 @@ const ek = e => `data-m="k-ev" data-id="${esc(e.id)}" data-s="${esc(e.start)}"`;
 const hela = s => [...shootOn(s).map(({ p, x }) => ({ t: `${p.name}, inspelningsdag ${x.day || x.nr || x.n || ''}`.trim(), c: tagColor(p.tag), tag: p.tag })), ...allDayOn(s).map(e => ({ t: cleanTitle(e.title), c: edge(e), e })), ...birthdaysOn(s).map(b => ({ t: `${b.title}${b.age ? ' fyller ' + b.age : ', födelsedag'}`, c: '#B8357A' }))];
 const helRad = x => `<button type="button" class="k-hel" style="--c:${x.c}" ${x.e ? ek(x.e) : x.tag ? `data-m="k-proj" data-id="${esc(x.tag)}"` : 'disabled'}>${esc(x.t)}</button>`;
 akt({
-  'k-ev': b => { if (Date.now() - DRAGEN > 400) openEvent(b.dataset.id, b.dataset.s); },
+  'k-ev': b => { if (Date.now() - DRAGEN > 400) visa(b.dataset.id, b.dataset.s, b); },
+  'k-tid': b => tidBlad(b.dataset.l, LAST.day),
   'k-proj': b => go('projekt/' + encodeURIComponent(b.dataset.id)),
   'k-set': () => openPanelSheet(),
   'k-ny': (b, e) => { if (Date.now() - DRAGEN < 400) return; const d = b.dataset; let a = +d.a, z = +d.z; if (d.px) { const r = b.getBoundingClientRect(); const y = b.closest('.kvy.rot') ? r.right - e.clientX : e.clientY - r.top; a = Math.floor((+d.a + y / +d.px * 60) / 30) * 30; z = a + 60; } else z = Math.min(z, a + 60); openEvent(null, null, { date: d.d, time: min2(a), endTime: min2(Math.min(z, 1439)) }); },
 });
+
+const visa = (id, st, b) => { const l = [...evs(), ...events()], e = [...timedOn(ymd(new Date(st))), ...(/T/.test(st) ? [] : allDayOn(st))].find(x => x.id === id && x.start === st) || l.find(x => x.id === id && x.start === st); return e ? openDetail(e, b) : openEvent(id, st); };
+// ---------- Din tid ----------
+/** En rad med hur mycket som är bokat. Trycket öppnar hela statistiken, samma som i sidospalten på Mac. */
+const tidRad = (mode, day) => { const p = period(mode, day), x = rakna(p.dagar, timedOn); return x.tot ? `<button type="button" class="k-tid" data-m="k-tid" data-l="${mode}"><span><b>${timmar(x.tot)}</b> bokat ${mode === 'manad' ? 'i ' : ''}${esc(p.namn)}</span><em>${x.krock.length ? `${x.krock.length} ${x.krock.length === 1 ? 'krock' : 'krockar'}` : x.svar.length ? `${x.svar.length} att svara på` : 'Din tid'}</em>${ic('chev', 18)}</button>` : ''; };
+function tidBlad(mode, day) {
+  const p = period(mode, day); ensureRange(p.fore[2][0], p.dagar.at(-1)); hamtaInfo(p.fore[2][0], p.dagar.at(-1));
+  blad('<h2>Din tid</h2><div class="k-tidb"></div>', { bind: d => {
+    const rita = () => { const b = d.querySelector('.k-tidb'); if (b) b.innerHTML = tidHtml(mode, day, timedOn, pref('k_tidflik', 'proj')); }; rita();
+    [700, 2000].forEach(t => setTimeout(() => d.isConnected && rita(), t));   // tidigare veckor och deltagare kan komma in efteråt
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-ktflik], [data-ktev], [data-ktlucka], a[href]'); if (!b) return; const x = b.dataset;
+      if (x.ktflik) { setPref('k_tidflik', x.ktflik); return rita(); }
+      d.close(); if (x.ktev) visa(x.ktev, x.evs);
+      if (x.ktlucka) { const [s, a, z] = x.ktlucka.split('|'); openEvent(null, null, { date: s, time: min2(+a), endTime: min2(Math.min(+z, +a + 60)) }); }
+    });
+  } });
+}
+/** Dagens väder och solens tider. Trycket öppnar väderrutan. */
+const vRad = s => { const w = (S.weather?.days || []).find(x => x.date === s); return w ? `<button type="button" class="k-vrad" data-vader="${s}">${esc(WX(w.code))}, ${Math.round(w.min)}° till ${Math.round(w.max)}°${w.upp ? `<span>Sol ${esc(w.upp)}–${esc(w.ner)}</span>` : ''}</button>` : ''; };
 
 // ---------- Dag ----------
 const PX = 58;
@@ -58,22 +83,22 @@ function dag(el, day) {
   // Lediga luckor mellan 9 och 17 på vardagar, minst en timme, bara framåt i tiden.
   const luckor = []; if (day >= t0 && ![0, 6].includes(parseYmd(day).getDay()) && !allDayOn(day).some(e => /semester|ledig/i.test(e.title))) { let cur = Math.max(540, idag ? Math.ceil(nu / 30) * 30 : 0); [...its.map(i => [i.a, i.b]).sort((a, b) => a[0] - b[0]), [1020, 1020]].forEach(([a, b]) => { if (Math.min(a, 1020) - cur >= 60) luckor.push([cur, Math.min(a, 1020)]); cur = Math.max(cur, b); }); }
   const h = hela(day), tom = !its.length;
-  el.innerHTML = `<div class="mob">${huvud(langdag(day), 'dag', day, !idag)}${remsa(day, 'dag')}${h.length ? `<div class="k-hela">${h.map(helRad).join('')}</div>` : ''}
+  el.innerHTML = `<div class="mob">${huvud(langdag(day), 'dag', day, !idag)}${remsa(day, 'dag')}${vRad(day)}${h.length ? `<div class="k-hela">${h.map(helRad).join('')}</div>` : ''}
     <div class="k-dag" data-svep="1" style="height:${(hi - lo) * PX + 10}px"><button type="button" class="k-bg" data-m="k-ny" data-d="${day}" data-a="${lo * 60}" data-px="${PX}" aria-label="Lägg in något"></button>${Array.from({ length: hi - lo + 1 }, (_, i) => `<div class="k-h" style="top:${i * PX}px"><small>${String(lo + i).padStart(2, '0')}</small><i></i></div>`).join('')}
     <div class="k-yta">${tom ? '' : luckor.map(([a, b]) => `<button type="button" class="k-fri" data-m="k-ny" data-d="${day}" data-a="${a}" data-z="${b}" style="top:${y(a) + 3}px;height:${(b - a) / 60 * PX - 6}px"><b>${tim((b - a) / 60, true)} ledigt</b>${b - a >= 90 ? '<span>Tryck för att lägga in något</span>' : ''}</button>`).join('')}
-    ${its.map(i => { const e = i.e, hh = Math.max((i.b - i.a) / 60 * PX - 3, 26), smal = i.n > 1; return `<button type="button" class="k-ev ${+new Date(e.end) < now ? 'forbi' : ''} ${hh < 44 ? 'lag' : ''}" ${ek(e)} ${e.writable && !e.recurring ? 'data-flytt' : ''} data-a="${i.a}" data-l="${i.b - i.a}" style="--c:${ton(edge(e))};top:${y(i.a) + 1}px;height:${hh}px;left:${i.col / i.n * 100}%;width:calc(${100 / i.n}% - ${i.col < i.n - 1 ? 4 : 0}px)"><b>${esc(cleanTitle(e.title))}</b>${hh < 44 && smal ? '' : `<span>${kl(e.start)}${smal ? '' : ' till ' + kl(e.end)}${e.location && !smal ? ', ' + esc(e.location.split(/[,\n]/)[0]) : ''}</span>`}</button>`; }).join('')}</div>
-    ${idag && nu >= lo * 60 ? `<u class="k-nu" style="top:${y(nu)}px"></u>` : ''}</div></div>`;
+    ${its.map(i => { const e = i.e, hh = Math.max((i.b - i.a) / 60 * PX - 3, 26), smal = i.n > 1; return `<button type="button" class="k-ev ${markt(e)} ${+new Date(e.end) < now ? 'forbi' : ''} ${hh < 44 ? 'lag' : ''}" ${ek(e)} ${e.writable && !e.recurring ? 'data-flytt' : ''} data-a="${i.a}" data-l="${i.b - i.a}" style="--c:${edge(e)};top:${y(i.a) + 1}px;height:${hh}px;left:${i.col / i.n * 100}%;width:calc(${100 / i.n}% - ${i.col < i.n - 1 ? 4 : 0}px)"><b>${esc(cleanTitle(e.title))}</b>${hh < 44 && smal ? '' : `<span>${kl(e.start)}${smal ? '' : ' till ' + kl(e.end)}${e.location && !smal ? ', ' + esc(e.location.split(/[,\n]/)[0]) : ''}</span>`}</button>`; }).join('')}</div>
+    ${idag && nu >= lo * 60 ? `<u class="k-nu" style="top:${y(nu)}px"><b>${min2(nu).replace(':', '.')}</b></u>` : ''}</div></div>`;
   svep(el, day, 'dag'); flytta(el, day, lo);
   const m = monday(parseYmd(day)); ensureRange(ymd(m), ymd(addDays(m, 7)));
 }
 
 // ---------- Lista ----------
-const rad = (e, s) => `<button type="button" class="k-r ${!e.allDay && +new Date(e.end) < Date.now() ? 'forbi' : ''}" ${ek(e)}><time>${e.allDay ? 'Hela' : ymd(new Date(e.start)) < s ? '…' : kl(e.start)}</time><i style="--c:${edge(e)}"></i><span>${esc(cleanTitle(e.title))}</span></button>`;
-const dagGrupp = s => { const a = hela(s), t = timedOn(s).sort((x, y) => String(x.start).localeCompare(String(y.start))); if (!a.length && !t.length) return ''; return `<section class="k-dg"><h2><a href="#/kalender/dag/${s}">${s === todayStr() || Math.abs((parseYmd(s) - parseYmd(todayStr())) / 864e5) === 1 ? cap(dagord(s)) : langdag(s)}</a></h2>${a.map(x => x.e ? rad(x.e, s) : `<div class="k-r"><time>Hela</time><i style="--c:${x.c}"></i><span>${esc(x.t)}</span></div>`).join('')}${t.map(e => rad(e, s)).join('')}</section>`; };
+const rad = (e, s) => `<button type="button" class="k-r ${markt(e)} ${!e.allDay && +new Date(e.end) < Date.now() ? 'forbi' : ''}" ${ek(e)}><time>${e.allDay ? 'Hela' : ymd(new Date(e.start)) < s ? '…' : kl(e.start)}</time><i style="--c:${edge(e)}"></i><span>${esc(cleanTitle(e.title))}</span></button>`;
+const dagGrupp = s => { const a = hela(s), t = timedOn(s).sort((x, y) => String(x.start).localeCompare(String(y.start))); if (!a.length && !t.length) return ''; return `<section class="k-dg"><h2><a href="#/kalender/dag/${s}">${s === todayStr() || Math.abs((parseYmd(s) - parseYmd(todayStr())) / 864e5) === 1 ? cap(dagord(s)) : langdag(s)}</a>${vader(s, 'k-vx')}</h2>${a.map(x => x.e ? rad(x.e, s) : `<div class="k-r"><time>Hela</time><i style="--c:${x.c}"></i><span>${esc(x.t)}</span></div>`).join('')}${t.map(e => rad(e, s)).join('')}</section>`; };
 let ANTAL = 21;
 function lista(el, day) {
   const d0 = parseYmd(day), l = Array.from({ length: ANTAL }, (_, i) => dagGrupp(ymd(addDays(d0, i)))).join('');
-  el.innerHTML = `<div class="mob">${huvud(cap(MONTHS[d0.getMonth()]) + (d0.getFullYear() === new Date().getFullYear() ? '' : ' ' + d0.getFullYear()), 'lista', day, day !== todayStr())}${remsa(day, 'lista')}${l || '<p class="m-txt">Inget i kalendern de närmaste tre veckorna.</p>'}<button type="button" class="m-mer luft" data-m="k-fler"><span>Visa tre veckor till</span>${ic('down', 18)}</button></div>`;
+  el.innerHTML = `<div class="mob">${huvud(cap(MONTHS[d0.getMonth()]) + (d0.getFullYear() === new Date().getFullYear() ? '' : ' ' + d0.getFullYear()), 'lista', day, day !== todayStr())}${remsa(day, 'lista')}${tidRad('vecka', day)}${l || '<p class="m-txt">Inget i kalendern de närmaste tre veckorna.</p>'}<button type="button" class="m-mer luft" data-m="k-fler"><span>Visa tre veckor till</span>${ic('down', 18)}</button></div>`;
   svep(el, day, 'lista'); ensureRange(day, ymd(addDays(d0, ANTAL)));
 }
 akt({ 'k-fler': () => { ANTAL += 21; render($('#view'), S.route.args); } });
@@ -85,7 +110,7 @@ function manad(el, day) {
   const g = dagGrupp(day);
   el.innerHTML = `<div class="mob">${huvud(cap(MONTHS[d.getMonth()]) + ' ' + d.getFullYear(), 'manad', day, day !== t0)}${steg([-2, -1, 0, 1, 2].map(k => { const x = k ? lutaMan(d, k) : d; return [ymd(k ? new Date(x.getFullYear(), x.getMonth(), 1) : x), MONTHS[x.getMonth()].slice(0, 3), !k]; }), 0, 'manad')}
     <div class="k-man" data-svep="man">${['M', 'T', 'O', 'T', 'F', 'L', 'S'].map(x => `<small>${x}</small>`).join('')}${Array.from({ length: n * 7 }, (_, i) => { const x = addDays(st, i), s = ymd(x); if (x.getMonth() !== d.getMonth()) return '<span></span>'; return `<a href="#/kalender/manad/${s}" class="${s === day ? 'on' : ''} ${s === t0 ? 'idag' : ''}" aria-label="${langdag(s)}"><b>${x.getDate()}</b><u>${PRICK(s).map(c => `<i style="--c:${c}"></i>`).join('')}</u></a>`; }).join('')}</div>
-    ${g || `<section class="k-dg"><h2>${langdag(day)}</h2><p class="m-txt">Inget i kalendern.</p></section>`}</div>`;
+    ${tidRad('manad', day)}${g || `<section class="k-dg"><h2>${langdag(day)}${vader(day, 'k-vx')}</h2><p class="m-txt">Inget i kalendern.</p></section>`}</div>`;
   svep(el, day, 'manad'); ensureRange(ymd(st), ymd(addDays(st, n * 7)));
 }
 
@@ -120,11 +145,11 @@ function vecka(el, day) {
   const nuX = ds.indexOf(t0);
   el.innerHTML = `<div class="kvy ${land ? '' : 'rot'}"><header><a class="m-back" href="#/kalender/dag${day === t0 ? '' : '/' + day}" aria-label="Tillbaka till dagen">${ic('back', 24)}</a><h1></h1><span></span><a class="k-idag" href="#/kalender/vecka" data-m="k-vidag">I dag</a></header>
     <div class="kv-s"><div class="kv-in" style="width:${V0 + N * VX}px">
-      <div class="kv-d">${ds.map((s, i) => `<a href="#/kalender/dag/${s}" class="${s === t0 ? 'idag' : ''}" style="left:${V0 + i * VX}px"><small>${DAYS[parseYmd(s).getDay()].slice(0, 3)}</small><b>${parseYmd(s).getDate()}</b></a>`).join('')}<i class="kv-h0"></i>
+      <div class="kv-d">${ds.map((s, i) => `<a href="#/kalender/dag/${s}" class="${s === t0 ? 'idag' : ''}" style="left:${V0 + i * VX}px"><small>${DAYS[parseYmd(s).getDay()].slice(0, 3)}</small><b>${parseYmd(s).getDate()}</b></a>${vader(s, 'k-vx').replace('class=', `style="left:${V0 + (i + 1) * VX - 62}px" class=`)}`).join('')}<i class="kv-h0"></i>
       ${hr ? `<div class="kv-hel" style="height:${hr * 29}px">${hd.filter(x => x.r < hr).map(x => `<button type="button" style="--c:${x.c};left:${V0 + x.a * VX}px;width:${(x.b - x.a + 1) * VX - 6}px;top:${x.r * 29}px" ${x.e ? ek(x.e) : x.tag ? `data-m="k-proj" data-id="${esc(x.tag)}"` : 'disabled'}>${esc(x.t)}</button>`).join('')}</div>` : ''}</div>
       <div class="kv-g" style="height:${(hi - lo) * VH + 20}px"><div class="kv-t">${Array.from({ length: hi - lo + 1 }, (_, i) => `<small style="top:${i * VH}px">${String(lo + i).padStart(2, '0')}.00</small>`).join('')}</div>${Array.from({ length: hi - lo + 1 }, (_, i) => `<i class="kv-l" style="top:${i * VH + 8}px"></i>`).join('')}
       ${ds.map((s, i) => `<button type="button" class="kv-k ${[0, 6].includes(parseYmd(s).getDay()) ? 'helg' : ''}" data-m="k-ny" data-d="${s}" data-a="${lo * 60}" data-px="${VH}" aria-label="Lägg in något ${langdag(s)}" style="left:${V0 + i * VX - 3}px;width:${VX}px"></button>`).join('')}
-      ${L.map((its, d) => its.map(i => { const e = i.e, w = (VX - 6) / i.n, h = Math.max((i.b - i.a) / 60 * VH - 3, 20); return `<button type="button" class="kv-ev ${h < 34 ? 'lag' : ''}" ${ek(e)} style="--c:${edge(e)};left:${(V0 + d * VX + i.col * w).toFixed(1)}px;width:${(w - (i.n > 1 ? 2 : 0)).toFixed(1)}px;top:${(i.a / 60 - lo) * VH + 9}px;height:${h}px"><b>${esc(cleanTitle(e.title))}</b>${h > 50 ? `<span>${esc((e.location || '').split(/[,\n]/)[0] || kl(e.start))}</span>` : ''}</button>`; }).join('')).join('')}
+      ${L.map((its, d) => its.map(i => { const e = i.e, w = (VX - 6) / i.n, h = Math.max((i.b - i.a) / 60 * VH - 3, 20); return `<button type="button" class="kv-ev ${markt(e)} ${h < 34 ? 'lag' : ''}" ${ek(e)} style="--c:${edge(e)};left:${(V0 + d * VX + i.col * w).toFixed(1)}px;width:${(w - (i.n > 1 ? 2 : 0)).toFixed(1)}px;top:${(i.a / 60 - lo) * VH + 9}px;height:${h}px"><b>${esc(cleanTitle(e.title))}</b>${h > 50 ? `<span>${esc((e.location || '').split(/[,\n]/)[0] || kl(e.start))}</span>` : ''}</button>`; }).join('')).join('')}
       ${nuX >= 0 ? `<u class="kv-nu" style="left:${V0 + nuX * VX - 3}px;width:${VX}px;top:${(now.getHours() + now.getMinutes() / 60 - lo) * VH + 8}px"></u>` : ''}</div></div></div></div>`;
   const s = el.querySelector('.kv-s'), dagNr = Math.round((parseYmd(day) - m) / 864e5);
   // Måndagen längst till vänster; en lördag eller söndag flyttar vyn två dagar så att helgen syns.

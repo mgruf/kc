@@ -400,8 +400,11 @@ export const calColorOf = c => {
   const kalla = o.color || c.color || '';
   return calPrefs().colors[calPrefKey(o)] || (o._src === 'apple' ? kalla : GOOGLE_NY[kalla.toLowerCase()] || kalla) || tagColor('kal:' + (o.name || o.id || ''));
 };
-/** Händelsens färg är alltid kalenderns, samma överallt i KC. Projektet syns som bricka, inte som färg på händelsen. */
-export const evColor = e => calColorOf({ id: e.calId || '', name: e.cal || '', color: e.color || '', _src: e._src });
+/** Händelsens färg är kalenderns, samma överallt i KC. Har händelsen fått en egen färg i Google gäller den (EGEN_FARG fylls av js/kaltid.js).
+    Projektet syns som bricka, inte som färg på händelsen. */
+export const EGEN_FARG = new Map();
+export const evNyckel = e => `${e.calId}|${e.id}|${e.start}`;
+export const evColor = e => EGEN_FARG.get(evNyckel(e)) || calColorOf({ id: e.calId || '', name: e.cal || '', color: e.color || '', _src: e._src });
 /** Vit eller mörk text, det som går att läsa på färgen. */
 export const inkOn = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#FFFFFF'; const l = [0, 2, 4].reduce((a, i, k) => { let v = parseInt(m[1].slice(i, i + 2), 16) / 255; v = v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return a + v * [.2126, .7152, .0722][k]; }, 0); return l > .32 ? '#1C1C20' : '#FFFFFF'; };
 export const ctx = { hideTag: null };   // projektets egen tagg visas inte inne i projektet

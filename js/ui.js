@@ -378,7 +378,7 @@ export function openEvent(id, start, preset = {}) {
 // ---------- videolänken: syns i händelsen och direkt när den skapats, med Kopiera ----------
 const linkHtml = v => `<span class="vlink-k">${esc(v.kind)}</span><a class="vlink-u" href="${esc(v.url)}" target="_blank" rel="noopener" title="Anslut till ${esc(v.kind)}">${esc(shortUrl(v.url))}</a><button type="button" class="btn small solid" data-vcopy="${esc(v.url)}">Kopiera länk</button>`;
 /** Efter att en händelse skapats: se till att Meet-länken finns, visa den, och säg till om inbjudan inte gick ut. */
-async function afterCreate(p, r, ev) {
+export async function afterCreate(p, r, ev) {
   // Äldre Kod.gs svarar utan `invited` och har då inte bjudit in någon.
   const noInvite = p.guests && r?.invited == null ? `<p>Inbjudan skickades inte till ${esc(p.guests.split(',').join(', '))}. Öppna händelsen och tryck Bjud in.</p>` : '';
   if (!p.meet) { if (noInvite) linkCard(p.title, noInvite); return; }
@@ -518,7 +518,7 @@ function calChips() {
   const col = calColorOf;
   return cals.map(c => `<button type="button" class="ev-cal ${c.id === cur ? 'on' : ''}" data-ecal="${esc(c.id)}" style="--cc:${esc(col(c))}"><i></i>${esc(cleanName(c.name || c.summary || ''))}</button>`).join('');
 }
-function recentPlaces() {
+export function recentPlaces() {
   const cnt = {}; (S.data?.events || []).forEach(e => { const l = String(e.location || '').trim(); if (l && !/^https?:|meet\.google|zoom\.us|teams\./i.test(l) && l.length < 80) cnt[l] = (cnt[l] || 0) + 1; });
   return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 40);
 }
