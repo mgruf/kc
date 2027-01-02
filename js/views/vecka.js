@@ -11,7 +11,7 @@ import { dueHtml, bindDecisions } from '../beslut-ui.js';
 import { delegationsHtml, delegationFire, delegated, delegationOf, capacityWeekHtml, capacity } from '../plan.js';
 
 const STEPS = [
-  ['tillbaka', 'Förra veckan'], ['inkorg', 'Töm inkorgarna'], ['projekt', 'Projekt och områden'], ['brinner', 'Det som brinner'], ['vantar', 'Väntar på och delegerat'], ['kommande', 'Kommande vecka'],
+  ['tillbaka', 'Förra veckan'], ['inkorg', 'Töm inkorgarna'], ['projekt', 'Projects och Areas'], ['brinner', 'Det som brinner'], ['vantar', 'Väntar på och delegerat'], ['kommande', 'Kommande vecka'],
   ['fokus', 'Tre fokus'], ['block', 'Tidsblock'], ['reflektion', 'Reflektion'],
 ];
 const QUESTIONS = ['Vad gick annorlunda än planerat?', 'Vad lärde du dig?', 'Vad släpper du?'];
@@ -118,9 +118,9 @@ function stepHtml(k, f, s) {
     }
     case 'projekt': {
       const act = activeProjects().filter(visible).filter(p => p.cfg);
-      return `<h2>Projekt och områden</h2><p class="hint">Är varje projekt fortfarande aktivt, och har det ett nästa steg? Avslutade projekt flyttas till arkivet.</p>
+      return `<h2>Projects och Areas</h2><p class="hint">Är varje projekt fortfarande aktivt, och har det ett nästa steg? Avslutade projekt flyttas till arkivet.</p>
         <div class="vk-proj">${act.map(p => { const open = p.tasks.filter(t => !S.done[t.id]); const next = open.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
-          return `<div class="vk-pr" style="--tc:${tagColor(p.tag)}"><i></i><div class="main"><a href="#/projekt/${encodeURIComponent(p.tag)}"><b>${esc(p.name)}</b></a><small>${esc(p.cfg?.phase || (p.mode === 'privat' ? 'Område' : ''))} · ${open.length} öppna${next ? ' · nästa: ' + esc(cleanTitle(next.title)) : open.length ? '' : ' · <span class="firetext">inget nästa steg</span>'}</small></div><button class="btn" data-varch="${esc(p.tag)}">Arkivera</button></div>`; }).join('') || '<p class="empty">Inga aktiva projekt.</p>'}</div>`;
+          return `<div class="vk-pr" style="--tc:${tagColor(p.tag)}"><i></i><div class="main"><a href="#/projekt/${encodeURIComponent(p.tag)}"><b>${esc(p.name)}</b></a><small>${esc(p.cfg?.phase || (p.cfg?.typ === 'område' ? 'Area' : ''))} · ${open.length} öppna${next ? ' · nästa: ' + esc(cleanTitle(next.title)) : open.length ? '' : ' · <span class="firetext">inget nästa steg</span>'}</small></div><button class="btn" data-varch="${esc(p.tag)}">Arkivera</button></div>`; }).join('') || '<p class="empty">Inga aktiva projekt.</p>'}</div>`;
     }
     case 'brinner': {
       const fire = fireList(), dl = delegationFire().filter(x => !fire.some(y => y.t?.id === x.id));

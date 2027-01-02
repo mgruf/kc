@@ -140,8 +140,24 @@ export function merge() {
   });
   // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista. Ett mejl man gjort en uppgift av ("Från Erik …") ska man göra själv.
   out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '') && !/^\s*Från\s/m.test(t.notes || '')) t.waiting = true; });
+  // Typ i Projektregistret: Produktion, Projekt eller Area (cfg.typ 'område'). Tomt = produktion på jobbet, område privat (de gamla livsområdena).
+  const typer = new Map((out.collections.find(c => c.name === 'Projekt')?.rows || []).map(r => [normTagg(r['Tagg']), String(r['Typ'] || '').trim().toLowerCase().replace('area', 'område')]));
+  out.projects.forEach(p => { const t = typer.get(p.tag); p.typ = ['produktion', 'projekt', 'område'].includes(t) ? t : p.mode === 'privat' ? 'område' : 'produktion'; });
   S.data = Object.keys(S.raw).length ? out : null;
+  kalenderTaggar(out.events);
   return S.data;
+}
+const normTagg = t => String(t || '').trim().toUpperCase().replace(/^([^#])/, '#$1');
+/** Kalendrar man prenumererar på har egna # i beskrivningen (Arsenals matcher: "Join In #ARSBOU"). En sådan tagg räknas
+    bara om den redan finns i KC, eller om den står i händelsens titel. tags0 = taggarna som de kom från kalendern. */
+function kalenderTaggar(list) {
+  if (!S.data) return;
+  const kand = new Set([...S.data.projects.map(p => p.tag), ...[...S.data.tasks, ...S.data.notes].flatMap(x => x.tags || [])]);
+  list.forEach(e => {
+    if (!(e.tags0 || e.tags)?.length) return;
+    const iTitel = new Set((String(e.title || '').match(TAG_RE) || []).map(g => g.toUpperCase()));
+    e.tags0 ||= e.tags; e.tags = e.tags0.filter(g => isDateTag(g) || g === '#PRIVAT' || kand.has(g) || iTitel.has(g));
+  });
 }
 
 /** Hämtar tills svaret är nyare än senaste ändringen. Annars kan ett långsamt svar lägga tillbaka det man nyss ändrade. */
@@ -220,7 +236,7 @@ export async function ensureRange(from, to) {
       // Svaret ersätter det som fanns för källan i intervallet, så att flyttat och borttaget försvinner.
       const sig = l => l.map(e => JSON.stringify(e)).sort().join();
       const inIv = e => e._src === s.id && evDay(e) >= a && evDay(e) <= b, base = new Set((S.data?.events || []).map(evId));
-      const nya = (r.events || []).map(e => Object.assign(e, { _src: s.id })).filter(e => !base.has(evId(e))), ids = new Set(nya.map(evId));
+      const nya = (r.events || []).map(e => Object.assign(e, { _src: s.id })).filter(e => !base.has(evId(e))), ids = new Set(nya.map(evId)); kalenderTaggar(nya);
       const gamla = S.extraEvents.filter(e => inIv(e) || ids.has(evId(e)));
       if (sig(gamla) !== sig(nya)) { S.extraEvents = [...S.extraEvents.filter(e => !gamla.includes(e)), ...nya]; added++; }
       (r.birthdays || []).forEach(x => { if (!S.data.birthdays.some(y => y.date === x.date && y.title === x.title)) { S.data.birthdays.push(x); added++; } });
@@ -720,6 +736,11 @@ export const claudeUrl = c => 'https://claude.ai/new?q=' + encodeURIComponent(`F
 // ---------- projekt (tagg → allt som hör dit) ----------
 /** Sådant som ser ut som en tagg men inte är det: bara siffror (#1, #2258) och färgkoder (#0800FF). */
 export const isJunkTag = t => /^#\d+$/.test(t) || (/^#[0-9A-F]{6}$/i.test(t) && /\d/.test(t));
+/** Taggen för ett nytt projekt: "Resa till Rom" blir #RESA-TILL-ROM. Ser den ut som ett datum eller bara siffror får den ett P först. */
+export const projTagg = namn => {
+  const s = String(namn || '').toUpperCase().replace(/[^ÅÄÖ]/g, c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).replace(/[^0-9A-ZÅÄÖ]+/g, '-').replace(/^-|-$/g, '');
+  if (!s) return ''; const t = '#' + s; return isJunkTag(t) || isDateTag(t) || t === '#PRIVAT' ? '#P-' + s : t;
+};
 /** Taggar som raderats på Taggar-sidan. De visas inte längre någonstans i KC (layout _TASKS.delTags). */
 export const deletedTags = () => S.data?.layouts?._TASKS?.delTags || [];
 export function projects() {
@@ -735,10 +756,11 @@ export function projects() {
   cfgProjects().forEach(c => ensure(c.tag));
   (S.data?.tasks || []).forEach(x => (x.tags || []).forEach(g => add(g, 'tasks', x)));
   (S.data?.notes || []).forEach(x => (x.tags || []).forEach(g => add(g, 'notes', x)));
-  [...(S.data?.events || []), ...S.extraEvents].forEach(x => (x.tags || []).forEach(g => add(g, 'events', x)));
   (S.data?.collections || []).filter(c => c.name !== 'Projekt').forEach(c => c.fields.filter(f => f.type === 'projekt').forEach(f => c.rows.forEach(r => {
     String(r[f.name] || '').split(/[\s,]+/).filter(Boolean).forEach(t => { const tag = t.startsWith('#') ? t.toUpperCase() : '#' + t.toUpperCase(); const p = ensure(tag); p.rows.push({ coll: c.name, row: r }); });
   })));
+  // Kalendern sist: en händelse hör till ett projekt som finns, men skapar aldrig ett.
+  [...(S.data?.events || []), ...S.extraEvents].forEach(x => (x.tags || []).forEach(g => map[g] && add(g, 'events', x)));
   const list = Object.values(map);
   list.forEach(p => {
     p.mode = p.cfg?.mode || ((p.modes.privat || 0) > (p.modes.jobb || 0) ? 'privat' : 'jobb');

@@ -57,14 +57,9 @@ export function endDay() {
   draw(); END.showModal();
 }
 
-/** Livsområde = Projekt-rad med Läge privat, sparad på det privata kontot. */
+/** Nytt ansvarsområde: en rad i Projektregistret med Typ Område. */
 export async function addArea(name) {
-  const priv = sources().find(s => s.id === 'privat');
-  if (!priv) { toast('Koppla det privata kontot först – livsområden sparas där'); return; }
-  name = name || prompt('Nytt livsområde (t.ex. Familj, Hus, Ekonomi, Hälsa, Vänner):'); if (!name) return;
-  const tag = '#' + name.trim().toUpperCase().replace(/[^0-9A-ZÅÄÖ]+/g, '-').replace(/^-|-$/g, '');
-  try { await api('saveRow', { collection: 'Projekt', values: { 'Tagg': tag, 'Namn': name.trim(), 'Läge': 'privat', 'Fas': 'Utveckling' } }, true, 'privat'); toast(`${name} tillagt – tagga uppgifter med ${tag}`); refresh(); }
-  catch (e) { toast('Kunde inte spara – ' + e.message); }
+  return import('./nyttprojekt.js').then(m => m.projektRuta({ typ: 'område', namn: name || '' }));
 }
 
 /** Läslista: #/las?u=<adress>&t=<titel> (från iPhone-genvägen "Läs senare") sparar i Tasks-listan "Läsa". */

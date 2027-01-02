@@ -8,7 +8,7 @@ import { S, api, refresh, eventsOnce, isShootDup, cleanTitle, statusOf, statuses
 import { toggleDone, reopenTask } from './ui.js';
 import { taskHoursOf } from './plan.js';
 import { dagord, proj, projNamn, kl, tim, antal } from './mob/bas.js';
-import { oppna, spara, satt, skapa, taBort, dagen, andra, sortera, pagaende, personOf, poang, foreslaDag, find, statusId, produktioner } from './mob/data.js';
+import { oppna, spara, satt, skapa, taBort, dagen, andra, sortera, pagaende, personOf, poang, foreslaDag, find, statusId, registret } from './mob/data.js';
 
 const priv = x => x.mode === 'privat' || x._src === 'privat';
 const rubrik = t => cleanTitle(t.title);
@@ -122,7 +122,7 @@ export function tips(vy = '', args = []) {
   if (a.nu.length > 1) lagg(vy === 'uppgifter' ? 65 : 55, { id: 'folj', text: `${a.nu.length} saker ska följas upp i dag. Jag kan skriva påminnelserna åt dig.`, knapp: 'Skriv utkast', fraga: `Skriv en kort, vänlig påminnelse per person för det här, som utkast jag kan skicka: ${a.nu.slice(0, 5).map(t => `${rubrik(t)}${personOf(t) ? ' (' + personOf(t).name + ')' : ''}`).join('; ')}` });
   const so = sortera(); if (so.length >= 5) lagg(vy === 'uppgifter' || vy === 'inkorg' ? 60 : 40, { id: 'sortera', text: `${so.length} uppgifter saknar status eller dag. Jag kan föreslå en för varje.`, knapp: 'Föreslå', fraga: `Dessa uppgifter saknar status eller dag: ${so.slice(0, 8).map(rubrik).join('; ')}. Föreslå status och en rimlig dag för var och en, som ändringar jag kan godkänna. Säg också om någon bör strykas.` });
   const tag = vy === 'projekt' && args[0] ? args[0] : '';
-  const utan = (tag ? [{ tag, ...(cfgProject(tag) || {}) }] : produktioner()).find(p => !oppna().some(t => proj(t) === p.tag && /^(nasta|pagar)$/.test(statusId(t))));
+  const utan = (tag ? [{ tag, ...(cfgProject(tag) || {}) }] : registret().filter(p => p.typ !== 'område')).find(p => !oppna().some(t => proj(t) === p.tag && /^(nasta|pagar)$/.test(statusId(t))));
   if (utan) lagg(tag ? 92 : vy === 'uppgifter' ? 45 : 30, { id: 'steg' + utan.tag, text: `${projNamn(utan.tag)} har inget nästa steg.`, knapp: 'Föreslå ett', fraga: `Vad är rimliga nästa steg i ${projNamn(utan.tag)}? Föreslå högst tre uppgifter med datum.` });
   // En ledig lucka i kalendern för det viktigaste.
   if (vy === 'kalender' || vy === 'idag') { const l = lucka(args[1]), t = [...d.valt].sort((x, y) => poang(y) - poang(x))[0];

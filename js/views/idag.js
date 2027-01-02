@@ -128,7 +128,7 @@ function projCards() {
       ${prog != null ? `<div class="pc-bar"><i style="width:${Math.round(prog * 100)}%"></i></div>` : ''}
       <div class="pc-m"><span>${open} ${open === 1 ? 'uppgift' : 'uppgifter'}</span>${ms ? `<span>${esc(ms.name)} · ${esc(shortDate(ms.date))}</span>` : ''}</div></a>`;
   };
-  const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Nytt område</button>` : `<a class="pc pc-add" href="#/mall">${icon('plus', 16)} Nytt projekt</a>`;
+  const add = priv ? `<button class="pc pc-add" data-addarea>${icon('plus', 16)} Ny area</button>` : `<button class="pc pc-add" data-newproject>${icon('plus', 16)} Nytt projekt</button>`;
   return { html: ps.map(card).join('') + (ps.length ? '' : add), n: ps.length, priv };
 }
 function upcoming() {
@@ -187,7 +187,7 @@ export function render(el) {
   const privOn = modeCls('privat') !== null;
   const mf = followUpHtml(), mob = isMob();
   const mac = !mob && !telefon(), dold = id => { const x = bLayout()[id]; return !!(x?.h ?? (x?.o != null ? false : mobDefault(id).h)); };
-  const nere = `${pc.priv ? `<div class="os-sec"><h3>Livsområden</h3><a href="#/projekt">Alla</a></div>
+  const nere = `${pc.priv ? `<div class="os-sec"><h3>Projects och Areas</h3><a href="#/projekt">Alla</a></div>
     <div class="os-proj">${pc.html}</div>` : ''}
     <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
     ${upcoming()}

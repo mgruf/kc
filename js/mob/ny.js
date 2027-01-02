@@ -10,6 +10,7 @@ import { tolka, markera, tidText } from './tolka.js';
 import { ic, fic, ring, sq, cic, quad, ava, svg, cap, dagord, kortdag, langdag, tim, blad, fraga, valj, kvitto, angra, akt, projNamn, esc, toast, ymd, parseYmd, addDays, todayStr } from './bas.js';
 import { find, delar, personOf, pkey, nara, uppfoljning, ledigt, valbaraProjekt, projektFor, listaFor, radMedStatus, spara, skapa, taBort, statusId, proj, cleanTitle, mina, oppna as oppnaUppg, pagaende } from './data.js';
 import { KI } from './ikon.js';
+import { projektRuta } from '../nyttprojekt.js';
 
 const ANDRAS = new Set(['delegerad', 'vantar']);
 const jn = (t, k) => { const v = metaLine(t, k); return /^ja/i.test(v) ? true : /^nej/i.test(v) ? false : null; };
@@ -264,7 +265,10 @@ export function valjPerson(cur, titel = 'Person') {
     box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) valt(b.dataset.i); }; rita();
   } });
 }
-export const valjProjekt = cur => { const a = valbaraProjekt(); return valj('Projekt', a.map(p => [p.tag, sq(p.tag, 14), p.name || p.tag.slice(1)]), cur || '', { tom: 'Inget projekt' }); };
+export async function valjProjekt(cur, mode = '') {
+  const v = await valj('Projekt', [['+', ic('plus', 18), 'Nytt projekt eller area'], ...valbaraProjekt().map(p => [p.tag, sq(p.tag, 14), p.name || p.tag.slice(1), p.cfg?.typ === 'område' ? 'Area' : ''])], cur || '', { tom: 'Inget projekt' });
+  return v === '+' ? projektRuta({ mode }) : v;
+}
 /** Kontexter: flera går att välja, en ny skapas direkt och hamnar i listan. Ger listan, eller undefined. */
 export function valjKontext(cur, { text = '', rensa = false } = {}) {
   const sel = [...cur], antal = {}; oppnaUppg().forEach(t => ctxOf(t).forEach(c => { const k = c.toLowerCase(); antal[k] = (antal[k] || 0) + 1; }));
