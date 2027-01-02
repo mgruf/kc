@@ -5,7 +5,7 @@
    --tc = kalenderns färg, --ti = text som går att läsa på den (inkOn i core.js). Laddas efter mac.css.
    ===================================================================== */
 :root { --kv: #FFFFFF; --kv-bd: rgba(20,20,40,.10); --kv-l: rgba(20,20,40,.075); --kv-we: #F7F8FB; --kv-nu: #F03E3E; --kv-idag: #FFF6F4; }
-:root:where(.dark) { --kv: #18181C; --kv-bd: rgba(255,255,255,.10); --kv-l: rgba(255,255,255,.07); --kv-we: #131316; --kv-nu: #FF5A52; --kv-idag: #241C1E; }
+:root:where(.dark) { --kv: #18181C; --kv-bd: rgba(255,255,255,.10); --kv-l: rgba(255,255,255,.07); --kv-we: #131316; --kv-nu: #FF5A52; --kv-idag: #1F1B1E; }
 
 @media (min-width: 900px) {
   /* ---------- rutnätet ---------- */
