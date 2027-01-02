@@ -1,7 +1,7 @@
 /* KC på Mac (och liggande iPad): Uppgifter i tre spalter som MailPro. Listorna till vänster, uppgifterna i mitten,
    dagen eller den öppna uppgiften till höger. Logiken är gemensam med telefonen (js/mob/data.js); allt som fanns förut
    (tavla, sektioner, markera flera, egna smarta listor, granska, återkommande) ligger kvar i js/views/uppgifter.js. */
-import { S, emit, esc, toast, ymd, parseYmd, addDays, monday, todayStr, statuses, statusOf, ctxOf, allContexts, tagColor, setMetaLine, metaLine, deadlineOf, deadlineTimeOf, timeOf, urlOf, mailHref, flagOf, prioOf, noteBody, inFocus, importance, urgency, blocks, quadOf, QUAD, tagHtml, dayLabel, eventsOnce, evOnDay, evColor, isShootDup, cleanName, people, firstName, DAYS, MONTHS, hhmm, deferOf, isDateTag, cfgProjects, visible, personByKey, isWorkday, joinChip } from '../core.js';
+import { S, emit, esc, inboxFor, toast, ymd, parseYmd, addDays, monday, todayStr, statuses, statusOf, ctxOf, allContexts, tagColor, setMetaLine, metaLine, deadlineOf, deadlineTimeOf, timeOf, urlOf, mailHref, flagOf, prioOf, noteBody, inFocus, importance, urgency, blocks, quadOf, QUAD, tagHtml, dayLabel, eventsOnce, evOnDay, evColor, isShootDup, cleanName, people, firstName, DAYS, MONTHS, hhmm, deferOf, isDateTag, cfgProjects, visible, personByKey, isWorkday, joinChip } from '../core.js';
 import { pref, setPref, timeBlock } from '../ui.js';
 import { taskHoursOf } from '../plan.js';
 import { recurOf, labelRule } from '../recur.js';
@@ -9,7 +9,7 @@ import { paminnOf, kortRad, tider, narText } from '../paminn.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { projektRuta } from '../nyttprojekt.js';
 import { ring, sq, cic, lic, ic, fic, ava, svg, cap, dagord, dagen_, kortdag, tim, antal, proj, projNamn, valj } from '../mob/bas.js';
-import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
+import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, arInkorg, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
 import { tidText } from '../mob/tolka.js';
 import * as U from '../views/uppgifter.js';
 
@@ -24,12 +24,13 @@ export function idagGrupper() {
   const rest = U.viewTasks({ kind: 'idag' }).filter(t => !S.done[t.id] && !med.has(t.id) && t.due <= t0 && !(t.parent && med.has(t.parent)));
   return { d, fokus: d.tre, ocksa: [...d.utanfor, ...rest], folj };
 }
-const EGNA = ['idag', 'mig', 'andra', 'kommande', 'eisenhower', 'sortera', 'ruta'];
+const EGNA = ['inkorg', 'idag', 'mig', 'andra', 'kommande', 'eisenhower', 'sortera', 'ruta'];
+export const inkorgNya = () => inkorg().nya.length;
 export const egen = v => EGNA.includes(v.kind);
 /** Uppgifterna i en av KC:s egna listor (för sök, markera alla och sammanhanget till Claude). */
 export function egnaUppgifter(v) {
   if (v.kind === 'idag') { const g = idagGrupper(); return [...g.fokus, ...g.ocksa, ...g.folj]; }
-  return v.kind === 'mig' ? mig() : v.kind === 'andra' ? andra().alla : v.kind === 'kommande' ? kommande() : v.kind === 'sortera' ? sortera() : v.kind === 'ruta' ? mina().filter(t => quadOf(t) === +v.val) : mina();
+  return v.kind === 'inkorg' ? inkorg().alla : v.kind === 'mig' ? mig() : v.kind === 'andra' ? andra().alla : v.kind === 'kommande' ? kommande() : v.kind === 'sortera' ? sortera() : v.kind === 'ruta' ? mina().filter(t => quadOf(t) === +v.val) : mina();
 }
 /** [{ h, l, hot, knapp, o }]: rubrik, uppgifter och hur raden visas. */
 function grupper(v) {
@@ -48,11 +49,12 @@ function grupper(v) {
     kommande().forEach(t => { const d = dagFor(t), k = d < v1 ? cap(dagord(d)) : d < v2 ? 'Nästa vecka' : 'Senare'; if (!m.has(k)) m.set(k, { h: k, l: [] }); m.get(k).l.push(t); });
     return [...m.values()];
   }
+  if (v.kind === 'inkorg') { const i = inkorg(); return [{ h: 'Att ge en plats', l: i.nya }, { h: 'Har redan status eller dag', l: i.ovr }]; }
   if (v.kind === 'sortera') { const s = sortera(); return [{ h: 'Saknar status', l: s.filter(t => !statusId(t)) }, { h: 'Nästa, men utan dag', l: s.filter(t => statusId(t)) }]; }
   if (v.kind === 'ruta') return [{ h: '', l: egnaUppgifter(v).sort((a, b) => poang(b) - poang(a)) }];
   return [];
 }
-const TOMT = { idag: 'Inget för i dag. Sortera några uppgifter, så föreslår KC tre att börja med.', mig: 'Ingen väntar på dig. Uppgifter med en person, kontexterna Svara och Beslut och det som blockerar någon samlas här.', andra: 'Du väntar inte på någon.', kommande: 'Inget planerat framåt.', sortera: 'Allt har en plats.', ruta: 'Inget här.' };
+const TOMT = { inkorg: 'Inkorgen är tom. Det du skriver ner utan status och dag hamnar här.', idag: 'Inget för i dag. Sortera några uppgifter, så föreslår KC tre att börja med.', mig: 'Ingen väntar på dig. Uppgifter med en person, kontexterna Svara och Beslut och det som blockerar någon samlas här.', andra: 'Du väntar inte på någon.', kommande: 'Inget planerat framåt.', sortera: 'Allt har en plats.', ruta: 'Inget här.' };
 
 /** Mitten för KC:s egna listor. q filtrerar på text. row ritar en rad och håller ordningen för piltangenterna. */
 export function egenLista(v, sok, row) {
@@ -116,10 +118,11 @@ export function nav(v) {
   const folk = [...m.values()].sort((a, b) => b.n - a.n || a.p.name.localeCompare(b.p.name, 'sv')), ctxn = {}; alla.forEach(t => ctxOf(t).forEach(c => { const k = c.toLowerCase(); ctxn[k] = (ctxn[k] || 0) + 1; }));
   const isP = p => v.kind === 'person' && (String(p.email || p.name).toLowerCase() === String(v.val).toLowerCase() || (personByKey(v.val)?.key && pkey(p) === personByKey(v.val).key));
   const MER = [['alla', 'lista', 'Alla uppgifter'], ['projekt', 'proj', 'Tavla per projekt'], ['planerade', 'vecka', 'Allt med datum'], ['vecka', 'vecka', 'Den här veckan'], ['forsenade', 'kryss', 'Försenade'], ['flaggade', 'lank', 'Flaggade'], ['utandatum', 'minus', 'Utan datum'], ['senare', 'down', 'Visas senare'], ['granska', 'lasa', 'Granska projekten'], ['klart', 'bock', 'Avklarade']].filter(([k]) => !hid.includes(k) || v.raw === k);
-  const googl = U.lists().filter(l => !U.isConsume(l)), iMer = MER.some(([k]) => k === v.raw) || v.kind === 'lista' && !fasta.some(l => l.id === v.val);
+  const inb = inboxFor(), googl = U.lists().filter(l => !U.isConsume(l) && !arInkorg(l.title)), iMer = MER.some(([k]) => k === v.raw) || v.kind === 'lista' && !arInkorg(U.viewTitle(v)) && !fasta.some(l => l.id === v.val);
   const antalI = k => k === 'klart' || k === 'alla' || k === 'projekt' ? 0 : k === 'granska' ? U.reviewDue().length : U.viewTasks(U.parseView(k)).filter(t => !S.done[t.id]).length;
   const lrad = l => r('lista:' + l.id, `<i class="mk-d" style="background:${U.listColor(l)}"></i>`, cleanName(l.title), alla.filter(t => t.listId === l.id).length, `data-droplist="${esc(l.id)}" data-src="${esc(l._src)}"`);
   return `<nav class="mk-nav" aria-label="Listor" data-rulla="nav">
+    ${r('inkorg', `<i class="c-ink">${lic('inkorg', '', 19)}</i>`, 'Inkorg', inkorg().nya.length, inb ? `data-droplist="${esc(inb.id)}" data-src="${esc(inb._src)}"` : '', v.kind === 'lista' && arInkorg(U.viewTitle(v)) ? 'on' : '')}
     ${r('idag', `<i class="c-sol">${ic('sol', 19, 2)}</i>`, 'I dag', g.fokus.length + g.ocksa.length + g.folj.length, 'data-dropdag="idag"')}
     ${r('mig', `<i class="c-mig">${lic('mig', '', 19)}</i>`, 'Andra väntar på mig', mig().length)}
     ${r('andra', `<i class="c-andra">${lic('andra', '', 19)}</i>`, 'Jag väntar på andra', andra().alla.length)}
@@ -235,7 +238,7 @@ export function bind(el, v, { oppen } = {}) {
   el.querySelectorAll('[data-nyproj]').forEach(b => b.onclick = async () => { const g = await projektRuta({ typ: b.dataset.nyproj }); if (g) location.hash = '#/uppgifter/' + A('tagg:' + g.slice(1)); });
   el.querySelector('[data-mkmer]')?.addEventListener('toggle', e => setPref('t2_fler', e.target.open));
   el.querySelector('[data-xfler]')?.addEventListener('toggle', e => setPref('mk_fler', e.target.open));
-  el.querySelectorAll('[data-mkkort]').forEach(b => b.onclick = () => openTaskDeck(v.kind === 'lista' ? U.viewTasks(v) : sortera()));
+  el.querySelectorAll('[data-mkkort]').forEach(b => b.onclick = () => openTaskDeck(v.kind === 'inkorg' ? inkorg().nya : v.kind === 'lista' ? U.viewTasks(v) : sortera()));
   // ---------- dagen ----------
   const boka = async (id, kl) => { const t = find(id); if (t) await timeBlock(t, todayStr(), kl, Math.round(Math.max(.25, taskHoursOf(t)) * 60)); };
   el.querySelectorAll('[data-laggin]').forEach(b => b.onclick = () => boka(b.dataset.laggin, b.dataset.kl));
