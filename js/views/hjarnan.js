@@ -1,5 +1,5 @@
 /* ANDRA HJÄRNAN – PARA (Tiago Forte): allt ordnat efter hur nära handling det är.
-   Projekt (har ett slut), Områden (pågår hela tiden), Resurser (bra att ha), Arkiv (vilande).
+   Projects (har ett slut), Areas (pågår hela tiden), Resources (bra att ha), Archive (vilande).
    Bygger på det som redan finns: projekten, livsområdena, samlingarna och mapparna i Apple Notes. */
 import { S, esc, emit, projects, activeProjects, isArchived, notes, cleanName, tagColor, relTime, visible, modeCls } from '../core.js';
 import { head, setPref } from '../ui.js';
@@ -43,6 +43,6 @@ export function render(el) {
       ${col('r', 'Resources', 'bra att ha: ämnen och referenser', 'table', full.length + rf.length, grp('', rf.map(fRow)) + grp('Samlingar', full.map(cRow)), emptyC.length ? `<div class="hj-emptyc"><span>Tomma samlingar</span>${emptyC.map(c => `<a href="#/samling/${encodeURIComponent(c.name)}">${esc(cleanName(c.name))}</a>`).join('')}</div>` : '')}
       ${col('x', 'Archive', 'vilande och avslutat', 'template', arch.length + xf.length, grp('', arch.map(pRow)) + grp('Notes-mappar', xf.map(fRow)))}
     </div>`;
-  el.querySelectorAll('[data-hjf]').forEach(b => b.onclick = e => { e.preventDefault(); setPref('n_folder', b.dataset.hjf); setPref('n_q', ''); location.hash = '#/anteckningar'; });
+  el.querySelectorAll('[data-hjf]').forEach(b => b.onclick = e => { e.preventDefault(); setPref('kn_folder', 'apple:' + b.dataset.hjf); setPref('kn_mview', 'list'); setPref('kn_q', ''); location.hash = '#/anteckningar'; });
 }
 export function context() { return 'Min andra hjärna ordnad enligt PARA: Projects, Areas, Resources och Archive.'; }

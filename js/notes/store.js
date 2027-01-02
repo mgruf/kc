@@ -18,7 +18,7 @@ export function kcNotes() {
     const k = 'list_' + s.id, l = live[k] || (live[k] = { t: 0 });
     if (!l.loading && Date.now() - l.t > 60e3) {
       l.loading = true;
-      api('notesList', {}, false, s.id).then(r => { put(k, r); l.err = ''; }).catch(e => { l.err = String(e.message || e); })
+      api('notesList', {}, false, s.id).then(r => { put(k, r); l.err = ''; const nf = get('newfolders_' + s.id, []), kvar = nf.filter(x => !(r.folders || []).includes(x)); if (kvar.length !== nf.length) put('newfolders_' + s.id, kvar); }).catch(e => { l.err = String(e.message || e); })
         .finally(() => { l.loading = false; l.t = Date.now(); emit('render'); });
     }
     const r = get(k, null);
@@ -146,6 +146,15 @@ export async function newFolder(src, name) {
   emit('render');
   try { await api('noteFolder', { name, op: 'create' }, true, src); } catch (e) { toast('Kunde inte skapa mappen – ' + e.message); }
 }
+/** Byt namn på eller ta bort en mapp. Drive ändras först, så att inget ser klart ut som inte är det. */
+function folderLocal(src, from, to) {
+  const l = get('list_' + src, null); if (l) put('list_' + src, { ...l, folders: [...new Set((l.folders || []).map(x => x === from ? to : x).filter(Boolean))], notes: l.notes.map(n => n.folder === from ? { ...n, folder: to } : n) });
+  put('newfolders_' + src, get('newfolders_' + src, []).map(x => x === from ? to : x).filter(Boolean));
+  const d = get('dirty', {}); Object.values(d).forEach(x => { if (x.src === src && x.folder === from) x.folder = to; }); put('dirty', d);
+  refreshList();
+}
+export async function renameFolder(src, from, to) { await api('noteFolder', { name: from, op: 'rename', to }, true, src); folderLocal(src, from, to); }
+export async function removeFolder(src, name) { await api('noteFolder', { name, op: 'delete' }, true, src); folderLocal(src, name, ''); }
 export async function searchText(q) {
   const ids = new Set();
   await Promise.all(noteSources().map(s => api('notesSearch', { q }, false, s.id).then(r => (r.ids || []).forEach(i => ids.add(i))).catch(() => {})));

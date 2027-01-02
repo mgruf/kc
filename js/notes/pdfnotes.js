@@ -99,7 +99,7 @@ export function open(o) {
     <div class="pv-pop" data-pop hidden></div>`;
   document.body.appendChild(ov); document.documentElement.classList.add('pv-open');
   const $ = s => ov.querySelector(s), pagesEl = $('[data-pages]'), side = $('[data-sidebar]'), pop = $('[data-pop]'), selm = $('[data-selmenu]'), pill = $('[data-pill]');
-  ov.classList.toggle('side', T.side);
+  ov.classList.toggle('pv-oppen', T.side);
   const toast = m => o.toast?.(m);
 
   // ---------- spara, ångra ----------
@@ -178,7 +178,7 @@ export function open(o) {
   };
   ov.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
   ov.dataset.tool = 'read';
-  $('[data-side]').onclick = () => { T.side = !T.side; ov.classList.toggle('side', T.side); };
+  $('[data-side]').onclick = () => { T.side = !T.side; ov.classList.toggle('pv-oppen', T.side); };
   const find = () => { ov.classList.add('find'); $('[data-q]').focus(); };
   $('[data-find]').onclick = () => { if (ov.classList.contains('find')) { ov.classList.remove('find'); $('[data-q]').value = ''; $('[data-q]').oninput(); } else find(); };
   const copy = t => { const done = () => toast('Kopierat'); (navigator.clipboard?.writeText(t) || Promise.reject()).then(done, () => { const x = document.createElement('textarea'); x.value = t; ov.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); done(); }); };
@@ -292,7 +292,7 @@ export function open(o) {
     pill.innerHTML = `s. <b>${p.i}</b> / ${pages.length}${sc ? ` · sc <b>${esc(sc)}</b>` : ''}`; pill.hidden = false; pill.classList.add('on');
     clearTimeout(pillT); pillT = setTimeout(() => pill.classList.remove('on'), 1600);
   }, { passive: true });
-  pill.onclick = () => { T.side = true; T.tab = 'scenes'; ov.classList.add('side'); paintSide(); };
+  pill.onclick = () => { T.side = true; T.tab = 'scenes'; ov.classList.add('pv-oppen'); paintSide(); };
   const goTo = (pi, y = 0) => { keep = performance.now() + 900; goTo2(pi, y); };
   const goTo2 = (pi, y) => { const p = pages[pi - 1]; if (!p) return; const h = pagesEl.getBoundingClientRect(), r = p.el.getBoundingClientRect(); pagesEl.scrollTo({ top: pagesEl.scrollTop + r.top - h.top + y * r.height - 70, behavior: 'smooth' }); };
 
@@ -513,7 +513,7 @@ export function open(o) {
       const n = hits.length;
       body += `<div class="pv-sh">${read ? '' : 'Söker … '}${n} ${n === 1 ? 'träff' : 'träffar'}</div>${hits.slice(0, 200).map((h, i) => `<button class="pv-si" data-hit="${i}"><b>s. ${h.p}${h.sc ? ` · sc ${esc(h.sc)}` : ''}</b><span>${h.ctx}</span></button>`).join('')}`;
       side.innerHTML = body;
-      side.querySelectorAll('[data-hit]').forEach(b => b.onclick = () => { T.hit = +b.dataset.hit - 1; showHit(1); if (!wide()) { T.side = false; ov.classList.remove('side'); } });
+      side.querySelectorAll('[data-hit]').forEach(b => b.onclick = () => { T.hit = +b.dataset.hit - 1; showHit(1); if (!wide()) { T.side = false; ov.classList.remove('pv-oppen'); } });
       return;
     }
     if (T.tab === 'notes') {
@@ -540,7 +540,7 @@ export function open(o) {
       const a = data.ann.find(x => x.id === b.dataset.id);
       goTo(+b.dataset.go, a ? Math.max(0, (a.y ?? 0) - 0.08) : +(b.dataset.y || 0));
       if (a) setTimeout(() => { if (!gone) showPop(a); }, phone() ? 350 : 500);
-      if (!wide()) { T.side = false; ov.classList.remove('side'); }
+      if (!wide()) { T.side = false; ov.classList.remove('pv-oppen'); }
     });
   }
   // ---------- sök ----------
@@ -557,7 +557,7 @@ export function open(o) {
     qn.textContent = `${T.hit + 1}/${hits.length}`; paintSels();
     goTo(h.p, Math.max(0, h.y - 0.12)); setTimeout(paintSels, 500);
   };
-  qi.oninput = () => { clearTimeout(qi._t); qi._t = setTimeout(() => { T.q = qi.value.trim(); if (T.q && !T.side && wide()) { T.side = true; ov.classList.add('side'); } search(); }, 200); };
+  qi.oninput = () => { clearTimeout(qi._t); qi._t = setTimeout(() => { T.q = qi.value.trim(); if (T.q && !T.side && wide()) { T.side = true; ov.classList.add('pv-oppen'); } search(); }, 200); };
   qi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); showHit(e.shiftKey ? -1 : 1); } };
   $('[data-qp]').onclick = e => { e.preventDefault(); showHit(-1); };
   $('[data-qnx]').onclick = e => { e.preventDefault(); showHit(1); };
@@ -665,7 +665,7 @@ export function open(o) {
     (data.prev ||= []).push({ file: data.file, name: data.name, at: new Date().toISOString().slice(0, 10) });
     data.file = file.id; data.name = file.name;
     $('[data-ttl]').textContent = file.name.replace(/\.pdf$/i, '');
-    T.filt = lost ? 'lost' : 'all'; T.tab = 'notes'; if (wide()) { T.side = true; ov.classList.add('side'); }
+    T.filt = lost ? 'lost' : 'all'; T.tab = 'notes'; if (wide()) { T.side = true; ov.classList.add('pv-oppen'); }
     repaintAll(); changed(); histBtns(); save();
     toast(`${before.length - lost} av ${before.length} noter flyttade${lost ? `. ${lost} hittades inte och visas i listan` : ''}`);
   }
