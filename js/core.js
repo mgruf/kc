@@ -643,8 +643,10 @@ export const inboxFor = () => { const l = (S.data?.taskLists || []).filter(x => 
     extra inkorgar och tomma listor visas inte. cur = listan uppgiften ligger i, den är alltid med. Inget ändras i Google Tasks. */
 export function egnaListor(src = '', cur = '') {
   const inb = new Set([...new Set((S.data?.taskLists || []).map(l => l._src))].map(s => (S.data?.taskLists || []).find(l => l._src === s && /INBOX|inkorg/i.test(l.title))?.id)), fyllda = new Set((S.data?.tasks || []).map(t => t.listId));
-  return (S.data?.taskLists || []).filter(l => (!src || l._src === src) && (l.id === cur || inb.has(l.id) || !/INBOX|inkorg/i.test(l.title) && !l.waiting && !statusOfList(l.title) && (fyllda.has(l.id) || MEDIA.test(cleanName(l.title)))));
+  return (S.data?.taskLists || []).filter(l => (!src || l._src === src) && (l.id === cur || inb.has(l.id) || !/INBOX|inkorg/i.test(l.title) && !l.waiting && !statusOfList(l.title) && !arAterk(l.title) && (fyllda.has(l.id) || MEDIA.test(cleanName(l.title)))));
 }
+/** Listan Återkommande är en egen vy i KC och visas inte en gång till bland listorna. */
+export const arAterk = l => /^återkommande\b/i.test(cleanName(l || '').trim());
 const MEDIA = /^(titta|lyssna|läsa|läs|köpa)\b/i;
 /** "!fok" → den status som heter så eller börjar så (snabbtillägg). */
 export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || findStatus(q); };

@@ -114,7 +114,7 @@ export async function nySpara(fler) {
     if (!H && D.status === 'pagar' && !(await platsForFler()) || !H && D.fokus && !(await platsIFokus())) return;
     const d = D; P.text(''); nollstall('fanga'); if (fler) P.rita(); else P.stang();
     if (H) { if (!(await sparaHandelse(d))) return tillbaka(q); }
-    else { const t = await sparaNy(d, srcN()); if (!t) return tillbaka(q); toast(!d.status ? 'Sparad i Inkorg' : ['delegerad', 'vantar'].includes(d.status) ? 'Sparad i Jag väntar på andra' : d.due ? `Sparad till ${dagord(d.due)}` : 'Sparad'); }
+    else { const t = await sparaNy(d, srcN()); if (!t) return tillbaka(q); toast(!d.status ? 'Sparad i Inkorg' : ['delegerad', 'vantar'].includes(d.status) ? `Sparad i ${statuses().find(s => s.id === d.status)?.name || 'Väntar på'}` : d.due ? `Sparad till ${dagord(d.due)}` : 'Sparad'); }
   } finally { SPARAR = false; }
 }
 /** Det gick inte att spara: texten ska inte försvinna. */

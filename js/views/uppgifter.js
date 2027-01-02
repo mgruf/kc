@@ -1,6 +1,6 @@
 /* UPPGIFTER – TasksPro i KC. Google Tasks med inre sidomeny (inbyggda vyer, listor, etiketter, smarta listor),
    sektioner per lista, återkommande, kanban, snabbtillägg och avklarade. */
-import {
+import { arAterk,
   S, api, emit, on, samla, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
   metaLine, setMetaLine, statuses, statusOf, egnaListor, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, deadlineTimeOf, contactByEmail,
@@ -78,6 +78,7 @@ const BUILTIN = [
 export function parseView(arg) {
   let a = decodeURIComponent(arg || pref('t2_last', 'idag')); if (a === 'status:fokus' || a === 'status:svara') a = a.slice(7);   // de gamla statusarna
   if (a === 'status:ingen' || a === 'sortera' && isDeskU() || a.startsWith('lista:') && arInkorg((S.data?.taskLists || []).find(l => l.id === a.slice(6))?.title)) a = 'inkorg';   // utan status = inkorgen
+  if (a.startsWith('lista:') && arAterk((S.data?.taskLists || []).find(l => l.id === a.slice(6))?.title)) a = 'aterkommande';
   const i = a.indexOf(':');
   return i < 0 ? { kind: a, val: null, raw: a } : { kind: a.slice(0, i), val: a.slice(i + 1), raw: a };
 }
@@ -127,7 +128,7 @@ export function viewTasks(v) {
   const all = allOpen();
   if (v.kind === 'klart') return doneList();
   if (v.kind === 'personer' || v.kind === 'granska') return [];
-  if (v.kind !== 'idag' && MAC.egen(v)) return MAC.egnaUppgifter(v);
+  if (v.kind !== 'idag' && v.kind !== 'status' && MAC.egen(v)) return MAC.egnaUppgifter(v);
   if (v.kind === 'senare') return allOpenAll().filter(isDeferred).sort((a, b) => deferOf(a).localeCompare(deferOf(b)));
   if (v.kind === 'alla') return allOpenAll();
   if (v.kind === 'lista') return all.filter(t => t.listId === v.val);
@@ -143,7 +144,7 @@ export function viewTasks(v) {
   }
   return all.filter(t => inBuiltin(v.kind, t));
 }
-const MAC_T = { inkorg: 'Inkorg', mig: 'Andra väntar på mig', andra: 'Jag väntar på andra', kommande: 'Kommande', eisenhower: 'Eisenhower', ruta: 'Eisenhower' };
+const MAC_T = { inkorg: 'Inkorg', mig: 'Andra väntar på mig', andra: 'Följ upp', kommande: 'Kommande', aterkommande: 'Återkommande', eisenhower: 'Eisenhower', ruta: 'Eisenhower' };
 export function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'personer') return 'Personer';
@@ -786,9 +787,9 @@ function bind(el, v) {
       const raw = inp.value.trim(); if (!raw) return;
       await parser(); const r = quickParse(raw);
       const inbox = (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title) && l.mode === S.mode) || (S.data?.taskLists || []).find(l => /INBOX/i.test(l.title));
-      const list = v.kind === 'lista' ? (S.data.taskLists || []).find(l => l.id === v.val) : inbox;
+      const aterk = v.kind === 'aterkommande' && (S.data?.taskLists || []).find(l => arAterk(l.title)), list = v.kind === 'lista' ? (S.data.taskLists || []).find(l => l.id === v.val) : aterk || inbox;
       const due = r.date || (v.kind === 'idag' || r.pc.clock ? today() : '');
-      const recur = r.recur ? normRule(r.recur) : null;
+      const recur = r.recur ? normRule(r.recur) : v.kind === 'aterkommande' && !aterk ? 'varje vecka' : null;
       const want = v.kind === 'kontext' ? v.val : pref('t2_ctx', '');
       let notes = [r.pc.notes, recur ? 'Upprepa: ' + recur : ''].filter(Boolean).join('\n');
       const stw = r.status || (v.kind === 'status' && v.val !== 'ingen' ? statuses().find(s => s.id === v.val) : null) || (due || recur || r.pc.deadline ? statuses().find(s => s.id === 'nasta') : null);   // har den en dag är den bestämd
@@ -1044,7 +1045,7 @@ export function medRegel(t, rule) {
   return p;
 }
 /** Rutan kan ha stått öppen medan KC hämtade. Därför letas uppgiften upp på nytt, annars sparas regeln på en gammal kopia och skrivs över av nästa ändring. */
-async function setRecur(t0, rule) {
+export async function setRecur(t0, rule) {
   const t = findOpen(t0.id) || t0, p = medRegel(t, rule);
   if (p.notes === (t.notes || '') && !p.due) return;
   if (await spara(t, p)) toast(rule ? labelRule(rule) : 'Upprepas inte');

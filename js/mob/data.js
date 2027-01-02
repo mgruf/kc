@@ -1,6 +1,6 @@
 /* KC på telefonen: allt som räknas ut ur uppgifterna och sättet de sparas.
    Listorna: Andra väntar på mig, Jag väntar på andra, Kommande, Sortera. Dagen: fokus (högst tre), ledig tid och skälen. */
-import { isDeferred, S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, statusOfList, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
+import { isDeferred, S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, statusOfList, arAterk, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
 import { delegationOf, taskHoursOf, capSettings } from '../plan.js';
 import { recurOf } from '../recur.js';
 import { FACK, strayLink } from '../navet.js';
@@ -64,6 +64,11 @@ export const arInkorg = l => /INBOX|inkorg/i.test(l || '');
 export function inkorg() {
   const l = oppna().filter(t => !st(t)).sort((a, b) => String(b.updated).localeCompare(String(a.updated))), har = t => dagFor(t) || recurOf(t);
   return { alla: l, nya: l.filter(t => !har(t)), dag: l.filter(har).sort((a, b) => String(dagFor(a) || '9').localeCompare(dagFor(b) || '9')) };
+}
+/** Återkommande: allt som upprepas, närmast först. utan = ligger i listan Återkommande men saknar hur ofta. */
+export function aterkommande() {
+  const l = oppna(), d = t => String(dagFor(t) || '9'), med = l.filter(t => recurOf(t)).sort((a, b) => d(a).localeCompare(d(b)) || a.title.localeCompare(b.title, 'sv')), utan = l.filter(t => !recurOf(t) && arAterk(t.list));
+  return { alla: [...utan, ...med], utan, med };
 }
 export const pagaende = () => oppna().filter(t => st(t) === 'pagar');
 

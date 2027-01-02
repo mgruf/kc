@@ -9,7 +9,7 @@ import { paminnOf, kortRad, tider, narText } from '../paminn.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { projektRuta } from '../nyttprojekt.js';
 import { ring, sq, cic, lic, ic, fic, ava, svg, cap, dagord, dagen_, kortdag, tim, antal, proj, projNamn, valj } from '../mob/bas.js';
-import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, arInkorg, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
+import { find, oppna, mina, delar, personOf, pkey, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, aterkommande, arInkorg, poang, skal, dagen, spara, satt, cleanTitle, statusId, valbaraProjekt } from '../mob/data.js';
 import { tidText } from '../mob/tolka.js';
 import * as U from '../views/uppgifter.js';
 
@@ -24,12 +24,14 @@ export function idagGrupper() {
   const rest = U.viewTasks({ kind: 'idag' }).filter(t => !S.done[t.id] && !med.has(t.id) && t.due <= t0 && !(t.parent && med.has(t.parent)));
   return { d, fokus: d.tre, ocksa: [...d.utanfor, ...rest], folj };
 }
-const EGNA = ['inkorg', 'idag', 'mig', 'andra', 'kommande', 'eisenhower', 'ruta'];
-export const egen = v => EGNA.includes(v.kind);
+const EGNA = ['inkorg', 'idag', 'mig', 'andra', 'kommande', 'aterkommande', 'eisenhower', 'ruta'];
+/** Väntar på och Delegerat delas upp efter när det är dags att följa upp. */
+const folja = v => v.kind === 'status' && ANDRAS.includes(v.val);
+export const egen = v => EGNA.includes(v.kind) || folja(v);
 /** Uppgifterna i en av KC:s egna listor (för sök, markera alla och sammanhanget till Claude). */
 export function egnaUppgifter(v) {
   if (v.kind === 'idag') { const g = idagGrupper(); return [...g.fokus, ...g.ocksa, ...g.folj]; }
-  return v.kind === 'inkorg' ? inkorg().alla : v.kind === 'mig' ? mig() : v.kind === 'andra' ? andra().alla : v.kind === 'kommande' ? kommande() : v.kind === 'ruta' ? mina().filter(t => quadOf(t) === +v.val) : mina();
+  return v.kind === 'inkorg' ? inkorg().alla : v.kind === 'mig' ? mig() : v.kind === 'andra' ? andra().alla : v.kind === 'kommande' ? kommande() : v.kind === 'aterkommande' ? aterkommande().alla : v.kind === 'ruta' ? mina().filter(t => quadOf(t) === +v.val) : mina();
 }
 /** [{ h, l, hot, knapp, o }]: rubrik, uppgifter och hur raden visas. */
 function grupper(v) {
@@ -42,7 +44,8 @@ function grupper(v) {
     const m = new Map(); mig().sort((a, b) => poang(b) - poang(a)).forEach(t => { const p = personOf(t), k = pkey(p); if (!m.has(k)) m.set(k, { h: p ? p.name : 'Utan person', l: [] }); m.get(k).l.push(t); });
     return [...m.values()];
   }
-  if (v.kind === 'andra') { const a = andra(); return [{ h: 'Följ upp i dag', l: a.nu, o: { folj: true } }, { h: 'Senare', l: a.sen, o: { folj: true } }, { h: 'Utan dag för uppföljning', l: a.utan, o: { folj: true }, knapp: a.utan.length > 1 ? '<button type="button" class="mk-b liten" data-m="u-sprid">Sprid ut dem</button>' : '' }]; }
+  if (v.kind === 'aterkommande') { const a = aterkommande(); return [{ h: 'Välj hur ofta', l: a.utan }, { h: a.utan.length ? 'Upprepas' : '', l: a.med }]; }
+  if (v.kind === 'andra' || folja(v)) { const a = folja(v) ? andra(U.viewTasks(v).filter(t => !S.done[t.id])) : andra(); return [{ h: 'Följ upp i dag', l: a.nu, o: { folj: true } }, { h: 'Senare', l: a.sen, o: { folj: true } }, { h: 'Utan dag för uppföljning', l: a.utan, o: { folj: true }, knapp: a.utan.length > 1 ? `<button type="button" class="mk-b liten" data-m="u-sprid" data-s="${esc(folja(v) ? v.val : '')}">Sprid ut dem</button>` : '' }]; }
   if (v.kind === 'kommande') {
     const v1 = ymd(addDays(monday(nu()), 7)), v2 = ymd(addDays(monday(nu()), 14)), m = new Map();
     kommande().forEach(t => { const d = dagFor(t), k = d < v1 ? cap(dagord(d)) : d < v2 ? 'Nästa vecka' : 'Senare'; if (!m.has(k)) m.set(k, { h: k, l: [] }); m.get(k).l.push(t); });
@@ -52,7 +55,7 @@ function grupper(v) {
   if (v.kind === 'ruta') return [{ h: '', l: egnaUppgifter(v).sort((a, b) => poang(b) - poang(a)) }];
   return [];
 }
-const TOMT = { inkorg: 'Inkorgen är tom. Det du skriver ner utan status hamnar här.', idag: 'Inget för i dag. Ge något i Inkorgen en status, så föreslår KC tre att börja med.', mig: 'Ingen väntar på dig. Uppgifter med en person, kontexterna Svara och Beslut och det som blockerar någon samlas här.', andra: 'Du väntar inte på någon.', kommande: 'Inget planerat framåt.', ruta: 'Inget här.' };
+const TOMT = { inkorg: 'Inkorgen är tom. Det du skriver ner utan status hamnar här.', idag: 'Inget för i dag. Ge något i Inkorgen en status, så föreslår KC tre att börja med.', mig: 'Ingen väntar på dig. Uppgifter med en person, kontexterna Svara och Beslut och det som blockerar någon samlas här.', andra: 'Du väntar inte på någon.', status: 'Inget här. Du väntar inte på någon.', aterkommande: 'Inget som upprepas. Skriv en uppgift här nere och välj hur ofta.', kommande: 'Inget planerat framåt.', ruta: 'Inget här.' };
 
 /** Mitten för KC:s egna listor. q filtrerar på text. row ritar en rad och håller ordningen för piltangenterna. */
 export function egenLista(v, sok, row) {
@@ -72,7 +75,7 @@ const klarRing = svg('<circle cx="12" cy="12" r="10" fill="currentColor"/><path 
 function under(t, o) {
   if (o.done) return { txt: cleanName(t.list || '') };
   const s = skal(t), c = uppfoljning(t), p = personOf(t);
-  if (o.folj) { const d = Math.max(0, Math.round((nu() - new Date(t.updated)) / 864e5)); return { txt: [statusId(t) === 'delegerad' ? `Delegerat${p ? ' till ' + p.name : ''}` : p ? `Väntar på ${p.name}` : 'Väntar på svar', o.vy === 'andra' && c && c > todayStr() ? 'följ upp ' + dagen_(c) : d ? antal(d, 'dag', 'dagar') : ''].filter(Boolean).join(', ') }; }
+  if (o.folj) { const d = Math.max(0, Math.round((nu() - new Date(t.updated)) / 864e5)); return { txt: [statusId(t) === 'delegerad' ? `Delegerat${p ? ' till ' + p.name : ''}` : p ? `Väntar på ${p.name}` : 'Väntar på svar', (o.vy === 'andra' || o.vy === 'status') && c && c > todayStr() ? 'följ upp ' + dagen_(c) : d ? antal(d, 'dag', 'dagar') : ''].filter(Boolean).join(', ') }; }
   if (o.vy !== 'idag' && /^(Planerad|Gäller|Återkommer) /.test(s.txt)) s.txt = '';
   if (s.txt) return s;
   if (ANDRAS.includes(statusId(t))) return { txt: c ? `Följ upp ${dagen_(c)}` : 'Saknar dag för uppföljning' };
@@ -86,12 +89,13 @@ export function rad(t, o = {}, st = {}) {
   const dag = o.tid ? (metaLine(t, 'Tid') ? tim(taskHoursOf(t)) : '') : done ? (t.completed ? dayLabel(String(t.completed).slice(0, 10)) : '') : t.due ? dayLabel(t.due) : '', klock = done ? '' : timeOf(t);
   if (o.board) return `<div class="mkr mkb item task ${st.sel ? 'sel' : ''} ${st.ms ? 'msel' : ''} ${st.open ? 'open' : ''}" data-task="${esc(t.id)}" ${rec ? 'data-recur="1"' : ''} draggable="true"><button type="button" class="check" aria-label="Bocka av">${done ? klarRing : ring(statusId(t), 21)}</button><div class="main"><div class="title"><span class="tt" data-tt>${esc(cleanTitle(t.title))}</span></div>${u.txt ? `<div class="mkr-u ${u.hot ? 'hot' : ''}">${esc(u.txt)}</div>` : ''}<div class="mkb-f">${g ? `${sq(g, 10)}<span>${esc(projNamn(g))}</span>` : '<span></span>'}<span class="tdate ${!done && t.due && t.due < td ? 'hot' : ''}" data-due>${esc([dag, klock].filter(Boolean).join(' '))}</span>${p ? `<span class="mkr-a" title="${esc(p.name)}">${ava(p, 22)}</span>` : ''}</div></div><button type="button" class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button></div>`;
   const ink = o.vy === 'inkorg' && !done ? `<div class="mkr-st" role="group" aria-label="Välj status">${statuses().map(s => `<button type="button" data-m="u-status" data-id="${esc(t.id)}" data-s="${esc(s.id)}" title="${esc(s.name)}${s.hint ? ': ' + esc(s.hint) : ''}" aria-label="${esc(s.name)}">${ring(s.id, 19)}</button>`).join('')}</div>` : '';
+  const ofta = o.vy === 'aterkommande' && !done ? `<button type="button" class="mk-b liten mkr-o" data-m="u-hurofta" data-id="${esc(t.id)}">${rec ? esc(cap(labelRule(rec))) : 'Hur ofta?'}</button>` : '';
   const mh = mailHref(t), url = urlOf(t) || (t.links || []).find(x => x.type !== 'email')?.link, pr = prioOf(t);
   return `<div class="mkr item task ${done ? 'done' : ''} ${t.pending ? 'pending' : ''} ${o.child ? 'child' : ''} ${o.kort ? 'kort' : ''} ${st.sel ? 'sel' : ''} ${st.ms ? 'msel' : ''} ${st.open ? 'open' : ''}" data-task="${esc(t.id)}" ${o.done ? 'data-isdone="1"' : ''} ${rec ? 'data-recur="1"' : ''} draggable="${o.done ? 'false' : 'true'}">
     <button type="button" class="check" title="${esc(done ? 'Återöppna' : statusOf(t)?.name || 'Utan status')}" aria-label="${done ? 'Återöppna' : 'Bocka av'}">${done ? klarRing : ring(statusId(t), 21)}</button>
     ${g ? `<span class="mkr-p" title="${esc(projNamn(g))}">${sq(g, 11)}</span>` : '<span class="mkr-p"></span>'}
     <div class="main"><div class="title"><span class="tt" ${o.done ? '' : 'data-tt'}>${esc(cleanTitle(t.title))}</span>${pr ? `<b class="mkr-pr" title="Prioritet">${'!'.repeat(pr)}</b>` : ''}${flagOf(t) ? `<i class="mkr-f" title="Flaggad">${fic('deadline', 15)}</i>` : ''}${rec ? `<i title="${esc(labelRule(rec))}">${fic('upprepa', 15)}</i>` : ''}${barn ? `<i title="${antal(barn, 'steg kvar', 'steg kvar')}">${ic('lista', 15)}${barn}</i>` : ''}${mh ? `<a href="${esc(mh)}" title="Öppna mejlet">${svg('<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 8l8 6 8-6"/>', 15)}</a>` : ''}${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="Öppna länken">${fic('bilaga', 15)}</a>` : ''}${fler.length ? `<span class="tags">${tagHtml(fler)}</span>` : ''}</div>${u.txt && !o.kort ? `<div class="mkr-u ${u.hot ? 'hot' : ''}">${esc(u.txt)}</div>` : ''}</div>
-    ${ink}${p ? `<span class="mkr-a" title="${esc(p.name)}">${ava(p, 26)}</span>` : ''}
+    ${ink}${ofta}${p ? `<span class="mkr-a" title="${esc(p.name)}">${ava(p, 26)}</span>` : ''}
     <div class="meta"><span class="tdate ${!done && !o.tid && t.due && t.due < td ? 'hot' : ''} ${dag || klock ? '' : 'ghost'}" ${done || o.tid ? '' : 'data-due'}>${esc([dag, klock].filter(Boolean).join(' ')) || (done || o.tid ? '' : 'Dag')}</span>${o.done ? '' : `<button type="button" class="more" data-tmenu="${esc(t.id)}" aria-label="Mer">⋯</button>`}</div></div>`;
 }
 
@@ -124,8 +128,8 @@ export function nav(v) {
     ${r('inkorg', `<i class="c-ink">${lic('inkorg', '', 19)}</i>`, 'Inkorg', inkorg().alla.length, 'data-dropstatus="" title="Allt som saknar status"')}
     ${r('idag', `<i class="c-sol">${ic('sol', 19, 2)}</i>`, 'I dag', g.fokus.length + g.ocksa.length + g.folj.length, 'data-dropdag="idag"')}
     ${r('mig', `<i class="c-mig">${lic('mig', '', 19)}</i>`, 'Andra väntar på mig', mig().length)}
-    ${r('andra', `<i class="c-andra">${lic('andra', '', 19)}</i>`, 'Jag väntar på andra', andra().alla.length)}
     ${r('kommande', `<i class="c-kom">${lic('kommande', '', 19)}</i>`, 'Kommande', kommande().length)}
+    ${r('aterkommande', `<i class="c-ater">${lic('aterkommande', '', 19)}</i>`, 'Återkommande', aterkommande().alla.length)}
     ${r('eisenhower', `<i class="c-ei">${lic('eisenhower', '', 19)}</i>`, 'Eisenhower', 0, '', v.kind === 'ruta' ? 'on' : '')}
     ${smart.length || fasta.length ? H('Egna listor', plus('data-newsmart', 'Ny smart lista')) + smart.map(s => r('smart:' + s.id, `<i style="color:${esc(s.color || 'var(--ink-3)')}">${lic(s.icon || 'tag', '', 18)}</i>`, s.name, U.viewTasks({ kind: 'smart', val: s.id }).length)).join('') + fasta.map(lrad).join('') : ''}
     ${H('Status', kug('data-tptiles'))}${statuses().map(s => r('status:' + s.id, ring(s.id, 19), s.name, per[s.id] || 0, `data-dropstatus="${esc(s.id)}" title="${esc(s.hint || '')}"`)).join('')}

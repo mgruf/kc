@@ -107,7 +107,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
         ${t ? rd('boka', `<i class="m-fi">${ic('vecka', 20)}</i>`, 'Boka tid i kalendern') + (mail ? rd('mejl', `<i class="m-fi">${svg(KI.kuvert, 20)}</i>`, 'Öppna mejlet') : '') + rd('claude', `<i class="m-fi">${ic('claude', 20)}</i>`, 'Fråga Claude om den') : ''}</div>
         ${t ? `<button type="button" class="m-btn n-bort" data-g="bort">Ta bort uppgiften</button>` : ''}`;
     };
-    const andrasText = () => { const c = D.check || ymd(addWorkdays(new Date(), 3)); return `<p class="m-txt">Den syns i Jag väntar på andra. ${cap(dagord(c) === 'i dag' ? 'i dag' : /^\d/.test(dagord(c)) ? 'den ' + dagord(c) : (dagord(c).startsWith('i ') ? '' : 'på ') + dagord(c))} kommer den upp i Idag.</p>`; };
+    const andrasText = () => { const c = D.check || ymd(addWorkdays(new Date(), 3)); return `<p class="m-txt">Den syns under ${esc(statuses().find(s => s.id === D.status)?.name || 'Väntar på')}. ${cap(dagord(c) === 'i dag' ? 'i dag' : /^\d/.test(dagord(c)) ? 'den ' + dagord(c) : (dagord(c).startsWith('i ') ? '' : 'på ') + dagord(c))} kommer den upp i Idag.</p>`; };
     const falt = () => {
       const a = ANDRAS.has(D.status);
       return `<div class="m-lab">Status</div>${statusar()}${D.status ? '' : '<p class="m-txt n-ink">Ligger i Inkorgen tills du väljer en status.</p>'}
@@ -176,7 +176,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       d.klar('sparad');
       if (ny) {
         sparaNy(D, src);
-        kvitto(!D.status ? 'Sparad i Inkorg' : ANDRAS.has(D.status) ? 'Sparad i Jag väntar på andra' : D.due ? `Sparad till ${dagord(D.due)}` : 'Sparad');
+        kvitto(!D.status ? 'Sparad i Inkorg' : ANDRAS.has(D.status) ? `Sparad i ${statuses().find(s => s.id === D.status)?.name || 'Väntar på'}` : D.due ? `Sparad till ${dagord(D.due)}` : 'Sparad');
       } else if (andrad()) {
         const nu = find(t.id) || t, notes = rader(nu.notes, D, D0, nu), title = rubrik(D), P = {};
         if (title !== rubrik(D0)) P.title = title; if (notes !== nu.notes) P.notes = notes; if (D.due !== D0.due) P.due = D.due;
