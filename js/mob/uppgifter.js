@@ -6,7 +6,7 @@ import '../recur.js';
 import { pref, setPref } from '../ui.js';
 import { viewTasks, viewTitle, cfg, reopen, lists } from '../views/uppgifter.js';
 import { topp, sokB, under, seg, rub, mer, btn, ic, ring, sq, cic, lic, quad, ava, bock, akt, fraga, valj, angra, kvitto, cap, dagord, dagen_, kortdag, kl, tim, antal, proj, projNamn, esc, toast, ymd, parseYmd, addDays, todayStr } from './bas.js';
-import { find, oppna, mina, personOf, pkey, nastaMote, mig, andra, uppfoljning, dagFor, kommande, sortera, pagaende, poang, skal, ledigt, foreslaDag, dagen, produktioner, registret, projektFor, listaFor, radMedStatus, spara, satt, taBort, cleanTitle, statusId, nara, medTag } from './data.js';
+import { find, oppna, mina, personOf, pkey, nastaMote, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, pagaende, poang, skal, ledigt, foreslaDag, dagen, produktioner, registret, projektFor, listaFor, radMedStatus, spara, satt, taBort, cleanTitle, statusId, nara, medTag } from './data.js';
 import { tolka, tidText } from './tolka.js';
 import * as ny from './ny.js';
 import { projektRuta } from '../nyttprojekt.js';
@@ -53,10 +53,11 @@ let el_ = null;
 
 // ---------- Listor ----------
 function listor() {
-  const m = mig(), a = andra(), k = kommande(), e = mina(), s = sortera(), bl = m.filter(blocks).length, nd = k.map(deadlineOf).filter(Boolean).sort()[0], q0 = e.filter(t => quadOf(t) === 0).length, all = oppna();
+  const ik = inkorg(), m = mig(), a = andra(), k = kommande(), e = mina(), s = sortera(), bl = m.filter(blocks).length, nd = k.map(deadlineOf).filter(Boolean).sort()[0], q0 = e.filter(t => quadOf(t) === 0).length, all = oppna();
   const l = (n, col, namn, sub, x, href, hot) => `<a class="u-l" href="#/uppgifter/${href}">${lic(n, col)}<span><b>${namn}</b><small class="${hot ? 'rod' : ''}">${sub}</small></span><em>${x}</em>${ic('chev', 18)}</a>`;
   const egna = (cfg().smart || []).filter(x => x.visa !== false), per = id => all.filter(t => statusId(t) === id).length, cn = {}; all.forEach(t => ctxOf(t).forEach(c => cn[c.toLowerCase()] = (cn[c.toLowerCase()] || 0) + 1));
   el_.innerHTML = `<div class="mob">${huvud('listor')}<nav class="u-ls" aria-label="Listor">
+    ${l('inkorg', '#00809C', 'Inkorg', ik.nya.length ? `Senast: ${esc(cleanTitle(ik.nya[0].title))}` : 'Allt har en plats', ik.nya.length, 'inkorg')}
     ${l('mig', '#C2321C', 'Andra väntar på mig', bl ? `${bl} blockerar någon` : 'Ingen är blockerad', m.length, 'mig', !!bl)}
     ${l('andra', '#B06A00', 'Jag väntar på andra', a.nu.length ? `${a.nu.length} att påminna i dag` : 'Inget att påminna om i dag', a.alla.length, 'andra')}
     ${l('kommande', '#8A2FC4', 'Kommande', nd ? `Nästa deadline ${dagen_(nd)}` : 'Uppgifter med datum', k.length, 'kommande')}
@@ -304,7 +305,12 @@ export function forNy() {
 }
 
 // ---------- vägen ----------
-const SIDOR = { idag, listor, projekt: projektFlik, personer, mig: migSida, andra: andraSida, kommande: kommandeSida, eisenhower, sortera: () => sorteraSida(''), googlelistor, statusar: () => statusarSida(el_), kontexter: () => kontexterSida(el_) };
+function inkorgSida() {
+  const i = inkorg(), o = t => ({ sub: '', knapp: `<a class="m-btn liten" href="#/uppgifter/${A('sortera:' + t.id)}">Sortera</a>` });
+  el_.innerHTML = `<div class="mob">${under('Inkorg', i.nya.length ? antal(i.nya.length, 'uppgift', 'uppgifter') + ' att ge en plats' : 'Allt har en plats', 'uppgifter/listor', valjKnapp(i.alla))}
+    ${i.alla.length ? `${i.ovr.length ? grupp('Att ge en plats', i.nya, o) : lista(i.nya, o)}${grupp('Har redan status eller dag', i.ovr)}` : tomt(ic('inkorg', 30), 'Inkorgen är tom', 'Det du skriver ner utan status och dag hamnar här.')}</div>`;
+}
+const SIDOR = { inkorg: inkorgSida, idag, listor, projekt: projektFlik, personer, mig: migSida, andra: andraSida, kommande: kommandeSida, eisenhower, sortera: () => sorteraSida(''), googlelistor, statusar: () => statusarSida(el_), kontexter: () => kontexterSida(el_) };
 export function render(el, args) {
   el_ = el; if (!S.data) { el.innerHTML = `<div class="mob">${topp('Uppgifter')}${tomt(ic('upp', 30), 'Ingen data än', 'Koppla KC i inställningarna.')}</div>`; return; }
   let a = args[0] || pref('m_upp', 'idag'); try { a = decodeURIComponent(a); } catch {} a = ALIAS[a] || (a === 'status:fokus' ? 'idag' : a === 'status:svara' ? 'kontext:Svara' : a);

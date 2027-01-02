@@ -142,7 +142,7 @@ export function viewTasks(v) {
   }
   return all.filter(t => inBuiltin(v.kind, t));
 }
-const MAC_T = { mig: 'Andra väntar på mig', andra: 'Jag väntar på andra', kommande: 'Kommande', eisenhower: 'Eisenhower', sortera: 'Sortera', ruta: 'Eisenhower' };
+const MAC_T = { inkorg: 'Inkorg', mig: 'Andra väntar på mig', andra: 'Jag väntar på andra', kommande: 'Kommande', eisenhower: 'Eisenhower', sortera: 'Sortera', ruta: 'Eisenhower' };
 export function viewTitle(v) {
   if (v.kind === 'lista') return (S.data?.taskLists || []).find(l => l.id === v.val)?.title || 'Lista';
   if (v.kind === 'personer') return 'Personer';
@@ -242,7 +242,7 @@ function renderMac(el, args) {
   const t = OPEN && findOpen(OPEN), bred = layout === 'tavla' || v.kind === 'eisenhower' || v.kind === 'granska'; if (OPEN && !t) OPEN = null;
   const namn = v.kind === 'idag' ? 'I dag' : v.kind === 'alla' ? 'Alla uppgifter' : v.kind === 'forsenade' ? 'Försenade' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v);
   const sub = v.kind === 'idag' || v.kind === 'eisenhower' || v.kind === 'personer' || !n ? '' : v.kind === 'granska' ? `${n} att gå igenom` : v.kind === 'ruta' ? QUAD[+v.val] : `${n} ${n === 1 ? 'uppgift' : 'uppgifter'}`;
-  const ryms = v.kind === 'sortera' ? n : n && kort;
+  const ryms = v.kind === 'sortera' ? n : v.kind === 'inkorg' ? MAC.inkorgNya() : n && kort;
   const gamla = Object.fromEntries([...el.querySelectorAll('[data-rulla]')].map(x => [x.dataset.rulla, x.scrollTop])), samma = RULL.vy === v.raw;
   el.innerHTML = `<div class="mk"><div class="mk-i ${t ? 'oppen' : ''} ${bred ? 'bred' : ''} ${pref('t2_compact', false) ? 'compact' : ''}">${S.data ? MAC.nav(v) : ''}
     <section class="mk-mid" data-rulla="mid"><header class="mk-h"><h1>${esc(namn)}</h1>${sub ? `<span>${sub}</span>` : ''}${cf ? `<button type="button" class="mk-b liten" data-cf="">${esc(cf)} ×</button>` : ''}${s ? `<button type="button" class="mk-b liten" data-t2rensa>”${esc(q)}” ×</button>` : ''}<i></i>${ryms ? '<button type="button" class="mk-b liten" data-mkkort data-tptriage>Ta en i taget</button>' : ''}${v.kind === 'granska' || v.kind === 'personer' || v.kind === 'klart' ? '' : `<button type="button" class="mk-b liten tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Färdig' : 'Välj'}</button>`}${menu}</header>

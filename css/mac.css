@@ -69,7 +69,7 @@
   .mk-nav .mk-d { width: 9px !important; height: 9px; border-radius: 50%; margin: 0 5.5px; }
   .mk-fler { border: 0; background: none; padding: 4px 10px 4px 40px; font-size: 13px; color: var(--ink-3); cursor: pointer; }
   .mk-fler:hover { color: var(--ink); }
-  .c-sol { color: #E8833A; } .c-mig { color: #C2321C; } .c-andra { color: #7A5AC8; } .c-kom { color: #2F6FE0; } .c-ei { color: var(--ink-2); } .c-sort { color: #2E8B57; } .mk-gr { color: var(--ink-3); }
+  .c-ink { color: #008CAB; } .dark .c-ink { color: #4FC6E0; } .c-sol { color: #E8833A; } .c-mig { color: #C2321C; } .c-andra { color: #7A5AC8; } .c-kom { color: #2F6FE0; } .c-ei { color: var(--ink-2); } .c-sort { color: #2E8B57; } .mk-gr { color: var(--ink-3); }
   .dark .c-mig { color: #FF7A66; } .dark .c-andra { color: #B7A0F0; } .dark .c-kom { color: #7FB2FF; } .dark .c-sort { color: #6FCB98; }
   .mk-folk, .mk-ctx { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px; }
   .mk-folk a, .mk-folk button, .mk-ctx a { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 0; background: none; }
