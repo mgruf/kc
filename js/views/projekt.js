@@ -15,8 +15,9 @@ import { browse, prefixOf } from '../drive.js';
 import { manage } from './taggar.js';
 import { icon } from '../icons.js';
 import { decisionRow, bindDecisions } from '../beslut-ui.js';
+import { renderLage, lageAv, kvar } from './lage.js';
 let pedit = false;
-const TABS = [['oversikt', 'Översikt'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
+const TABS = [['oversikt', 'Översikt'], ['lage', 'Läget'], ['produktion', 'Produktion'], ['manus', 'Manus'], ['plan', 'Plan'], ['team', 'Team'], ['uppgifter', 'Uppgifter'], ['kalender', 'Kalender'], ['anteckningar', 'Anteckningar'], ['mejl', 'Mejl'], ['filer', 'Filer'], ['material', 'Material'], ['samlingar', 'Samlingar']];
 let editing = false;
 
 export function render(el, args) {
@@ -71,13 +72,16 @@ function nextMilestone(p) {
   return items[0];
 }
 
+/* Läget läser jobbkontots mejl, så det finns bara på jobbprojekt som KC känner till. */
+const harLage = p => !!p.cfg && p.mode !== 'privat' && p.cfg._src !== 'privat';
+
 // ---------- projektsidan ----------
 function page(el, p, tab, rest) {
   if (tab === 'plan' && el.querySelector(`iframe.v-plan-frame[data-key="emb/${CSS.escape(p.tag)}"]`)) return; // rita inte om planen vid bakgrundshämtning
   const c = p.cfg || {};
   const hasProd = !!(c.hasProduction || c.shoot || c.sceneSheetUrl);
-  const tabs = TABS.filter(([k]) => k !== 'produktion' || hasProd);
-  const counts = { team: safeCount(() => teamFor(p.tag).length), uppgifter: p.tasks.length, anteckningar: p.notes.length, kalender: p.events.filter(e => evDay(e) >= todayStr()).length, samlingar: p.rows.length };
+  const tabs = TABS.filter(([k]) => (k !== 'produktion' || hasProd) && (k !== 'lage' || harLage(p)));
+  const counts = { lage: kvar(lageAv(p.tag)), team: safeCount(() => teamFor(p.tag).length), uppgifter: p.tasks.length, anteckningar: p.notes.length, kalender: p.events.filter(e => evDay(e) >= todayStr()).length, samlingar: p.rows.length };
   const arch = isArchived(p.tag);
   el.style.setProperty('--pc', tagColor(p.tag));
   el.innerHTML = `<div class="crumb"><a href="#/projekt">Projekt</a>${arch ? ' · <b>Arkiverat</b>' : ''}</div>` +
@@ -95,6 +99,7 @@ function page(el, p, tab, rest) {
     await setArchived(p.tag, !arch); if (!arch) location.hash = '#/projekt';
   };
   switch (tab) {
+    case 'lage': return renderLage(box, p);
     case 'produktion': return renderProduction(box, p, rest[0] || 'oversikt', rest.slice(1));
     case 'manus': return renderScript(box, p, rest);
     case 'plan': return embedPlan(box, p.tag);
@@ -201,6 +206,7 @@ function statusStrip(p) {
     (sh?.today || sh?.next) && (() => { const d = sh.today || sh.next; return `<a class="ps-i" href="#/projekt/${encodeURIComponent(p.tag)}/produktion/dagar/${d.date}"><small>${sh.today ? 'Idag' : 'Nästa inspelningsdag'}</small><b>Dag ${d.day} · ${esc(sh.today ? (d.note || '') : dayLabel(d.date))}${!sh.today && d.note ? ' · ' + esc(d.note) : ''}</b></a>`; })(),
     next && `<span class="ps-i"><small>Nästa milstolpe</small><b>${esc(next.name)} · ${esc(dayLabel(next.date))}</b></span>`,
     `<a class="ps-i" href="#/projekt/${encodeURIComponent(p.tag)}/uppgifter"><small>Uppgifter</small><b>${open} öppna</b></a>`,
+    kvar(lageAv(p.tag)) > 0 && `<a class="ps-i" href="#/projekt/${encodeURIComponent(p.tag)}/lage"><small>Läget</small><b>${kvar(lageAv(p.tag))} väntar på dig</b></a>`,
     p.fire.length && `<a class="ps-i fire" href="#/projekt/${encodeURIComponent(p.tag)}/uppgifter"><small>Brinner</small><b>${p.fire.length}</b></a>`,
   ].filter(Boolean);
   return `<div class="pstrip">${items.join('')}</div>`;

@@ -46,7 +46,7 @@ export const S = {
 
 // ---------- API ----------
 // Skrivningar räknas, så att en hämtning som startade före ändringen aldrig får skriva över den (se refresh).
-const READ_POST = new Set(['claude', 'driveSearch', 'eventDetail', 'mailFor', 'noteGet', 'pastEvents', 'placeImages', 'templates', 'mailSearch']);
+const READ_POST = new Set(['claude', 'lage', 'driveSearch', 'eventDetail', 'mailFor', 'noteGet', 'pastEvents', 'placeImages', 'templates', 'mailSearch']);
 const writes = { n: 0, open: 0, idle: [] };
 let lediga = 5; const ko = [];   // högst fem skrivningar i taget: Google säger ifrån om många uppgifter ändras samtidigt
 const writesIdle = () => writes.open ? new Promise(r => writes.idle.push(r)) : Promise.resolve();
@@ -108,7 +108,7 @@ export function merge() {
       out.collections.push({ ...c, _src: s.id, rows: (c.rows || []).map(tag) });
     });
     Object.assign(out.summaries, d.summaries || {}); Object.assign(out.layouts, d.layouts || {}); Object.assign(out.links, d.links || {});
-    if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; }
+    if (i === 0) { out.pins = d.pins || []; out.weather = d.weather; out.generated = d.generated; out.dbUrl = d.dbUrl; out.claude = !!d.claude; out.lagen = d.lagen || {}; }
   });
   // Apple + Google samtidigt: påminnelselistor som speglar en Google Tasks-lista (samma namn) och
   // iCloud-kalendrar som också importerats till Google visas bara en gång.
