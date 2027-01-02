@@ -111,6 +111,9 @@
   .mk .mkr .title { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--ink); min-width: 0; }
   .mkr .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mk .mkr .title > :is(i, a) { color: var(--ink-4); flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; } .mkr .mkr-f { color: var(--m-rod); } .mkr-pr { color: var(--m-rod); font-size: 13px; font-weight: 700; }
   .mkr-u { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mk-ink { margin: 0 0 20px; font-size: 13.5px; line-height: 1.45; color: var(--ink-3); } .mk-upp .mk-ink { margin: -4px 0 10px; }
+  .mkr-st { flex: none; display: flex; } .mkr-st button { width: 28px; height: 32px; padding: 0; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; opacity: .55; cursor: pointer; }
+  .mkr:hover .mkr-st button, .mkr-st button:focus-visible { opacity: 1; } .mkr-st button:hover { background: var(--ctl); }
   .mkr-a { flex: none; } .mkr .meta { all: unset; flex: none; min-width: 52px; text-align: right; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; position: relative; white-space: nowrap; }
   .mkr .tdate { cursor: pointer; } .mkr .tdate.ghost { opacity: 0; } .mkr:hover .tdate.ghost { opacity: .75; }
   .mkr .more { position: absolute; right: -4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); opacity: 0; cursor: pointer; font-size: 16px; padding: 0; }

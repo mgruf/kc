@@ -1,15 +1,15 @@
 /* KC: ändra flera uppgifter på en gång. Gemensamt för Mac, iPad och telefon.
    MS är de markerade. Markeringen ligger kvar efter en ändring, så att man kan avmarkera några och fortsätta med resten.
    Varje ändring skriver bara sitt eget fält på varje uppgift, och går att ångra för alla på en gång. */
-import { S, on, samla, statuses, ctxOf, setCtxLine, setMetaLine, deadlineOf, setDeadlineLine, metaLine, quadOf, QUAD, firstName, cleanName } from './core.js';
+import { S, on, samla, statuses, ctxOf, setCtxLine, setMetaLine, deadlineOf, setDeadlineLine, metaLine, quadOf, QUAD, firstName, cleanName, egnaListor } from './core.js';
 import { toggleDone, reopenTask } from './ui.js';
 import { taskHoursOf } from './plan.js';
-import { withRule, normRule, labelRule } from './recur.js';
+import { normRule, labelRule } from './recur.js';
 import { ic, fic, ring, tim, antal, dagen_, proj, projNamn, valj, fraga, angra, kvitto, todayStr } from './mob/bas.js';
-import { find, personOf, pkey, pagaende, listaFor, radMedStatus, spara, taBort, statusId, medTag } from './mob/data.js';
+import { find, personOf, pkey, pagaende, listaFor, medDag, radMedStatus, spara, taBort, statusId, medTag } from './mob/data.js';
 import { tidText } from './mob/tolka.js';
 import * as ny from './mob/ny.js';
-import { recDlg } from './views/uppgifter.js';
+import { recDlg, medRegel } from './views/uppgifter.js';
 
 export const MS = new Set(); window.KC_MSEL = MS;   // main.js drar alla markerade på en gång
 /** En uppgift som byter lista får nytt id av Google. Markeringen följer med. */
@@ -68,7 +68,7 @@ export const GOR = {
   },
   async dag(ts) {
     const d = lika(ts, t => t.due || ''), v = await ny.valjDag('Planerat', d === OLIKA ? '' : d, { bort: d !== '' }); if (v === undefined) return;
-    return skriv(ts, t => ({ due: v, ...(v ? {} : { notes: setMetaLine(t.notes, 'Klockan', '') }) }), kv(ts.length, v ? 'Planerat ' + dagen_(v) : 'Ingen dag'));
+    return skriv(ts, t => v ? medDag(t, v) : { due: '', notes: setMetaLine(t.notes, 'Klockan', '') }, kv(ts.length, v ? 'Planerat ' + dagen_(v) : 'Ingen dag'));
   },
   async deadline(ts) {
     const d = lika(ts, t => deadlineOf(t) || ''), v = await ny.valjDag('Deadline', d === OLIKA ? '' : d, { lugn: true, bort: d !== '' }); if (v === undefined) return;
@@ -82,13 +82,13 @@ export const GOR = {
     const q = lika(ts, quadOf), v = await ny.valjRuta(ts[0], q === OLIKA ? -1 : q); if (v === undefined) return;
     return skriv(ts, t => ({ notes: setMetaLine(setMetaLine(t.notes, 'Viktig', v < 2 ? 'ja' : 'nej'), 'Brådskande', v % 2 === 0 ? 'ja' : 'nej') }), kv(ts.length, QUAD[v]));
   },
-  upprepa(ts) { recDlg(null, r => { const n = r ? normRule(r) : null; skriv(ts, t => ({ notes: withRule(t.notes, n), ...(n && !t.due ? { due: todayStr() } : {}) }), kv(ts.length, n ? labelRule(n) : 'Upprepas inte')); }); },
+  upprepa(ts) { recDlg(null, r => { const n = r ? normRule(r) : null; skriv(ts, t => medRegel(t, n), kv(ts.length, n ? labelRule(n) : 'Upprepas inte')); }); },
   async lista(ts) {
-    const src = ts[0]._src, l = (S.data?.taskLists || []).filter(x => x._src === src && !x.waiting), v = await valj('Lista i Google', l.map(x => [x.id, '', cleanName(x.title)]), lika(ts, t => t.listId)); if (!v) return;
+    const src = ts[0]._src, l = egnaListor(src), v = await valj('Lista i Google', l.map(x => [x.id, '', cleanName(x.title)]), lika(ts, t => t.listId)); if (!v) return;
     return skriv(ts, t => t.listId === v ? null : { listId: v }, kv(ts.length, cleanName(l.find(x => x.id === v).title)));
   },
   async mer(ts) {
-    const l = [['tid', 'tid', 'Tid'], ['prio', 'viktig', 'Viktig och brådskande'], ['upprepa', 'upprepa', 'Upprepa'], ...(ts.every(t => t._src === ts[0]._src) ? [['lista', 'lista', 'Lista i Google']] : []), ['bort', 'papper', 'Ta bort']];
+    const l = [['tid', 'tid', 'Tid'], ['prio', 'viktig', 'Viktig och brådskande'], ['upprepa', 'upprepa', 'Upprepa'], ...(ts.every(t => t._src === ts[0]._src) && egnaListor(ts[0]._src).length > 1 ? [['lista', 'lista', 'Lista i Google']] : []), ['bort', 'papper', 'Ta bort']];
     const v = await valj(antal(ts.length, 'uppgift', 'uppgifter'), l.map(([k, i, n]) => [k, i === 'lista' || i === 'papper' ? `<i class="m-fi">${ic(i, 20)}</i>` : fic(i), n]), ''); if (v) return GOR[v](ts);
   },
   klar(ts) {

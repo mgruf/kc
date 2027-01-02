@@ -1,6 +1,6 @@
 /* KC på telefonen: allt som räknas ut ur uppgifterna och sättet de sparas.
    Listorna: Andra väntar på mig, Jag väntar på andra, Kommande, Sortera. Dagen: fokus (högst tre), ledig tid och skälen. */
-import { isDeferred, S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
+import { isDeferred, S, api, emit, refresh, toast, tasks, cleanName, cleanTitle, people, contactOf, statusOf, statuses, setStatusLine, setMetaLine, metaLine, ctxOf, deadlineOf, inFocus, FOCUS_MAX, blocks, importance, urgency, isWorkday, addWorkdays, workdaysSince, todayStr, ymd, parseYmd, events, isShootDup, firstName, flagOf, inboxFor, statusOfList, projects, isArchived, cfgProjects, visible, TAG_RE, personByEmail } from '../core.js';
 import { delegationOf, taskHoursOf, capSettings } from '../plan.js';
 import { recurOf } from '../recur.js';
 import { FACK, strayLink } from '../navet.js';
@@ -56,13 +56,14 @@ export function andra(l = oppna()) {
 }
 export const dagFor = t => [t.due, deadlineOf(t)].filter(Boolean).sort()[0] || null;
 export const kommande = () => mina().filter(t => dagFor(t) > todayStr()).sort((a, b) => dagFor(a).localeCompare(dagFor(b)) || poang(b) - poang(a));
-/** Saknar status, eller är Nästa utan någon dag. Återkommande uppgifter sköter sig själva. */
-export const sortera = () => oppna().filter(t => !recurOf(t) && (!st(t) || (st(t) === 'nasta' && !dagFor(t) && !inFocus(t)))).sort((a, b) => !!st(a) - !!st(b) || String(a.updated).localeCompare(String(b.updated)));
-/** Inkorgen: listan INBOX i Google Tasks (jobb och privat). nya = saknar både status och dag, ovr = har redan fått något av det. */
+/** Det man tar ställning till ett i taget: inkorgen, det som inte har någon dag först och äldst överst. */
+export const sortera = () => { const i = inkorg(); return [...i.nya.reverse(), ...i.dag]; };
+/** Inkorgen: allt som saknar status, vilken Google-lista det än ligger i. Bara en status flyttar något härifrån (Mathias jan 2027).
+    dag = har redan en dag eller upprepas och syns i I dag, men saknar status. */
 export const arInkorg = l => /INBOX|inkorg/i.test(l || '');
 export function inkorg() {
-  const l = oppna().filter(t => arInkorg(t.list)).sort((a, b) => String(b.updated).localeCompare(String(a.updated))), ny = t => !st(t) && !dagFor(t);
-  return { alla: l, nya: l.filter(ny), ovr: l.filter(t => !ny(t)) };
+  const l = oppna().filter(t => !st(t)).sort((a, b) => String(b.updated).localeCompare(String(a.updated))), har = t => dagFor(t) || recurOf(t);
+  return { alla: l, nya: l.filter(t => !har(t)), dag: l.filter(har).sort((a, b) => String(dagFor(a) || '9').localeCompare(dagFor(b) || '9')) };
 }
 export const pagaende = () => oppna().filter(t => st(t) === 'pagar');
 
@@ -148,12 +149,13 @@ export function projektFor(p) {
 // ---------- spara ----------
 const lists = src => (S.data?.taskLists || []).filter(l => l._src === src);
 const waitList = src => lists(src).find(l => l.waiting) || lists(src).find(l => /VÄNTAR|DELEGATED/i.test(l.title));
-const homeList = src => { const ls = lists(src).filter(l => !l.waiting && !isMedia(l.title)); return ls.find(l => !/INBOX|inkorg/i.test(l.title)) || ls[0]; };
+const homeList = src => { const ls = lists(src).filter(l => !l.waiting && !isMedia(l.title)); return ls.find(l => arInkorg(l.title)) || ls[0]; };
 /** Listan en uppgift ska ligga i för sin status. '' = stå kvar. */
 export function listaFor(src, listId, status) {
   const cur = lists(src).find(l => l.id === listId), w = waitList(src);
   if (ANDRAS.has(status)) return w && !cur?.waiting && w.id !== listId ? w.id : '';
-  return cur?.waiting ? homeList(src)?.id || '' : '';
+  // Utan status: listor som själva betyder en status (FOKUS, PLANERA) skulle ge tillbaka den.
+  return cur?.waiting || !status && statusOfList(cur?.title) ? homeList(src)?.id || '' : '';
 }
 /** Anteckningsraderna för en ny status. extra: { person, check }. */
 export function radMedStatus(t, id, { person = personOf(t), check } = {}) {
@@ -164,6 +166,8 @@ export function radMedStatus(t, id, { person = personOf(t), check } = {}) {
   if (ANDRAS.has(id) || id === 'framtid') n = setMetaLine(n, 'Fokus', '');
   return medPerson(n, person, id);
 }
+/** En ny dag. Den som planeras in utan status blir Nästa, annars blir den kvar i inkorgen. */
+export const medDag = (t, due) => ({ due, ...(due && !st(t) ? { notes: radMedStatus(t, 'nasta') } : {}) });
 const adr = p => p.email ? (p.name && p.name.toLowerCase() !== p.email.toLowerCase() ? `${p.name} <${p.email}>` : `<${p.email}>`) : p.name;
 /** Personen på rätt rad: Kontakt med mejladress, annars Person. */
 export function medPerson(n, p, status = '') {
@@ -192,6 +196,8 @@ export function spara(t, p, { tyst = false } = {}) {
 async function kor(t, q) {
   let ok = true;
   while (q.p) {
+    // En nyss tillagd uppgift har inget id hos Google än. Vänta på det, annars går ändringen förlorad.
+    for (let i = 0; i < 150 && /^tmp/.test(t.id); i++) await new Promise(r => setTimeout(r, 200));
     const { listId, ...p } = q.p, before = q.before; q.p = null; q.before = null;
     try {
       const r = await api('updateTask', { listId: q.srv, taskId: t.id, ...p, ...(listId && listId !== q.srv ? { newListId: listId } : {}) }, true, t._src);
@@ -208,12 +214,14 @@ export function satt(t, id, extra = {}, more = {}) {
   const listId = listaFor(t._src, t.listId, id);
   return spara(t, { notes: radMedStatus(t, id, extra), ...more, ...(listId ? { listId } : {}) });
 }
+/** Google har svarat med uppgiftens riktiga id. */
+export const fickId = (tmp, id) => { const f = tmp.id; if (id) tmp.id = id; tmp.pending = false; if (id) emit('nyttid', f, id); };
 /** Ny uppgift. Syns direkt och byts mot den riktiga när Google svarat. */
 export async function skapa({ title, notes, due, listId, src }) {
   const l = lists(src || 'jobb').find(x => x.id === listId) || inboxFor();
   const tmp = { id: 'tmp' + Date.now(), title, notes, due: due || null, listId: l?.id || '', list: l?.title || '', waiting: !!l?.waiting, _src: l?._src || 'jobb', mode: l?.mode || S.mode, tags: [...new Set((title.match(TAG_RE) || []).map(x => x.toUpperCase()))], updated: new Date().toISOString(), pending: true };
   S.data.tasks.push(tmp); emit('render');
-  try { const r = await api('addTask', { title, notes, due: due || '', listId: l?.id || '' }, true, tmp._src); tmp.id = r.id || tmp.id; tmp.pending = false; refresh(); return tmp; }
+  try { const r = await api('addTask', { title, notes, due: due || '', listId: l?.id || '' }, true, tmp._src); fickId(tmp, r.id); refresh(); return tmp; }
   catch (e) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); emit('render'); toast('Kunde inte spara. ' + e.message); return null; }
 }
 export async function taBort(t) {
