@@ -176,7 +176,7 @@ export function openTask(id, preset = {}) {
   if (HOOK.task?.(id, preset)) return;
   const t = id ? findTask(id) : null;
   if (id && !t) return;
-  TASK = t || { id: null, title: preset.title || '', notes: '', due: preset.due || null, listId: preset.listId || '', _src: preset.src || 'jobb', mode: S.mode, tags: [] };
+  TASK = t || { id: null, title: preset.title || '', notes: preset.notes || '', due: preset.due || null, listId: preset.listId || '', _src: preset.src || 'jobb', mode: S.mode, tags: [] };
   closeAll();
   const raw = String(TASK.title).match(TAG_RE) || [];
   TTAGS = raw.filter(x => !isDateTag(x)).map(x => x.toUpperCase());

@@ -164,13 +164,14 @@ export function medPerson(n, p, status = '') {
   if (p?.email) return old?.email.toLowerCase() === p.email.toLowerCase() ? n : setMetaLine(n, 'Kontakt', adr(p));
   return setMetaLine(n, 'Kontakt', '');
 }
+let SMUTS = false;   // något är sparat men inte hämtat igen
 const Q = new Map();   // en skrivning i taget per uppgift; det som ändras under tiden slås ihop till nästa
 /** Sparar direkt på skärmen och sedan i Google. p = { title, notes, due, listId }. Ger true om det gick. */
-export function spara(t, p) {
+export function spara(t, p, { tyst = false } = {}) {
   t = find(t.id) || t;
   const q = Q.get(t) || { p: null, run: null, srv: t.listId, before: null }; Q.set(t, q);
   q.before ||= { title: t.title, notes: t.notes, due: t.due, listId: t.listId, list: t.list, waiting: t.waiting, tags: t.tags };
-  q.p = { ...(q.p || {}), ...p };
+  q.p = { ...(q.p || {}), ...p }; q.tyst = tyst;
   const l = p.listId && lists(t._src).find(x => x.id === p.listId);
   const { listId, ...rest } = p; Object.assign(t, rest, { pending: true });
   if ('due' in p) t.due = p.due || null;
@@ -186,12 +187,14 @@ async function kor(t, q) {
     const { listId, ...p } = q.p, before = q.before; q.p = null; q.before = null;
     try {
       const r = await api('updateTask', { listId: q.srv, taskId: t.id, ...p, ...(listId && listId !== q.srv ? { newListId: listId } : {}) }, true, t._src);
-      if (r?.id) t.id = r.id; q.srv = r?.listId || listId || q.srv;
-    } catch (e) { ok = false; q.p = null; Object.assign(t, before); toast('Kunde inte spara. ' + e.message); break; }
+      if (r?.id && r.id !== t.id) { const f = t.id; t.id = r.id; emit('nyttid', f, r.id); } q.srv = r?.listId || listId || q.srv;
+    } catch (e) { ok = false; q.p = null; Object.assign(t, before); if (!q.tyst) toast('Kunde inte spara. ' + e.message); break; }
   }
-  Q.delete(t); t.pending = false; emit('render'); if (ok) refresh();
+  Q.delete(t); t.pending = false; emit('render'); if (ok) SMUTS = true; if (SMUTS && !Q.size) { SMUTS = false; refresh(); }
   return ok;
 }
+/** Rubriken med ett nytt projekt. Andra taggar står kvar. */
+export const medTag = (t, tag) => { const gl = proj(t), ut = (String(t.title).match(TAG_RE) || []).filter(x => x.toUpperCase() !== gl && x.toUpperCase() !== tag); return [cleanTitle(t.title), tag, ...ut].filter(Boolean).join(' '); };
 /** Byter status och flyttar till eller från listan för väntande i samma skrivning. */
 export function satt(t, id, extra = {}, more = {}) {
   const listId = listaFor(t._src, t.listId, id);

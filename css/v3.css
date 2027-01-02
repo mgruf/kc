@@ -701,3 +701,43 @@ html.dark { --pa-blue: #7fb2ff; --pa-green: #6fdc9a; --pa-teal: #3fd0c9; --pa-ye
 @media (max-width: 899px) {
   :root.v3 .ik2-calm { margin: 18px 4px 0; font-size: 14px; line-height: 1.45; color: var(--ink-3); }
 }
+
+/* ---------- Läget på projektsidan (js/views/lage.js) ---------- */
+.lg { max-width: 860px; padding-bottom: 40px; }
+.lg-h { display: flex; gap: 20px; align-items: flex-start; margin: 4px 0 20px; }
+.lg-lead { flex: 1; margin: 0; font-size: 17px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+.lg-m { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.lg-m small, .lg-fot, .lg-t { color: var(--ink-3); font-size: 12.5px; }
+.lg-m .gammal { color: var(--ink); font-weight: 600; }
+.lg-s { margin: 0 0 22px; }
+.lg-s h3 { margin: 0 0 8px; font-size: 15px; font-weight: 650; }
+.lg-s h3 span { color: var(--ink-3); font-weight: 500; margin-left: 4px; }
+.lg-s ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--r-card, 14px); box-shadow: var(--emb); }
+.lg-r { padding: 12px 16px; }
+.lg-r + .lg-r { border-top: 1px solid var(--line); }
+.lg-r.klar > p { color: var(--ink-3); text-decoration: line-through; }
+.lg-r p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.lg-u { display: block; margin-bottom: 2px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.lg-r q { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-3); overflow-wrap: anywhere; }
+.lg-os { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.lg-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.lg-ks, .lg-kn { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+.lg-k { display: inline-flex; align-items: center; gap: 5px; max-width: 300px; min-height: 26px; padding: 2px 9px; border: 0; border-radius: 8px; background: var(--ctl, var(--sel)); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.lg-k:hover { background: var(--sel); color: var(--ink); }
+.lg-k svg { flex: none; }
+.lg-k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-k small { flex: none; color: var(--ink-3); font-size: 11.5px; }
+.lg-sp { color: var(--ink-3); font-size: 12.5px; }
+.lg-visa { margin: 8px 0; padding: 6px 2px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lg-tom { max-width: 560px; }
+.lg-tom h3 { margin: 4px 0 6px; font-size: 18px; }
+.lg-tom p { margin: 0 0 14px; line-height: 1.5; color: var(--ink-2); }
+.lg-st { margin: 0 0 18px; font-size: 13.5px; color: var(--ink-2); }
+.lg-st.fel { font-weight: 600; color: var(--ink); }
+@media (max-width: 760px) {
+  .lg-h { flex-direction: column; gap: 12px; }
+  .lg-m { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+  .lg-k { min-height: 36px; max-width: 100%; font-size: 13px; }
+  .lg-kn .qb { min-height: 40px; }
+  .lg-visa { min-height: 44px; }
+}

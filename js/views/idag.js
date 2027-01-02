@@ -17,6 +17,7 @@ import { linkCapture, saveLink, FACK } from '../navet.js';
 import { inboxCount } from './inkorg.js';
 import { isMob as telefon } from '../mob/bas.js';
 import * as MAC from '../mac/idag.js';
+import { rad as taskRowMac } from '../mac/uppg.js';
 
 let parseQuick = null, PLAN = null;
 import('../plan.js').then(m => { PLAN = m; emit('render'); }).catch(() => {});
@@ -185,8 +186,7 @@ export function render(el) {
   const qi = q.length ? q[Math.floor((parseYmd(t) - new Date(2026, 0, 1)) / 864e5) % q.length] : null;
   const privOn = modeCls('privat') !== null;
   const mf = followUpHtml(), mob = isMob();
-  const mac = !mob && !telefon(), dold = id => !!(bLayout()[id] || mobDefault(id)).h, nedre = `${projTiles()}${noteTile()}${hasDrive() ? tile('files', 'bt-files', 'Senaste filer', 'folder', 0, `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>`, `<a class="qb icon sm" href="https://drive.google.com/drive/recent" target="_blank" rel="noopener" title="Drive">${icon('out', 13)}</a>`) : ''}`;
-  if (mac) EDIT = false;
+  const mac = !mob && !telefon(), dold = id => { const x = bLayout()[id]; return !!(x?.h ?? (x?.o != null ? false : mobDefault(id).h)); };
   const nere = `${pc.priv ? `<div class="os-sec"><h3>Livsområden</h3><a href="#/projekt">Alla</a></div>
     <div class="os-proj">${pc.html}</div>` : ''}
     <div class="os-sec"><h3>Kommande</h3><a href="#/horisont">Horisonten</a></div>
@@ -195,7 +195,7 @@ export function render(el) {
     <div class="os-more">${moreAvail.map(id => `<button class="chip ${more.includes(id) ? 'on' : ''}" data-more="${id}">${esc(W[id].title)}</button>`).join('')}</div>
     <div class="os-panels">${more.filter(id => moreAvail.includes(id)).map(id => `<section class="oc dw-${id}"><header><h3>${esc(W[id].title)}</h3>${headExtra(id)}<button class="oc-a" data-moreclose="${id}" aria-label="Stäng">${icon('x', 14)}</button></header>${safe(id, 'l')}</section>`).join('')}</div>`;
   // Mac och liggande iPad: tre spalter, varje sak en gång. Resten ligger längre ned.
-  if (mac) el.innerHTML = `${MAC.html({ dold, mf, qi, kvall: now.getHours() >= 15, privat: privOn, brand: f, brandRad: x => x.kind === 'task' ? '' : x.w ? `<a class="id-r" href="${esc(x.w.url || '#/projekt/' + encodeURIComponent(x.p.tag))}"><i class="c-mig">${icon('flame', 18)}</i><span><b>${esc(x.w.name)}</b><small>${esc(x.p.name)}</small></span></a>` : x.html || '', projekt: activeProjects().filter(p => p.cfg && visible(p)).slice(0, 4), filer: hasDrive() })}<div class="os mp bento id-nere"><div class="bn">${nedre}</div>${nere}</div>`;
+  if (mac) el.innerHTML = `${MAC.html({ dold, mf, qi, kvall: now.getHours() >= 15, privat: privOn, brand: f, brandRad: x => x.kind === 'task' ? '' : x.w ? `<a class="id-r" href="${esc(x.w.url || '#/projekt/' + encodeURIComponent(x.p.tag))}"><i class="c-mig">${icon('flame', 18)}</i><span><b>${esc(x.w.name)}</b><small>${esc(x.p.name)}</small></span></a>` : x.html || '', lay: bLayout(), projekt: activeProjects().filter(p => p.cfg && visible(p)).slice(0, 4), projRuta: macProj, anteckningar: n => noteRader(senasteNotes(n)), filer: hasDrive() ? `<div class="os-files" id="osFiles">${filesStrip(recentCached())}</div>` : '' })}<div class="os mp bento id-nere">${nere}</div>`;
   else el.innerHTML = `<div class="os mp bento">
     ${cover(dayline())}
     <div class="bn">
@@ -216,7 +216,7 @@ export function render(el) {
     </div>
     ${nere}
   </div>`;
-  if (mac) MAC.bind(el, { satt: (id, h) => { const l = bLayout(); l[id] = { ...(l[id] || {}), h }; saveLayoutLocal(l); emit('render'); } });
+  if (mac) MAC.bind(el, { satt: (id, h) => { const l = bLayout(); l[id] = { ...(l[id] || {}), h }; saveLayoutLocal(l); emit('render'); }, las: bLayout, spara: l => { if (l) saveLayoutLocal(l); emit('render'); } });
   bind(el); bindVanor(el); bindFollowUp(el); applyLayout(el); pack(el); bindEdit(el);
   if (hasDrive() && !recentCached()) recentFiles(10).then(f => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = filesStrip(f); pack(el); }).catch(() => { const b = el.querySelector('#osFiles'); if (b) b.innerHTML = '<p class="oc-empty">Kunde inte hämta filerna.</p>'; });
 }
@@ -337,11 +337,19 @@ function projTiles() {
       ${pct != null ? `<span class="bt-bar"><i style="width:${pct}%"></i></span>` : ''}</a>`;
   }).join('');
 }
+/** Projektet som del på Idag på Mac. Stor visar även de närmaste uppgifterna. */
+function macProj(p, z) {
+  const sh = p.cfg.shoot, nx = projNext(p), open = p.tasks.filter(x => !S.done[x.id]), pct = sh?.totalDays ? Math.round(sh.doneDays / sh.totalDays * 100) : null;
+  const fas = sh ? `Inspelning dag ${sh.doneDays} av ${sh.totalDays}` : (S.data?.summaries?.[p.tag] || p.cfg.phase || '').split('\n')[0];
+  return `<a class="id-r" href="#/projekt/${encodeURIComponent(p.tag)}" style="--tc:${tagColor(p.tag)}"><i class="id-pf"></i><span><b>${nx ? esc(nx.name) : open.length ? `${open.length} ${open.length === 1 ? 'öppen uppgift' : 'öppna uppgifter'}` : 'Inget planerat'}</b><small>${esc([nx && dayLabel(nx.date), fas].filter(Boolean).join(', '))}</small>${pct !== null ? `<u class="id-pb"><i style="width:${pct}%"></i></u>` : ''}</span></a>${z === 'l' ? open.sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9'))).slice(0, 4).map(x => taskRowMac(x, { vy: 'idag' })).join('') : ''}`;
+}
+const senasteNotes = n => notes().filter(x => x.modified).sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, n);
+const noteRader = ns => ns.map(n => `<a class="bt-nr" href="#/anteckning/${encodeURIComponent(n.id)}"><span>${esc(n.title)}</span><small>${esc(relTime(n.modified))}</small></a>`).join('');
 function noteTile() {
-  const ns = notes().filter(n => n.modified).sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 4);
+  const ns = senasteNotes(4);
   if (!ns.length) return '';
   return `<section class="bt bt-notes" data-bt="notes"><header class="mp-h"><span class="mp-ic">${icon('note', 15)}</span><h3>Senaste anteckningar</h3><span class="sp"></span><a class="qb icon sm" href="#/anteckningar" title="Alla anteckningar">${icon('out', 13)}</a></header>
-    <div class="bt-b">${ns.map(n => `<a class="bt-nr" href="#/anteckning/${encodeURIComponent(n.id)}"><span>${esc(n.title)}</span><small>${esc(relTime(n.modified))}</small></a>`).join('')}</div></section>`;
+    <div class="bt-b">${noteRader(ns)}</div></section>`;
 }
 /** Bento-packning: varje ruta får exakt den höjd innehållet kräver och rutorna fyller luckorna (rader om 8 px). */
 function pack(el) {

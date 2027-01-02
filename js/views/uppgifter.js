@@ -1,7 +1,7 @@
 /* UPPGIFTER – TasksPro i KC. Google Tasks med inre sidomeny (inbyggda vyer, listor, etiketter, smarta listor),
    sektioner per lista, återkommande, kanban, snabbtillägg och avklarade. */
 import {
-  S, api, emit, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
+  S, api, emit, on, samla, refresh, cleanName, $, $$, esc, toast, ymd, addDays, todayStr, monday, dayLabel, shortDate, parseYmd, relTime,
   cleanTitle, tagHtml, contactOf, mailHref, initials, firstName, tagColor, isFire, isWaitingLong, projects, go, visible, TAG_RE, isDateTag, ctxOf, setCtxLine, allContexts, ctxCfg, saveCtxCfg, deadlineOf,
   metaLine, setMetaLine, statuses, statusOf, statusByPrefix, STATUS_DEF, isArchived, setArchived, deferOf, isDeferred, seqHidden, noteBody, withBody, flagOf, prioOf, timeOf, urlOf, avatarHtml, people, contactLine, setDeadlineLine, contactByEmail,
   completeTask,
@@ -13,9 +13,10 @@ import { icon } from '../icons.js';
 import { taskHoursOf } from '../plan.js';
 import { openTaskDeck } from '../tasktriage.js';
 import { preCapture, statusIn } from '../capture.js';
-import { isMob } from '../mob/bas.js';
+import { isMob, fic } from '../mob/bas.js';
 import { spara, satt, personOf, pkey, statusId } from '../mob/data.js';
 import * as MAC from '../mac/uppg.js';
+import { MS, valda, gor, KNAPPAR } from '../flera.js';
 import { RULES, recurOf, withRule, undoNext, normRule, parseRule, fmtRule, labelRule, nextDate, WD } from '../recur.js';
 
 // ---------- data ----------
@@ -156,7 +157,8 @@ export function viewTitle(v) {
 // ---------- tillstånd i vyn ----------
 let SEL = null, CUR = null, ORDER = [];
 // Markera flera (⌘-klick, ⇧-klick eller Välj): åtgärdsrad längst ned, och dra alla på en gång.
-const MS = new Set(); let SELMODE = false; window.KC_MSEL = MS;
+let SELMODE = false;
+on('nyttid', (fran, till) => { if (SEL === fran) SEL = till; if (OPEN === fran) OPEN = till; });
 const showDone = () => pref('t2_done', false);
 
 // ---------- rendering ----------
@@ -196,10 +198,10 @@ export function render(el, args) {
     <aside class="tpside">${home ? '<h1 class="tp-hh">Uppgifter</h1>' : ''}${sideHtml(v)}</aside>
     <div class="tpmain" style="--lc:${color}">
       <a class="tpback" href="#/uppgifter">‹ Listor</a>
-      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Klar' : 'Välj'}</button><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
+      <header class="tphead"><button class="tpfold" data-tpfold title="${pref('t2_fold', false) ? 'Visa listorna' : 'Fäll in listorna'}" aria-label="Fäll in eller visa listorna">${icon('rail', 17)}</button><h1>${esc(isSeg(v) && !isDeskU() ? 'Uppgifter' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v))}</h1>${isSeg(v) && !isDeskU() || v.kind === 'personer' ? '' : `<span class="tpn">${n}</span>`}<span class="sp"></span><button class="tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Färdig' : 'Välj'}</button><button class="tpm-lists" data-tpsheet>${icon('panel', 14)}Listor</button>${menu}</header>
       ${tileNav(v, true) + mobRows(v)}
       ${ctxBar}<div class="tpbody ${SELMODE ? 'selmode' : ''}">${body}${addRow}</div>
-    </div></div>${msBar(v)}
+    </div></div>${msBar()}
     <dialog class="tpsheet" id="tpSheet"><div class="tpsheet-in"><header><b>Listor och filter</b><button class="qb icon" data-tpsheetclose aria-label="Stäng">${icon('x', 15)}</button></header>${sideHtml(v, true)}</div></dialog>`;
   bind(el, v);
   const sh = el.querySelector('#tpSheet');
@@ -233,6 +235,7 @@ function renderMac(el, args) {
   const stil = (t, o = {}) => { ORDER.push(t.id); return row(t, o); };
   ORDER = [];
   const body = !S.data ? empty('Ingen data än.') : egen ? MAC.egenLista(v, s, stil) : v.kind === 'personer' ? peopleBody() : v.kind === 'granska' ? reviewBody() : layout === 'tavla' ? board(v, items) : listBody(v, items);
+  const utanf = layout === 'lista' && S.data ? msUtanfor(stil) : '';
   const add = layout === 'lista' && !['klart', 'personer', 'granska', 'eisenhower', 'ruta'].includes(v.kind) ? `<form class="mk-ny" data-tpadd>${icon('plus', 16)}<input placeholder="Ny uppgift${v.kind === 'idag' ? ' för i dag' : ''}" autocomplete="off" aria-label="Ny uppgift"></form><div class="tpadd-prev" data-tpaddprev></div>` : '';
   const t = OPEN && findOpen(OPEN), bred = layout === 'tavla' || v.kind === 'eisenhower' || v.kind === 'granska'; if (OPEN && !t) OPEN = null;
   const namn = v.kind === 'idag' ? 'I dag' : v.kind === 'alla' ? 'Alla uppgifter' : v.kind === 'forsenade' ? 'Försenade' : v.kind === 'lista' ? cleanName(viewTitle(v)) : viewTitle(v);
@@ -240,9 +243,9 @@ function renderMac(el, args) {
   const ryms = v.kind === 'sortera' ? n : n && kort;
   const gamla = Object.fromEntries([...el.querySelectorAll('[data-rulla]')].map(x => [x.dataset.rulla, x.scrollTop])), samma = RULL.vy === v.raw;
   el.innerHTML = `<div class="mk"><div class="mk-i ${t ? 'oppen' : ''} ${bred ? 'bred' : ''} ${pref('t2_compact', false) ? 'compact' : ''}">${S.data ? MAC.nav(v) : ''}
-    <section class="mk-mid" data-rulla="mid"><header class="mk-h"><h1>${esc(namn)}</h1>${sub ? `<span>${sub}</span>` : ''}${cf ? `<button type="button" class="mk-b liten" data-cf="">${esc(cf)} ×</button>` : ''}${s ? `<button type="button" class="mk-b liten" data-t2rensa>”${esc(q)}” ×</button>` : ''}<i></i>${ryms ? '<button type="button" class="mk-b liten" data-mkkort data-tptriage>Ta en i taget</button>' : ''}${v.kind === 'granska' || v.kind === 'personer' || v.kind === 'klart' ? '' : `<button type="button" class="mk-b liten tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Klar' : 'Välj'}</button>`}${menu}</header>
-      ${v.kind === 'idag' ? MAC.stapel() : ''}<div class="mk-body ${SELMODE ? 'selmode' : ''}">${body}${add}</div></section>
-    ${t ? MAC.uppgiftpanel(t) : S.data && !bred ? MAC.dagpanel() : ''}</div></div>${msBar(v)}`;
+    <section class="mk-mid" data-rulla="mid"><header class="mk-h"><h1>${esc(namn)}</h1>${sub ? `<span>${sub}</span>` : ''}${cf ? `<button type="button" class="mk-b liten" data-cf="">${esc(cf)} ×</button>` : ''}${s ? `<button type="button" class="mk-b liten" data-t2rensa>”${esc(q)}” ×</button>` : ''}<i></i>${ryms ? '<button type="button" class="mk-b liten" data-mkkort data-tptriage>Ta en i taget</button>' : ''}${v.kind === 'granska' || v.kind === 'personer' || v.kind === 'klart' ? '' : `<button type="button" class="mk-b liten tpselb ${SELMODE ? 'on' : ''}" data-tpselmode title="Markera flera (eller ⌘-klicka, ⇧-klicka)">${SELMODE ? 'Färdig' : 'Välj'}</button>`}${menu}</header>
+      ${v.kind === 'idag' ? MAC.stapel() : ''}<div class="mk-body ${SELMODE ? 'selmode' : ''}">${body}${utanf}${add}</div></section>
+    ${t ? MAC.uppgiftpanel(t) : S.data && !bred ? MAC.dagpanel() : ''}</div></div>${msBar()}`;
   el.querySelectorAll('[data-rulla]').forEach(x => { if (x.dataset.rulla === 'nav' || samma && (x.dataset.rulla !== 'upp' || RULL.upp === OPEN)) x.scrollTop = gamla[x.dataset.rulla] || 0; });
   RULL = { vy: v.raw, upp: OPEN };
   bind(el, v);
@@ -1231,55 +1234,21 @@ async function submitQuick(e) {
 // ---------- markera flera ----------
 async function bulk(ids, fn, msg) {
   const ts = ids.map(findOpen).filter(Boolean); if (!ts.length) return;
-  for (const t of ts) { try { await fn(t); } catch {} }
+  await Promise.allSettled(samla(() => ts.map(t => fn(t))));
   if (msg) toast(msg);
 }
-function msBar(v) {
-  if (!MS.size) return '';
-  const ts = [...MS].map(findOpen).filter(Boolean); if (!ts.length) { MS.clear(); return ''; }
-  const src = ts[0]._src, same = ts.every(t => t._src === src);
-  const ls = lists().filter(l => l._src === src && !l.waiting);
-  return `<div class="tpms" role="toolbar" aria-label="${ts.length} markerade">
-    <b>${ts.length} ${ts.length === 1 ? 'vald' : 'valda'}</b>
-    ${same ? `<label class="msb">${icon('all', 14)}<span>Lista</span><select data-ms="list"><option value="">Flytta till …</option>${ls.map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('')}</select></label>` : ''}
-    <label class="msb">${icon('target', 14)}<span>Status</span><select data-ms="status"><option value="">Status …</option>${statuses().map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}<option value="-">Ingen status</option></select></label>
-    <label class="msb">${icon('folder', 14)}<span>Projekt</span><select data-ms="proj"><option value="">Projekt …</option>${projList().map(g => `<option value="${esc(g.tag)}">${esc(g.name)}</option>`).join('')}<option value="-">Inget projekt</option></select></label>
-    <label class="msb">${icon('target', 14)}<span>Kontext</span><select data-ms="ctx"><option value="">Kontext …</option>${allContexts().map(c => `<option>${esc(c)}</option>`).join('')}<option value="-">Ingen kontext</option></select></label>
-    <label class="msb pk">${icon('calendar', 14)}<span>Datum</span><input type="date" data-ms="due"></label>
-    <button class="msb" data-msa="today">Idag</button>
-    <button class="msb" data-msa="recur">${icon('repeat', 14)}<span>Upprepa</span></button>
-    <button class="msb" data-msa="done">${icon('done', 14)}<span>Klar</span></button>
-    <button class="msb danger" data-msa="del">${icon('trash', 14)}</button>
-    <button class="msb x" data-msa="clear" aria-label="Avmarkera">${icon('x', 14)}</button>
-  </div>`;
+function msBar() {
+  const n = valda().length; if (!n) { MS.clear(); return ''; }
+  const k = (a, i, l, cls = '') => `<button type="button" class="msb ${cls}" data-msa="${a}" title="${l}">${i}<span>${l}</span></button>`;
+  return `<div class="tpms" role="toolbar" aria-label="${n} markerade"><b>${n} ${n === 1 ? 'vald' : 'valda'}</b>${KNAPPAR.map(([a, i, l]) => k(a, fic(i, 16), l)).join('')}${k('mer', '', 'Mer')}${k('klar', icon('done', 14), 'Bocka av')}
+    <button type="button" class="msb x" data-msa="clear" title="Avmarkera (Esc)" aria-label="Avmarkera">${icon('x', 14)}</button></div>`;
 }
-function bindMs(el) {
-  const bar = el.querySelector('.tpms'); if (!bar) return;
-  bar.querySelectorAll('select[data-ms]').forEach(s => s.onchange = () => { const v = s.value; if (v) msAction(s.dataset.ms, v); });
-  bar.querySelector('input[data-ms=due]').onchange = e => e.target.value && msAction('due', e.target.value);
-  bar.querySelector('.msb.pk').onclick = e => { try { e.currentTarget.querySelector('input').showPicker?.(); } catch {} };
-  bar.querySelectorAll('[data-msa]').forEach(b => b.onclick = () => msAction(b.dataset.msa));
-}
-async function msAction(a, val) {
-  const ids = [...MS], n = ids.length, ts = ids.map(findOpen).filter(Boolean);
-  const done = msg => { if (msg) toast(msg); };
-  if (a === 'clear') { MS.clear(); SELMODE = false; return emit('render'); }
-  if (a === 'list') { await bulk(ids, t => moveToList(t.id, val, t._src)); return done(`${n} flyttade`); }
-  if (a === 'status') { const s = val === '-' ? null : statuses().find(x => x.id === val); await bulk(ids, t => applyStatus(t, s)); return done(s ? `Status: ${s.name}` : 'Status borttagen'); }
-  if (a === 'proj') { await bulk(ids, t => setProject(t, val === '-' ? '' : val)); return done(val === '-' ? 'Projekt borttaget' : 'Projekt: ' + val.slice(1)); }
-  if (a === 'ctx') { await bulk(ids, t => patch(t, { notes: setCtxLine(t.notes, val === '-' ? [] : [val]) })); return done(val === '-' ? 'Kontext borttagen' : 'Kontext: ' + val); }
-  if (a === 'due') { await bulk(ids, t => patch(t, { due: val })); return done('Datum: ' + dayLabel(val)); }
-  if (a === 'today') { await bulk(ids, t => patch(t, { due: today() })); return done('Flyttade till idag'); }
-  if (a === 'recur') return recDlg(ts.length === 1 ? recurOf(ts[0]) : null, r => bulk(ids, t => setRecur(t, r || '')));
-  if (a === 'done') { MS.clear(); SELMODE = false; await bulk(ids, t => completeAny(t.id)); return done(`${n} avbockade`); }
-  if (a === 'del') {
-    if (!confirm(`Ta bort ${n} ${n === 1 ? 'uppgift' : 'uppgifter'}?`)) return;
-    MS.clear(); SELMODE = false;
-    for (const t of ts) { const i = S.data.tasks.indexOf(t); if (i >= 0) S.data.tasks.splice(i, 1); }
-    emit('render');
-    let bad = 0; for (const t of ts) { try { await api('deleteTask', { listId: t.listId, taskId: t.id }, true, t._src); } catch { bad++; S.data.tasks.push(t); } }
-    emit('render'); return done(bad ? `${bad} gick inte att ta bort` : `${n} borttagna`);
-  }
+function bindMs(el) { el.querySelectorAll('.tpms [data-msa]').forEach(b => b.onclick = () => b.dataset.msa === 'clear' ? avmarkera() : gor(b.dataset.msa)); }
+function avmarkera() { MS.clear(); SELMODE = false; emit('render'); }
+/** Markerade uppgifter som inte syns i listan, till exempel för att en ändring just flyttade dem. De ligger sist, så att de går att avmarkera. */
+function msUtanfor(stil) {
+  const l = valda().filter(t => !ORDER.includes(t.id)); if (!l.length) return '';
+  return `<section class="mk-g mk-utanf"><header><h2>Markerade, men inte i den här listan</h2></header>${l.map(t => stil(t)).join('')}</section>`;
 }
 
 /* ---------- upprepa: anpassad regel som i Apple Påminnelser ---------- */
@@ -1350,7 +1319,7 @@ export function key(e) {
   }
   if (k === 'Escape') { if (MS.size || SELMODE) { MS.clear(); SELMODE = false; } else if (OPEN) OPEN = null; else SEL = null; emit('render'); return; }
   if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'a') { e.preventDefault(); ORDER.forEach(x => MS.add(x)); return emit('render'); }
-  if (MS.size && (k === 'Backspace' || k === 'Delete')) { e.preventDefault(); return msAction('del'); }
+  if (MS.size && (k === 'Backspace' || k === 'Delete')) { e.preventDefault(); return gor('bort'); }
   if (k === 'Enter' && SEL && !e.target.closest('button')) { e.preventDefault(); OPEN = OPEN === SEL ? null : SEL; return emit('render'); }
   if (k === 'f' && SEL) { const t = findOpen(SEL); if (t) { e.preventDefault(); return patch(t, { notes: setMetaLine(t.notes, 'Flagga', flagOf(t) ? '' : 'ja') }); } }
   if (k === 'a' || k === 'i') { e.preventDefault(); return openQuick(); }

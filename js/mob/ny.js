@@ -60,7 +60,7 @@ export const oppna = id => { const t = find(id); if (t) return editor(t); };
 export function ny(p = {}) {
   const D = tomt(), man = {};
   const in_ = (k, v) => { if (v && (!Array.isArray(v) || v.length)) { D[k] = v; man[k] = true; } };
-  in_('due', p.due || p.date); in_('tags', p.tag ? [p.tag] : p.tags); in_('person', p.person || p.contact); in_('status', p.status); in_('ctx', p.ctx); in_('deadline', p.deadline); in_('listId', p.listId); in_('fokus', p.fokus);
+  in_('due', p.due || p.date); in_('tags', p.tag ? [p.tag] : p.tags); in_('person', p.person || p.contact); in_('status', p.status); in_('ctx', p.ctx); in_('deadline', p.deadline); in_('listId', p.listId); in_('fokus', p.fokus); in_('body', p.notes);
   return editor(null, D, man, p);
 }
 
@@ -262,9 +262,9 @@ export function valjPerson(cur, titel = 'Person') {
 }
 export const valjProjekt = cur => { const a = valbaraProjekt(); return valj('Projekt', a.map(p => [p.tag, sq(p.tag, 14), p.name || p.tag.slice(1)]), cur || '', { tom: 'Inget projekt' }); };
 /** Kontexter: flera går att välja, en ny skapas direkt och hamnar i listan. Ger listan, eller undefined. */
-export function valjKontext(cur) {
+export function valjKontext(cur, { text = '', rensa = false } = {}) {
   const sel = [...cur], antal = {}; oppnaUppg().forEach(t => ctxOf(t).forEach(c => { const k = c.toLowerCase(); antal[k] = (antal[k] || 0) + 1; }));
-  return blad(`<div class="m-bh"><h2>Kontext</h2><button type="button" class="m-btn mork liten" data-k="klar">Klar</button></div><div class="m-valda"></div>${sokRuta('Sök eller skriv en ny')}<div class="m-val m-lang"></div><button type="button" class="m-mer" data-k="lista"><span>Ändra listan</span><em>Namn, ikon, färg, ta bort</em>${ic('chev', 18)}</button>`, { cls: 'hog', bind: d => {
+  return blad(`<div class="m-bh"><h2>Kontext</h2><button type="button" class="m-btn mork liten" data-k="klar">Klar</button></div>${text ? `<p class="m-txt">${text}</p>` : ''}<div class="m-valda"></div>${sokRuta('Sök eller skriv en ny')}<div class="m-val m-lang"></div>${rensa ? '<button type="button" class="m-btn" data-k="rensa">Ta bort alla kontexter</button>' : ''}<button type="button" class="m-mer" data-k="lista"><span>Ändra listan</span><em>Namn, ikon, färg, ta bort</em>${ic('chev', 18)}</button>`, { cls: 'hog', bind: d => {
     const i = d.querySelector('input'), box = d.querySelector('.m-val'), vb = d.querySelector('.m-valda'), har = c => sel.some(x => x.toLowerCase() === c.toLowerCase());
     const rita = () => {
       const q = i.value.trim(), l = allContexts().filter(c => !har(c) && (!q || c.toLowerCase().includes(q.toLowerCase()))), finns = allContexts().some(c => c.toLowerCase() === q.toLowerCase());
@@ -275,7 +275,7 @@ export function valjKontext(cur) {
     i.oninput = rita; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const f = box.querySelector('[data-c]'); if (f) { sel.push(f.dataset.c); i.value = ''; rita(); } else skapaNy(); } };
     d.querySelector('.m-blin').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.k === 'klar') return d.klar(sel);
+      if (b.dataset.k === 'klar') return d.klar(sel); if (b.dataset.k === 'rensa') return d.klar(null);
       if (b.dataset.k === 'lista') return import('./listor.js').then(m => m.kontextBlad()).then(rita);
       if (b.dataset.bort !== undefined) { sel.splice(sel.indexOf(b.dataset.bort), 1); return rita(); }
       if ('ny' in b.dataset) return skapaNy();
@@ -291,13 +291,13 @@ export const valjLank = cur => blad(`<h2>Länk</h2><form class="m-kol"><input cl
   const i = d.querySelector('input'); i.focus(); d.querySelector('form').onsubmit = e => { e.preventDefault(); const v = i.value.trim(); d.klar(v && !/^[a-z]+:/i.test(v) ? 'https://' + v : v); }; d.querySelector('[data-bort]')?.addEventListener('click', () => d.klar(''));
 } });
 /** Eisenhower som fyra rutor. Ger 0–3. */
-export const valjRuta = t => { const q = quadOf(t); return blad(`<h2>Prioritet</h2><div class="m-rut2">${QUAD.map((n, i) => `<button type="button" data-q="${i}" class="${i === q ? 'on' : ''}">${quad(i, 22)}<b>${n}</b><small>${['Viktig och brådskande', 'Viktig, inte brådskande', 'Brådskande, inte viktig', 'Varken eller'][i]}</small></button>`).join('')}</div>`, { bind: d => d.querySelectorAll('[data-q]').forEach(b => b.onclick = () => d.klar(+b.dataset.q)) }); };
+export const valjRuta = (t, q = quadOf(t)) => { return blad(`<h2>Prioritet</h2><div class="m-rut2">${QUAD.map((n, i) => `<button type="button" data-q="${i}" class="${i === q ? 'on' : ''}">${quad(i, 22)}<b>${n}</b><small>${['Viktig och brådskande', 'Viktig, inte brådskande', 'Brådskande, inte viktig', 'Varken eller'][i]}</small></button>`).join('')}</div>`, { bind: d => d.querySelectorAll('[data-q]').forEach(b => b.onclick = () => d.klar(+b.dataset.q)) }); };
 /** Dag: genvägar överst, hela månaden under. Ger 'ÅÅÅÅ-MM-DD', '' för ingen dag, undefined om man ångrar sig. */
-export function valjDag(titel, cur, { tim: h = 0, lugn = false, utan = true } = {}) {
+export function valjDag(titel, cur, { tim: h = 0, lugn = false, utan = true, bort = !!cur } = {}) {
   const t0 = new Date(), i1 = ymd(addDays(t0, 1)), na = ymd(addDays(monday(t0), 7)); let m = parseYmd(cur || todayStr()); m = new Date(m.getFullYear(), m.getMonth(), 1);
   const fre = ymd(addDays(monday(t0), 4)), snabb = [[todayStr(), 'I dag'], [i1, 'I morgon'], ...(fre > i1 ? [[fre, 'På fredag']] : [[ymd(addWorkdays(t0, 3)), cap(dagord(ymd(addWorkdays(t0, 3))))]]), [na, 'Nästa måndag']].filter(([d], i, a) => a.findIndex(x => x[0] === d) === i);
   const fri = s => { if (lugn) return kortdag(s); const l = ledigt(s); return l === null ? 'Ledig dag' : l < .5 ? 'Fullt' : tim(l) + ' ledigt'; };
-  return blad(`<h2>${titel}</h2><div class="m-rut2 dag">${snabb.map(([s, l]) => `<button type="button" data-d="${s}" class="${s === cur ? 'on' : ''}"><b>${l}</b><small>${fri(s)}</small></button>`).join('')}</div><div class="m-man"></div>${utan && cur ? '<button type="button" class="m-btn tyst" data-d="">Ta bort datumet</button>' : ''}`, { bind: d => {
+  return blad(`<h2>${titel}</h2><div class="m-rut2 dag">${snabb.map(([s, l]) => `<button type="button" data-d="${s}" class="${s === cur ? 'on' : ''}"><b>${l}</b><small>${fri(s)}</small></button>`).join('')}</div><div class="m-man"></div>${utan && bort ? '<button type="button" class="m-btn tyst" data-d="">Ta bort datumet</button>' : ''}`, { bind: d => {
     const box = d.querySelector('.m-man');
     const rita = () => {
       const s0 = monday(m), t = todayStr();
