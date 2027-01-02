@@ -327,7 +327,7 @@ window.kcSummary = () => {
   const left = evs.filter(e => e.allDay || new Date(e.end) > now);
   const ts = C.tasks().filter(x => x.due && x.due <= t && !S.done[x.id]).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12);
   return JSON.stringify({ ok: true, fire: fireCount(), inbox: inkorg.inboxCount(),
-    events: left.slice(0, 8).map(e => ({ title: C.cleanTitle(e.title), time: e.allDay ? 'Heldag' : C.hhmm(e.start) + '–' + C.hhmm(e.end), now: !e.allDay && new Date(e.start) <= now, color: e.color || (S.data.calendars || []).find(c => c.id === e.calId)?.color || '' })),
+    events: left.slice(0, 8).map(e => ({ title: C.cleanTitle(e.title), time: e.allDay ? 'Heldag' : C.hhmm(e.start) + '–' + C.hhmm(e.end), now: !e.allDay && new Date(e.start) <= now, color: C.evColor(e) })),
     tasks: ts.map(x => ({ id: x.id, title: C.cleanTitle(x.title), late: x.due < t, list: C.cleanName(x.list || '') })) });
 };
 let lastBadge = -1;
