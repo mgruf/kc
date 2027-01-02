@@ -457,7 +457,7 @@ function monthHtml(r, date) {
       const shoot = shootOn(s);
       const lines = [
         ...(holidayOn(s) ? [`<div class="kml holi ${holidayOn(s).red ? 'red' : ''}">${esc(holidayOn(s).name)}</div>`] : []),
-        ...shoot.map(({ p, x: sd }) => `<div class="kml shoot" style="--tc:${tagColor(p.tag)}">Dag ${sd.day}</div>`),
+        ...shoot.map(({ p, x: sd }) => `<div class="kml shoot" style="--tc:${tagColor(p.tag)};--ti:${inkOn(tagColor(p.tag))}">Dag ${sd.day}</div>`),
         ...list.map(e => `<div class="kml ${modeCls(e.mode)} ${e.allDay ? 'ad' : ''}" data-ev="${esc(e.id)}" data-evs="${esc(e.start)}" title="${esc(e.title)}" style="${stil(e)}">${e.allDay ? '' : `<span>${hhmm(e.start)}</span>`}${esc(cleanTitle(e.title))}</div>`),
       ];
       const tasksDue = (S.data?.tasks || []).filter(visible).filter(x2 => x2.due === s && !S.done[x2.id]).length;

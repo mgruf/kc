@@ -1,6 +1,7 @@
 /* =====================================================================
    KC – kalenderns färger och händelserutan (jan 2027, Mathias: "väldigt dov och deppig").
-   Vit botten (mörkt läge: lugn mörk), händelserna fyllda med kalenderns färg i Google eller Apple.
+   Vit botten (mörkt läge: lugn mörk), ljusa block med kant i kalenderns färg från Google eller Apple.
+   Mathias valde ljusa block (B) före fyllda 2027-01-02. Bara inspelningsdagarna är helt fyllda.
    --tc = kalenderns färg, --ti = text som går att läsa på den (inkOn i core.js). Laddas efter mac.css.
    ===================================================================== */
 :root { --kv: #FFFFFF; --kv-bd: rgba(20,20,40,.10); --kv-l: rgba(20,20,40,.075); --kv-we: #F7F8FB; --kv-nu: #F03E3E; --kv-idag: #FFF6F4; }
@@ -24,22 +25,21 @@
   :root.v3 .v-kalender .know { border-top: 2px solid var(--kv-nu); }
   :root.v3 .v-kalender .know::before { background: var(--kv-nu); width: 9px; height: 9px; left: -5px; top: -5.5px; }
 
-  /* ---------- händelser: fyllda ---------- */
-  :root.v3 .v-kalender .kev.item { padding: 4px 7px; border-radius: 7px; background: var(--tc); color: var(--ti); box-shadow: 0 0 0 1px var(--kv); }
-  :root.v3 .v-kalender .kev .kt { color: var(--ti); font-size: 12.5px; font-weight: 650; line-height: 1.3; }
+  /* ---------- händelser: ljus ton, kant i kalenderns färg, text i samma ton ---------- */
+  :root.v3 .v-kalender .kev.item { --bt: color-mix(in srgb, var(--tc) 32%, var(--ink)); padding: 4px 7px 4px 11px; border-radius: 7px; background: color-mix(in srgb, var(--tc) 24%, var(--kv)); color: var(--bt); box-shadow: inset 4px 0 0 var(--tc), 0 0 0 1px var(--kv); }
+  :root.v3 .v-kalender .kev .kt { color: var(--bt); font-size: 12.5px; font-weight: 650; line-height: 1.3; }
   :root.v3 .v-kalender .kev:not(.short) .kt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  :root.v3 .v-kalender .kev .km { color: var(--ti); font-size: 11.5px; font-weight: 500; opacity: .92; }
-  :root.v3 .v-kalender .kev.short { padding: 1px 7px; }
+  :root.v3 .v-kalender .kev .km { color: var(--bt); font-size: 11.5px; font-weight: 500; opacity: .92; }
+  :root.v3 .v-kalender .kev.short { padding: 1px 7px 1px 11px; }
   :root.v3 .v-kalender .kev.short .kt { font-size: 11.5px; }
-  :root.v3 .v-kalender .kev.can:hover, :root.v3 .v-kalender .kad.item:hover { background: color-mix(in srgb, var(--tc) 90%, #000); }
+  :root.v3 .v-kalender .kev.can:hover, :root.v3 .v-kalender .kad.item:hover { background: color-mix(in srgb, var(--tc) 34%, var(--kv)); }
   /* det som varit: samma färg, ljusare, texten går fortfarande att läsa */
-  :root.v3 .v-kalender .kev.past { opacity: 1; background: color-mix(in srgb, var(--tc) 26%, var(--kv)); }
-  :root.v3 .v-kalender .kev.past :is(.kt, .km) { color: color-mix(in srgb, var(--tc) 30%, var(--ink)); }
+  :root.v3 .v-kalender .kev.past { opacity: 1; background: color-mix(in srgb, var(--tc) 11%, var(--kv)); }
   /* Kalender-setet väljer redan vad som visas, så jobb och privat har samma styrka här. */
   :root.v3 .v-kalender :is(.kev.item, .kad.item, .kml, .kagev).dim { opacity: 1; }
-  :root.v3 .v-kalender .kres::after { background: var(--ti); opacity: 0; }
+  :root.v3 .v-kalender .kres::after { background: var(--tc); opacity: 0; }
   :root.v3 .v-kalender .kev:hover .kres::after { opacity: .7; }
-  :root.v3 .v-kalender .kcopies { background: color-mix(in srgb, var(--ti) 22%, transparent); color: inherit; }
+  :root.v3 .v-kalender .kcopies { background: color-mix(in srgb, var(--tc) 30%, transparent); color: inherit; }
   .v-kalender .kev .km:has(.kpj) { display: flex; align-items: center; gap: 6px; opacity: 1 !important; }
   .kpj { flex: none; padding: 0 5px; border-radius: 5px; background: var(--kv); color: var(--ink); font-size: 10.5px; line-height: 16px; font-weight: 700; font-style: normal; }
   .kpj::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 2px; background: var(--pc); vertical-align: 1px; }
@@ -47,8 +47,9 @@
 
   /* heldagar */
   :root.v3 .v-kalender .kad { align-self: start; margin: 0 3px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 1; }
-  :root.v3 .v-kalender .kad:is(.item, .shoot) { background: var(--tc); color: var(--ti); box-shadow: none; }
-  :root.v3 .v-kalender .kad.fran { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+  :root.v3 .v-kalender .kad.shoot { background: var(--tc); color: var(--ti); box-shadow: none; }
+  :root.v3 .v-kalender .kad.item { padding-left: 11px; background: color-mix(in srgb, var(--tc) 24%, var(--kv)); color: color-mix(in srgb, var(--tc) 32%, var(--ink)); box-shadow: inset 4px 0 0 var(--tc); }
+  :root.v3 .v-kalender .kad.fran { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; box-shadow: none !important; }
   :root.v3 .v-kalender .kad.till { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
   :root.v3 .v-kalender .kad.holi { border: 0; padding-left: 8px; }
   :root.v3 .v-kalender .kad.holi.red { background: color-mix(in srgb, var(--kv-nu) 12%, var(--kv)); color: color-mix(in srgb, var(--kv-nu) 82%, var(--ink)); }
@@ -71,7 +72,8 @@
   :root.v3 .v-kalender .kml:not(.more):not(.holi) { display: block; padding: 2px 6px; border-radius: 5px; font-size: 11.5px; font-weight: 550; color: var(--ink); background: transparent; box-shadow: none; }
   :root.v3 .v-kalender .kml:not(.more):not(.holi):not(.ad):not(.shoot)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--tc); }
   :root.v3 .v-kalender .kml span { color: var(--ink-3); }
-  :root.v3 .v-kalender .kml:is(.ad, .shoot):not(.holi) { background: var(--tc); color: var(--ti, #fff); font-weight: 650; }
+  :root.v3 .v-kalender .kml.shoot { background: var(--tc) !important; color: var(--ti, #fff) !important; font-weight: 650; }
+  :root.v3 .v-kalender .kml.ad:not(.holi) { padding-left: 10px; background: color-mix(in srgb, var(--tc) 24%, var(--kv)); color: color-mix(in srgb, var(--tc) 32%, var(--ink)); font-weight: 650; box-shadow: inset 4px 0 0 var(--tc); }
   :root.v3 .v-kalender .kml.holi { box-shadow: none; }
 }
 
