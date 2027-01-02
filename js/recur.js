@@ -168,17 +168,34 @@ export function nextInstance(t) {
   if (deferOf(t)) notes = setMetaLine(notes, 'Visa från', mv(deferOf(t)));
   return { due: t.due ? mv(t.due) : deadlineOf(t) ? '' : next, next, notes };
 }
+/* Det som bockats av men ännu inte fått sin nästa gång. Stängs KC mitt i, eller svarar inte Google, skapas den nästa gång KC hämtar. */
+const KO = 'recur_ko', igang = new Set();
+const ko = () => store.get(KO, {});
+const glom = id => { const k = ko(); if (k[id]) { delete k[id]; store.set(KO, k); } };
+export function minnsNasta(t) { if (recurOf(t)) { igang.add(t.id); store.set(KO, { ...ko(), [t.id]: { id: t.id, title: t.title, notes: t.notes, due: t.due, listId: t.listId, _src: t._src || 'jobb', vid: Date.now() } }); } }
+/** Avbockningen gick inte, eller ångrades. */
+export const glomNasta = id => { igang.delete(id); glom(id); };
+/** Skapar det som blev kvar. Bara för uppgifter Google säger är klara, och aldrig om nästa gång redan finns. */
+export async function taIgenNasta(tasks = [], klara = []) {
+  for (const t of Object.values(ko())) {
+    if (igang.has(t.id)) continue;
+    const n = nextInstance(t), klar = klara.some(x => x.id === t.id);
+    if (!n || n.slut || tasks.some(x => x.id === t.id) || klar && tasks.some(x => x.title === t.title && recurOf(x)) || !klar && Date.now() - t.vid > 14 * 864e5) { glom(t.id); continue; }
+    if (klar) { igang.add(t.id); await afterComplete(t); }
+  }
+}
 /** Anropas efter att en uppgift bockats av. Skapar nästa instans om uppgiften är återkommande. Returnerar nästa datum eller null. */
 export async function afterComplete(t) {
   const n0 = nextInstance(t);
   if (!n0) return null;
-  if (n0.slut) { toast(n0.slut); return null; }
+  if (n0.slut) { glomNasta(t.id); toast(n0.slut); return null; }
   const { due, next, notes } = n0;
   try {
     const n = await api('addTask', { title: t.title, notes, due, listId: t.listId }, true, t._src || 'jobb');
     if (n.id) store.set('recur_next', { ...Object.fromEntries(Object.entries(store.get('recur_next', {})).slice(-40)), [t.id]: { id: n.id, listId: t.listId, src: t._src || 'jobb' } });
-    toast('Nästa: ' + next);
+    glom(t.id); toast('Nästa: ' + next);
     refresh();
-  } catch (e) { toast('Kunde inte skapa nästa – ' + e.message); }
+  } catch (e) { toast('Nästa gång är inte sparad än, KC försöker igen. ' + e.message); }
+  igang.delete(t.id);
   return next;
 }

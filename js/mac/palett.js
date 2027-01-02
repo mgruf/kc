@@ -71,7 +71,7 @@ const sarskilt = q => { const h = HINT(q); return h === 'Går till Claude' || h 
 function las(q) { V ||= varlden(); const t = tolka(q, V); fyll(D, man, t); return t; }
 const PID = 'pNyFolk';
 export function nyHtml(q) {
-  if (!q.trim()) return `<div class="p-tomt"><h3>Skriv det du vill komma ihåg</h3><p>KC fyller i projekt, person, dag och tid åt dig. Skriver du bara en rubrik hamnar den i Inkorg, så sorterar du den senare.</p><ul><li>Ring Erik om båtarna på fredag 15 min</li><li>Möte om budgeten onsdag 13.00</li><li>Godkänn klippschemat senast torsdag</li></ul></div>`;
+  if (!q.trim()) return `<div class="p-tomt"><h3>Skriv det du vill komma ihåg</h3><p>KC fyller i projekt, person, dag och tid åt dig. Skriver du bara en rubrik hamnar den i Inkorg tills du ger den en status.</p><ul><li>Ring Erik om båtarna på fredag 15 min</li><li>Möte om budgeten onsdag 13.00</li><li>Godkänn klippschemat senast torsdag</li></ul></div>`;
   const s = sarskilt(q.trim()); if (s) return `<div class="p-tomt"><h3>${s === 'Går till Claude' ? 'Det här är en fråga' : 'Det här är en länk'}</h3><p>${s === 'Går till Claude' ? 'Tryck retur så svarar Claude här.' : 'Tryck retur så sparas den bland det du vill läsa eller titta på.'}</p></div>`;
   las(q); const H = handelse(), x = som(D, null), i = importance(x), u = urgency(x), pj = valbaraProjekt(), g = D.tags[0] || '', tider = [...new Set([0, .25, .5, .75, 1, 1.5, 2, 3, 4, 8, D.tid])].sort((a, b) => a - b);
   const f = (k, l, ikon, inn, tom, cls = '') => `<label class="p-f2 ${tom ? 'tom' : ''} ${cls}"><small>${l}</small><span>${ikon}${inn}</span></label>`;
@@ -114,7 +114,7 @@ export async function nySpara(fler) {
     if (!H && D.status === 'pagar' && !(await platsForFler()) || !H && D.fokus && !(await platsIFokus())) return;
     const d = D; P.text(''); nollstall('fanga'); if (fler) P.rita(); else P.stang();
     if (H) { if (!(await sparaHandelse(d))) return tillbaka(q); }
-    else { const t = await sparaNy(d, srcN()); if (!t) return tillbaka(q); toast(!d.status ? 'Sparad i Inkorg' : ['delegerad', 'vantar'].includes(d.status) ? 'Sparad i Jag väntar på andra' : d.due ? `Sparad till ${dagord(d.due)}` : 'Sparad'); }
+    else { const t = await sparaNy(d, srcN()); if (!t) return tillbaka(q); toast(!d.status ? 'Sparad i Inkorg' : ['delegerad', 'vantar'].includes(d.status) ? `Sparad i ${statuses().find(s => s.id === d.status)?.name || 'Väntar på'}` : d.due ? `Sparad till ${dagord(d.due)}` : 'Sparad'); }
   } finally { SPARAR = false; }
 }
 /** Det gick inte att spara: texten ska inte försvinna. */

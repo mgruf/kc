@@ -26,7 +26,7 @@ export function saker() {
     return { sort: 'inbjudan', id: x.eventId, titel: x.title, tid: x.created || '', sub: `${[x.organizer, `${dagord(day)}${x.allDay ? '' : ' ' + kl(x.start)}`].filter(Boolean).join(', ')}. ${x.allDay ? '' : krock ? 'Krockar med ' + cleanTitle(krock.title) + '.' : 'Du är ledig då.'}`, krock };
   });
   const med = beeperPossible() ? beeperChats().map(c => ({ sort: 'meddelande', id: c.id, titel: c.text || 'Nytt meddelande', sub: `${c.from ? c.from + ' i ' : ''}${c.title}, ${nar(c.date)}`, tid: c.date })) : [];
-  const upp = inboxTasks().map(t => ({ sort: 'uppgift', id: t.id, titel: cleanTitle(t.title), sub: 'Saknar status och datum', tid: t.updated }));
+  const upp = inboxTasks().map(t => ({ sort: 'uppgift', id: t.id, titel: cleanTitle(t.title), sub: 'Saknar status', tid: t.updated }));
   const ant = [...kcInNotes().map(n => ({ sort: 'anteckning', id: n._src + '/' + n.id, n, titel: n.title || 'Ny anteckning', sub: 'Saknar mapp', tid: n.modified })), ...inboxNotes().map(n => ({ sort: 'anteckning', id: n.id, apple: true, titel: n.title, sub: 'I Apple Notes', tid: n.modified }))];
   const spa = strayLinks().map(t => { const s = strayLink(t); return { sort: 'sparat', id: t.id, titel: s.title || siteOf(s.url), sub: `Länk${s.title ? ' från ' + siteOf(s.url) : ''}, sparad ${nar(t.updated)}`, url: s.url, fack: s.fack, tid: t.updated }; });
   return [...inv, ...med, ...upp, ...ant, ...spa];

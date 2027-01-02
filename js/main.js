@@ -335,6 +335,7 @@ let lastBadge = -1;
 const postBadge = () => { if (!NATIVE || !S.data) return; const n = fireCount(); if (n !== lastBadge) { lastBadge = n; try { window.webkit.messageHandlers.kc.postMessage({ badge: n }); } catch {} } };
 
 on('render', () => syncNative(window.kcSummary));
+on('hamtat', () => import('./recur.js').then(m => m.taIgenNasta(S.data.tasks, S.data.doneTasks)).catch(() => {}));   // upprepade uppgifter som inte hann få sin nästa gång
 nativeReady();
 handleShareRoute();
 parseRoute();

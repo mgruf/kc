@@ -1,12 +1,12 @@
 /* KC på telefonen: Uppgifter. Fyra flikar (I dag, Listor, Projekt, Personer) och listorna bakom dem.
    I dag ställer vald tid mot ledig tid och säger vad man börjar med och varför. Sortera tar en uppgift i taget. */
-import { S, api, people, emit, statuses, statusOf, ctxOf, allContexts, setCtxLine, setMetaLine, metaLine, deadlineOf, blocks, quadOf, QUAD, addWorkdays, workdaysSince, threadOf, personByKey, firstName, projects, isArchived, tagColor, MONTHS, monday, TAG_RE } from '../core.js';
+import { S, api, people, emit, statuses, statusOf, ctxOf, allContexts, setCtxLine, setMetaLine, metaLine, deadlineOf, egnaListor, samla, visible, blocks, quadOf, QUAD, addWorkdays, workdaysSince, threadOf, personByKey, firstName, projects, isArchived, tagColor, MONTHS, monday, TAG_RE } from '../core.js';
 import { taskHoursOf } from '../plan.js';
-import '../recur.js';
+import { recurOf, labelRule } from '../recur.js';
 import { pref, setPref } from '../ui.js';
-import { viewTasks, viewTitle, cfg, reopen, lists } from '../views/uppgifter.js';
+import { viewTasks, viewTitle, cfg, reopen, recDlg, setRecur } from '../views/uppgifter.js';
 import { topp, sokB, under, seg, rub, mer, btn, ic, ring, sq, cic, lic, quad, ava, bock, akt, fraga, valj, angra, kvitto, cap, dagord, dagen_, kortdag, kl, tim, antal, proj, projNamn, esc, toast, ymd, parseYmd, addDays, todayStr } from './bas.js';
-import { find, oppna, mina, personOf, pkey, nastaMote, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, pagaende, poang, skal, ledigt, foreslaDag, dagen, produktioner, registret, projektFor, listaFor, radMedStatus, spara, satt, taBort, cleanTitle, statusId, nara, medTag } from './data.js';
+import { arInkorg, find, oppna, mina, personOf, pkey, nastaMote, mig, andra, uppfoljning, dagFor, kommande, sortera, inkorg, aterkommande, pagaende, poang, skal, ledigt, foreslaDag, dagen, produktioner, registret, projektFor, listaFor, radMedStatus, spara, satt, taBort, cleanTitle, statusId, nara, medTag } from './data.js';
 import { tolka, tidText } from './tolka.js';
 import * as ny from './ny.js';
 import { projektRuta } from '../nyttprojekt.js';
@@ -14,7 +14,7 @@ import { valjKnapp, nollstall, valjer, valjSida } from './valj.js';
 import { statusarSida, kontexterSida, smartIkon } from './listor.js';
 
 const FLIKAR = [['uppgifter/idag', 'I dag'], ['uppgifter/listor', 'Listor'], ['uppgifter/projekt', 'Projekt'], ['uppgifter/personer', 'Personer']];
-const ALIAS = { fokus: 'idag', vantar: 'andra', granska: 'sortera', planerade: 'kommande', svara: 'kontext:Svara' };
+const ALIAS = { fokus: 'idag', vantar: 'status:vantar', granska: 'sortera', 'status:ingen': 'inkorg', planerade: 'kommande', svara: 'kontext:Svara' };
 const A = s => encodeURIComponent(s);
 
 // ---------- raden ----------
@@ -41,34 +41,35 @@ function idag() {
   const f = d.tre[0], pag = f && statusId(f) === 'pagar', s = f && skal(f), vald = d.fokus.length, trog = pagaende().find(t => workdaysSince(t.updated) >= 3 && pref('m_haller:' + t.id, '') !== todayStr());
   const kort = f ? `<section class="m-kort u-b"><button type="button" class="u-bt" data-m="opp" data-id="${esc(f.id)}"><small>${vald ? 'Börja här' : 'Mitt förslag'}, 1 av ${d.tre.length}${vald ? ' i fokus' : ''}</small><h2>${esc(cleanTitle(f.title))}</h2><p>${[proj(f) && `${sq(proj(f))}${esc(projNamn(proj(f)))}`, s.txt && `<span class="${s.hot ? 'rod' : ''}">${esc(s.txt)}</span>`].filter(Boolean).join('')}</p></button>
     <div class="m-kn">${pag ? btn('Klar', 'u-klar', 'mork', `data-id="${esc(f.id)}"`) : btn(`Börja, ${tim(taskHoursOf(f))}`, 'u-borja', 'mork', `data-id="${esc(f.id)}"`)}${btn('Inte i dag', 'u-intedag', '', `data-id="${esc(f.id)}"`)}</div></section>`
-    : tomt(ic('upp', 30), 'Inget som måste göras i dag', sortera().length ? 'Sortera några uppgifter, så föreslår KC tre att börja med.' : 'Njut av det, eller välj något ur Listor.');
+    : tomt(ic('upp', 30), 'Inget som måste göras i dag', sortera().length ? 'Ge något i Inkorgen en status, så föreslår KC tre att börja med.' : 'Njut av det, eller välj något ur Listor.');
   const utanS = t => utan.has(t.id) ? { sub: 'Får inte plats i dag', hot: true } : {};
   el_.innerHTML = `<div class="mob">${topp('Uppgifter', '', valjKnapp([...d.tre, ...d.utanfor]) + sokB) + seg(FLIKAR, 'uppgifter/idag', 'fyra')}${tid}${kort}
     ${d.tre.length > 1 ? grupp(vald ? 'Också i fokus' : 'Sedan', d.tre.slice(1), {}) : ''}${!vald && d.tre.length ? btn(d.tre.length === 1 ? 'Ta den' : `Ta dessa ${{ 2: 'två', 3: 'tre' }[d.tre.length]}`, 'u-tatre', 'bred') : ''}
     ${trog ? `<section class="m-kort u-fr"><b>Håller du fortfarande på med ${esc(cleanTitle(trog.title))}?</b><p>Den har varit orörd i ${workdaysSince(trog.updated)} arbetsdagar.</p><div class="m-kn">${btn('Ja', 'u-haller', '', `data-id="${esc(trog.id)}"`)}${btn('Lägg tillbaka', 'u-tillbaka', '', `data-id="${esc(trog.id)}"`)}</div></section>` : ''}
     ${grupp('Utanför fokus', d.utanfor.slice(0, VISA), t => ({ ...utanS(t), knapp: btn('Flytta', 'u-flytta', 'liten', `data-id="${esc(t.id)}"`) }))}${d.utanfor.length > VISA ? btn(`Visa ${d.utanfor.length - VISA} till`, 'u-fler', 'tyst bred') : ''}
-    <div class="u-sl">${andra().nu.length ? mer('Följ upp i dag', andra().nu.length, 'uppgifter/andra') : ''}${sortera().length ? mer(`${sortera().length} att ta ställning till`, '<b>Sortera</b>', 'uppgifter/sortera') : ''}</div></div>`;
+    <div class="u-sl">${andra().nu.length ? mer('Följ upp i dag', andra().nu.length, 'uppgifter/andra') : ''}${sortera().length ? mer(`${sortera().length} i Inkorgen utan status`, '<b>Sortera</b>', 'uppgifter/sortera') : ''}</div></div>`;
 }
 let el_ = null;
 
 // ---------- Listor ----------
 function listor() {
-  const ik = inkorg(), m = mig(), a = andra(), k = kommande(), e = mina(), s = sortera(), bl = m.filter(blocks).length, nd = k.map(deadlineOf).filter(Boolean).sort()[0], q0 = e.filter(t => quadOf(t) === 0).length, all = oppna();
+  const ik = inkorg(), m = mig(), at = aterkommande(), k = kommande(), e = mina(), bl = m.filter(blocks).length, nd = k.map(deadlineOf).filter(Boolean).sort()[0], q0 = e.filter(t => quadOf(t) === 0).length, all = oppna();
   const l = (n, col, namn, sub, x, href, hot) => `<a class="u-l" href="#/uppgifter/${href}">${lic(n, col)}<span><b>${namn}</b><small class="${hot ? 'rod' : ''}">${sub}</small></span><em>${x}</em>${ic('chev', 18)}</a>`;
   const egna = (cfg().smart || []).filter(x => x.visa !== false), per = id => all.filter(t => statusId(t) === id).length, cn = {}; all.forEach(t => ctxOf(t).forEach(c => cn[c.toLowerCase()] = (cn[c.toLowerCase()] || 0) + 1));
   el_.innerHTML = `<div class="mob">${huvud('listor')}<nav class="u-ls" aria-label="Listor">
-    ${l('inkorg', '#00809C', 'Inkorg', ik.nya.length ? `Senast: ${esc(cleanTitle(ik.nya[0].title))}` : 'Allt har en plats', ik.nya.length, 'inkorg')}
+    ${l('inkorg', '#00809C', 'Inkorg', ik.alla.length ? 'Saknar status' : 'Allt har en status', ik.alla.length, 'inkorg')}
     ${l('mig', '#C2321C', 'Andra väntar på mig', bl ? `${bl} blockerar någon` : 'Ingen är blockerad', m.length, 'mig', !!bl)}
-    ${l('andra', '#B06A00', 'Jag väntar på andra', a.nu.length ? `${a.nu.length} att påminna i dag` : 'Inget att påminna om i dag', a.alla.length, 'andra')}
     ${l('kommande', '#8A2FC4', 'Kommande', nd ? `Nästa deadline ${dagen_(nd)}` : 'Uppgifter med datum', k.length, 'kommande')}
-    ${l('eisenhower', '#2457D6', 'Eisenhower', q0 ? `${q0} ${q0 === 1 ? 'viktig och brådskande' : 'viktiga och brådskande'}` : 'Inget viktigt som brådskar', e.length, 'eisenhower')}
-    ${l('sortera', '#0B8457', 'Sortera', s.length ? 'Saknar status eller datum' : 'Allt har en plats', s.length, 'sortera')}</nav>
+    ${l('aterkommande', '#2E8B57', 'Återkommande', at.utan.length ? `${at.utan.length} saknar hur ofta` : at.med.length ? 'Närmast: ' + esc(cleanTitle(at.med[0].title)) : 'Inget som upprepas', at.alla.length, 'aterkommande')}
+    ${l('eisenhower', '#2457D6', 'Eisenhower', q0 ? `${q0} ${q0 === 1 ? 'viktig och brådskande' : 'viktiga och brådskande'}` : 'Inget viktigt som brådskar', e.length, 'eisenhower')}</nav>
     <section>${rub('Egna smarta listor')}<div class="u-eg">${egna.map(x => `<a href="#/uppgifter/${A('smart:' + x.id)}">${smartIkon(x, 22)}<span>${esc(x.name)}</span><em>${viewTasks({ kind: 'smart', val: x.id }).length}</em>${ic('chev', 18)}</a>`).join('')}<button type="button" data-m="ls-smart">${ic('plus', 22)}<span>Ny smart lista</span></button></div></section>
     <section>${rub('Status', '<a href="#/uppgifter/statusar">Ändra</a>')}<div class="u-sg">${statuses().map(x => `<a href="#/uppgifter/${A('status:' + x.id)}">${ring(x.id, 20)}<b>${esc(x.name)}</b><em>${per(x.id)}${x.id === 'pagar' ? ' av 3' : ''}</em></a>`).join('')}</div></section>
     <section>${rub('Kontext', '<a href="#/uppgifter/kontexter">Ändra</a>')}<div class="u-kg">${allContexts().map(c => `<a href="#/uppgifter/${A('kontext:' + c)}" aria-label="${esc(c)}, ${cn[c.toLowerCase()] || 0} uppgifter">${cic(c, 21)}<span>${esc(c)}</span></a>`).join('')}</div></section>
-    <div class="u-sl">${mer('Alla uppgifter', all.length, 'uppgifter/alla')}${mer('Listorna i Google', lists().length, 'uppgifter/googlelistor')}${mer('Avklarade', 'två veckor', 'uppgifter/klart')}${viewTasks({ kind: 'senare' }).length ? mer('Visas senare', viewTasks({ kind: 'senare' }).length, 'uppgifter/senare') : ''}</div></div>`;
+    <div class="u-sl">${mer('Alla uppgifter', all.length, 'uppgifter/alla')}${egna_().length ? mer('Egna listor', egna_().length, 'uppgifter/googlelistor') : ''}${mer('Avklarade', 'två veckor', 'uppgifter/klart')}${viewTasks({ kind: 'senare' }).length ? mer('Visas senare', viewTasks({ kind: 'senare' }).length, 'uppgifter/senare') : ''}</div></div>`;
 }
-const googlelistor = () => { const all = viewTasks({ kind: 'alla' }); el_.innerHTML = `<div class="mob">${under('Listorna i Google', 'Så ligger uppgifterna i Google Tasks', 'uppgifter/listor')}<div class="u-eg">${lists().map(l => `<a href="#/uppgifter/${A('lista:' + l.id)}">${ic('lista', 22)}<span>${esc(l.title.replace(/^[^\p{L}\p{N}]+/u, ''))}</span><em>${all.filter(t => t.listId === l.id).length}</em>${ic('chev', 18)}</a>`).join('')}</div></div>`; };
+/** Egna listor i Google Tasks, utan inkorgen och det som bara är en status. */
+const egna_ = () => egnaListor().filter(l => visible({ mode: l.mode }) && !arInkorg(l.title));
+const googlelistor = () => { const all = viewTasks({ kind: 'alla' }); el_.innerHTML = `<div class="mob">${under('Egna listor', 'Listor du har i Google Tasks', 'uppgifter/listor')}<div class="u-eg">${egna_().map(l => `<a href="#/uppgifter/${A('lista:' + l.id)}">${ic('lista', 22)}<span>${esc(l.title.replace(/^[^\p{L}\p{N}]+/u, ''))}</span><em>${all.filter(t => t.listId === l.id).length}</em>${ic('chev', 18)}</a>`).join('')}</div></div>`; };
 
 // ---------- Andra väntar på mig / Jag väntar på andra / Kommande ----------
 let MIGF = 'alla';
@@ -85,17 +86,22 @@ function migSida() {
     ${[...g.values()].map(({ p, l }) => `<section class="u-pg"><header>${p ? `<a href="#/uppgifter/${A('person:' + (p.email || p.name))}">${ava(p, 32)}<b>${esc(p.name)}</b></a><small>${nar(p)}</small>` : '<b>Utan person</b>'}</header>${lista(l, t => ({ ...sub(t), ring: false, pers: false, right: '', knapp: knapp(t) }))}</section>`).join('') || tomt(lic('mig', '#C2321C', 30), MIGF === 'alla' ? 'Ingen väntar på dig' : 'Inget här', 'Uppgifter med en person, kontexterna Svara och Beslut och det som blockerar någon samlas här.')}</div>`;
 }
 let ANDRA_ALLA = false;
-function andraSida() {
-  const a = andra(), dagar = t => { const n = Math.max(0, Math.round((Date.now() - new Date(t.updated)) / 864e5)); return n ? antal(n, 'dag', 'dagar') : 'i dag'; };
+/** Följ upp: allt jag väntar på, eller bara en av statusarna Väntar på och Delegerat. */
+function andraSida(id = '') {
+  const a = id ? andra(viewTasks({ kind: 'status', val: id }).filter(t => !S.done[t.id])) : andra(), dagar = t => { const n = Math.max(0, Math.round((Date.now() - new Date(t.updated)) / 864e5)); return n ? antal(n, 'dag', 'dagar') : 'i dag'; };
   const vem = t => { const p = personOf(t); return statusId(t) === 'delegerad' ? `Delegerat${p ? ' till ' + p.name : ''}` : p ? `Väntar på ${p.name}` : 'Väntar på svar'; };
   const sen = a.sen.slice(0, ANDRA_ALLA ? 999 : 6), rest = a.sen.length - sen.length;
-  el_.innerHTML = `<div class="mob">${under('Jag väntar på andra', `${antal(a.alla.length, 'sak', 'saker')}${a.nu.length ? `, ${a.nu.length} att påminna i dag` : ''}`, 'uppgifter/listor', valjKnapp([...a.nu, ...a.sen, ...a.utan]))}
+  el_.innerHTML = `<div class="mob">${under(id ? `${ring(id, 24)}<span>${esc(statuses().find(s => s.id === id)?.name || '')}</span>` : 'Följ upp', `${antal(a.alla.length, 'sak', 'saker')}${a.nu.length ? `, ${a.nu.length} att påminna i dag` : ''}`, 'uppgifter/listor', valjKnapp([...a.nu, ...a.sen, ...a.utan]))}
     ${grupp('Följ upp i dag', a.nu, t => ({ sub: `${vem(t)}, ${dagar(t)}`, right: '', pers: false, knapp: btn('Påminn', 'u-paminn', 'liten', `data-id="${esc(t.id)}"`) }))}
     ${grupp('Senare', sen, t => { const c = uppfoljning(t) || t.due; return { sub: `${statusId(t) === 'delegerad' ? 'Delegerat' : 'Väntar på'}, följ upp ${dagen_(c)}`, right: '' }; })}
     ${rest ? `<button type="button" class="m-mer" data-m="u-andralla"><span>Visa alla</span><em>${rest} till</em>${ic('chev', 18)}</button>` : ''}
-    ${grupp('Utan dag för uppföljning', a.utan, t => ({ sub: `${vem(t)}, ${dagar(t)}`, right: '', pers: false, knapp: btn('Välj dag', 'u-check', 'liten', `data-id="${esc(t.id)}"`) }), a.utan.length > 1 ? btn('Sprid ut alla', 'u-sprid', 'lank') : '')}
+    ${grupp('Utan dag för uppföljning', a.utan, t => ({ sub: `${vem(t)}, ${dagar(t)}`, right: '', pers: false, knapp: btn('Välj dag', 'u-check', 'liten', `data-id="${esc(t.id)}"`) }), a.utan.length > 1 ? btn('Sprid ut alla', 'u-sprid', 'lank', `data-s="${id}"`) : '')}
     ${a.alla.length ? '' : tomt(lic('andra', '#B06A00', 30), 'Du väntar inte på någon', 'När du delegerar något eller väntar på svar hamnar det här.')}
     <p class="m-txt">När du lämnar över något föreslår KC uppföljning efter tre arbetsdagar. Tills dess syns det bara här.</p></div>`;
+}
+function aterkommandeSida() {
+  const a = aterkommande(), o = t => { const r = recurOf(t); return { sub: dagFor(t) ? cap(dagord(dagFor(t))) : '', right: '', pers: false, knapp: btn(r ? esc(cap(labelRule(r))) : 'Hur ofta?', 'u-hurofta', 'liten', `data-id="${esc(t.id)}"`) }; };
+  el_.innerHTML = `<div class="mob">${under('Återkommande', antal(a.alla.length, 'uppgift', 'uppgifter'), 'uppgifter/listor', valjKnapp(a.alla))}${grupp('Välj hur ofta', a.utan, o)}${a.utan.length ? grupp('Upprepas', a.med, o) : a.med.length ? lista(a.med, o) : ''}${a.alla.length ? '' : tomt(lic('aterkommande', '#2E8B57', 30), 'Inget som upprepas', 'Välj Upprepa på en uppgift så hamnar den här.')}</div>`;
 }
 let SENARE = false;
 function kommandeSida() {
@@ -173,13 +179,13 @@ function sortNotes(t, g) {
 }
 function sorteraSida(id) {
   const all = sortera(), l = all.filter(t => !HOPPA.has(t.id)); let t = (id && find(id)) || l[0]; if (id && t && (S.done[t.id] || HOPPA.has(t.id))) t = l[0];
-  if (!t) { el_.innerHTML = `<div class="mob">${under('Sortera', HOPPA.size && all.length ? `${all.length} kvar som du hoppade över` : 'Allt har en plats', 'uppgifter/listor')}${tomt(ic('inkorg', 30), all.length ? 'Genomgången är klar' : 'Inget att sortera', all.length ? 'De du hoppade över ligger kvar.' : 'Nya uppgifter utan status eller datum dyker upp här.', all.length ? btn('Ta dem nu', 'so-om', 'mork') : `<a class="m-btn mork" href="#/uppgifter/idag">Till I dag</a>`)}</div>`; return; }
+  if (!t) { el_.innerHTML = `<div class="mob">${under('Sortera Inkorgen', HOPPA.size && all.length ? `${all.length} kvar som du hoppade över` : 'Allt har en plats', 'uppgifter/listor')}${tomt(ic('inkorg', 30), all.length ? 'Genomgången är klar' : 'Inget att sortera', all.length ? 'De du hoppade över ligger kvar.' : 'Det du skriver ner utan status hamnar här.', all.length ? btn('Ta dem nu', 'so-om', 'mork') : `<a class="m-btn mork" href="#/uppgifter/idag">Till I dag</a>`)}</div>`; return; }
   const g = forslag(t), x = { ...t, notes: sortNotes(t, g), tags: g.tag ? [g.tag] : [], due: null }, dg = Math.round((Date.now() - new Date(t.updated)) / 864e5), q = quadOf(x);
   const urs = threadOf(t) ? 'Uppgift från ett mejl' : `Från ${/INBOX|inkorg/i.test(t.list) ? 'Inkorg' : esc(t.list.replace(/^[^\p{L}\p{N}]+/u, ''))}`;
   const c = (k, h, tomt) => `<button type="button" data-m="so-f" data-k="${k}" class="${h ? '' : 'tom'}">${h || ic('plus', 16) + tomt}</button>`, pf = g.person && firstName(g.person.name), up = dagord(ymd(addWorkdays(new Date(), 3)));
   const v = (s, sub, on) => `<button type="button" class="${on ? 'on' : ''}" data-m="so-v" data-k="${s}"><b>${ring(s, 19)}${s === 'delegerad' ? 'Delegera' : esc(statuses().find(y => y.id === s)?.name || s)}</b><small>${sub}</small></button>`;
   const nr = Math.max(1, all.length - l.length + 1);
-  el_.innerHTML = `<div class="mob so" data-id="${esc(t.id)}">${under('Sortera', all.length > 1 ? `${nr} av ${all.length} som saknar status eller datum` : 'Den sista', 'uppgifter/listor', btn('Hoppa över', 'so-hoppa', 'liten'))}
+  el_.innerHTML = `<div class="mob so" data-id="${esc(t.id)}">${under('Sortera Inkorgen', all.length > 1 ? `${nr} av ${all.length}. Välj en status, så är den klar` : 'Den sista', 'uppgifter/listor', btn('Hoppa över', 'so-hoppa', 'liten'))}
     <section class="m-kort so-k"><button type="button" class="so-t" data-m="opp" data-id="${esc(t.id)}"><small>${urs}, ${dg < 1 ? 'i dag' : antal(dg, 'dag', 'dagar') + ' sedan'}</small><h2>${esc(cleanTitle(t.title))}</h2></button><h3>Mitt förslag, tryck för att ändra</h3><div class="so-c">${c('tag', g.tag && sq(g.tag, 12) + esc(projNamn(g.tag)), 'Projekt')}${c('person', g.person && ava(g.person, 22) + esc(g.person.name), 'Person')}${c('ctx', g.ctx.length && cic(g.ctx[0], 18) + esc(g.ctx.join(', ')), 'Kontext')}${c('tid', g.tid && tim(g.tid), 'Tid')}${c('dag', cap(dagord(g.dag)), 'Dag')}${c('ruta', quad(q, 18) + ['Viktig och brådskande', 'Viktig, inte brådskande', 'Brådskande', 'Inte viktig'][q], '')}</div></section>
     <section>${rub('Vad händer med den?')}<div class="so-v">${v('nasta', `${cap(dagord(g.dag))}${g.led ? ', ' + tim(g.led) + ' ledigt' : ''}`, true)}${v('pagar', 'Jag har börjat')}${v('planera', 'Måste delas upp')}${v('delegerad', pf ? `${esc(pf)}, följ upp ${up}` : 'Välj person')}${v('vantar', pf ? `På ${esc(pf)}` : 'Välj person')}${v('framtid', 'Inget löfte')}</div></section>${valjKnapp(all) ? btn('Ändra flera på en gång', 'v-in', 'bred') : ''}${btn('Ta bort, den behövs inte', 'so-bort', 'tyst bred')}</div>`;
 }
@@ -266,7 +272,17 @@ async function borja(t) {
   const f = { notes: t.notes || '', due: t.due || '' }; satt(t, 'pagar', {}, {}); spara(t, { notes: setMetaLine(t.notes, 'Fokus', todayStr()) });
   angra('Du har börjat', () => spara(t, f));
 }
+/** En status direkt från raden i inkorgen. Delegerat och Väntar på behöver en person. */
+async function geStatus(t, s) {
+  let person = personOf(t);
+  if ((s === 'delegerad' || s === 'vantar') && !person) { person = await ny.valjPerson(null, s === 'delegerad' ? 'Vem gör det?' : 'Vem väntar du på?'); if (!person) return; }
+  if (s === 'pagar' && !(await ny.platsForFler(t))) return;
+  t = find(t.id) || t; const f = { notes: t.notes || '', listId: t.listId }; satt(t, s, { person });
+  angra(`${statuses().find(x => x.id === s)?.name}: ${cleanTitle(t.title)}`, () => { const n = find(t.id) || t; spara(n, { notes: f.notes, ...(n.listId !== f.listId ? { listId: f.listId } : {}) }); });
+}
 akt({
+  'u-status': b => { const t = T(b); if (t) geStatus(t, b.dataset.s); },
+  'u-dagnasta': () => { const l = inkorg().dag.map(t => [t, t.notes || '']); samla(() => l.forEach(([t]) => satt(t, 'nasta'))); angra(`${antal(l.length, 'uppgift', 'uppgifter')} till Nästa`, () => samla(() => l.forEach(([t, notes]) => spara(t, { notes })))); },
   'u-borja': b => borja(T(b)),
   'u-klar': b => import('../ui.js').then(m => { const t = T(b); m.toggleDone(t.id); angra('Klar: ' + cleanTitle(t.title), () => S.done[t.id] && m.toggleDone(t.id)); }),
   'u-intedag': b => { const t = T(b), d = foreslaDag(taskHoursOf(t)).dag, f = { notes: t.notes || '', due: t.due || '' }; spara(t, { due: d, notes: setMetaLine(t.notes, 'Fokus', '') }); angra('Flyttad till ' + dagord(d), () => spara(t, f)); },
@@ -284,7 +300,8 @@ akt({
   'u-svara': b => { const t = T(b), p = personOf(t), k = p?.email && personByKey(p.email), ring_ = har(t, 'ringa'); if (ring_ && k?.phones?.[0]) location.href = 'tel:' + String(k.phones[0]).replace(/[^+\d]/g, ''); else oppnaKalla(t, p); },
   'u-oppna': b => { const t = T(b); oppnaKalla(t, null); },
   'u-check': async b => { const t = T(b), v = await ny.valjDag('Följ upp', ymd(addWorkdays(new Date(), 3)), { lugn: true, utan: false }); if (v) satt(t, statusId(t), { check: v }); },
-  'u-sprid': async () => { const l = andra().utan; if (await fraga('Sprid ut uppföljningarna?', `${l.length} saker får varsin dag, tre om dagen från nästa arbetsdag. Det äldsta kommer först.`, [['ja', 'Sprid ut', 'mork'], ['', 'Avbryt', 'tyst']]) !== 'ja') return; for (let i = 0; i < l.length; i++) { await satt(l[i], statusId(l[i]), { check: ymd(addWorkdays(new Date(), 1 + Math.floor(i / 3))) }); } kvitto('Alla har en dag'); },
+  'u-hurofta': b => { const t = T(b); if (t) recDlg(recurOf(t) || 'varje vecka', r => setRecur(t, r || '')); },
+  'u-sprid': async b => { const l = andra().utan.filter(t => !b.dataset.s || statusId(t) === b.dataset.s); if (await fraga('Sprid ut uppföljningarna?', `${l.length} saker får varsin dag, tre om dagen från nästa arbetsdag. Det äldsta kommer först.`, [['ja', 'Sprid ut', 'mork'], ['', 'Avbryt', 'tyst']]) !== 'ja') return; for (let i = 0; i < l.length; i++) { await satt(l[i], statusId(l[i]), { check: ymd(addWorkdays(new Date(), 1 + Math.floor(i / 3))) }); } kvitto('Alla har en dag'); },
   'u-paminn': async b => {
     const t = T(b), p = personOf(t), k = p?.email && personByKey(p.email), tel = k?.phones?.[0];
     const v = await valj('Påminn' + (p ? ' ' + firstName(p.name) : ''), [...(threadOf(t) ? [['trad', ic('med', 22), 'Öppna mejltråden']] : []), ...(p?.email ? [['mejl', ic('med', 22), 'Skriv ett mejl']] : []), ...(tel ? [['sms', ic('med', 22), 'Skicka sms'], ['ring', ic('folk', 22), 'Ring']] : []), ['klar', ic('bock', 22), 'Jag har fått svar'], ['sen', ic('vecka', 22), 'Vänta tre arbetsdagar till']], ''); if (!v) return;
@@ -306,11 +323,11 @@ export function forNy() {
 
 // ---------- vägen ----------
 function inkorgSida() {
-  const i = inkorg(), o = t => ({ sub: '', knapp: `<a class="m-btn liten" href="#/uppgifter/${A('sortera:' + t.id)}">Sortera</a>` });
-  el_.innerHTML = `<div class="mob">${under('Inkorg', i.nya.length ? antal(i.nya.length, 'uppgift', 'uppgifter') + ' att ge en plats' : 'Allt har en plats', 'uppgifter/listor', valjKnapp(i.alla))}
-    ${i.alla.length ? `${i.ovr.length ? grupp('Att ge en plats', i.nya, o) : lista(i.nya, o)}${grupp('Har redan status eller dag', i.ovr)}` : tomt(ic('inkorg', 30), 'Inkorgen är tom', 'Det du skriver ner utan status och dag hamnar här.')}</div>`;
+  const i = inkorg(), o = t => ({ sub: '', knapp: `<a class="m-btn liten" href="#/uppgifter/${A('sortera:' + t.id)}">Sortera</a>` }), n = i.alla.length;
+  el_.innerHTML = `<div class="mob">${under('Inkorg', n ? antal(n, 'uppgift', 'uppgifter') + ' utan status' : 'Allt har en status', 'uppgifter/listor', valjKnapp(i.alla))}
+    ${n ? `<p class="m-txt">Välj en status så lämnar uppgiften Inkorgen. Ger du den en dag blir den Nästa.</p>${n > 1 ? '<a class="m-btn mork bred" href="#/uppgifter/sortera">Ta en i taget</a>' : ''}${i.dag.length ? grupp('Nytt', i.nya, o) : i.nya.length ? lista(i.nya, o) : ''}${grupp('Har en dag men ingen status', i.dag, t => ({ ...o(t), sub: dagFor(t) ? cap(dagord(dagFor(t))) : 'Upprepas' }), i.dag.length > 1 ? btn('Gör alla till Nästa', 'u-dagnasta', 'liten') : '')}` : tomt(ic('inkorg', 30), 'Inkorgen är tom', 'Det du skriver ner utan status hamnar här.')}</div>`;
 }
-const SIDOR = { inkorg: inkorgSida, idag, listor, projekt: projektFlik, personer, mig: migSida, andra: andraSida, kommande: kommandeSida, eisenhower, sortera: () => sorteraSida(''), googlelistor, statusar: () => statusarSida(el_), kontexter: () => kontexterSida(el_) };
+const SIDOR = { inkorg: inkorgSida, idag, listor, projekt: projektFlik, personer, mig: migSida, andra: () => andraSida(), 'status:vantar': () => andraSida('vantar'), 'status:delegerad': () => andraSida('delegerad'), aterkommande: aterkommandeSida, kommande: kommandeSida, eisenhower, sortera: () => sorteraSida(''), googlelistor, statusar: () => statusarSida(el_), kontexter: () => kontexterSida(el_) };
 export function render(el, args) {
   el_ = el; if (!S.data) { el.innerHTML = `<div class="mob">${topp('Uppgifter')}${tomt(ic('upp', 30), 'Ingen data än', 'Koppla KC i inställningarna.')}</div>`; return; }
   let a = args[0] || pref('m_upp', 'idag'); try { a = decodeURIComponent(a); } catch {} a = ALIAS[a] || (a === 'status:fokus' ? 'idag' : a === 'status:svara' ? 'kontext:Svara' : a);

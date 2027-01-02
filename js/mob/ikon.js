@@ -96,3 +96,4 @@ export const VI = {
   sno: MOLN(-3) + DROPP('M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01').replace('/>', ' stroke-width="2.6"/>'),
   aska: MOLN(-3) + '<path d="M12.5 15.5l-2 3h3l-2 3" stroke="#E58A00"/>',
 };
+LI.aterkommande = FI.upprepa;
