@@ -146,16 +146,17 @@ export async function undoNext(t) {
   delete all[t.id]; store.set('recur_next', all);
   try { await api('deleteTask', { listId: n.listId, taskId: n.id }, true, n.src); } catch {}   // redan borttagen
 }
-/** Anropas efter att en uppgift bockats av. Skapar nästa instans om uppgiften är återkommande. Returnerar nästa datum eller null.
-    Nästa datum räknas från förfallodatumet; ligger det i det förflutna räknas det fram tills det är idag eller senare. */
-export async function afterComplete(t) {
+/** Nästa gång för en återkommande uppgift: { due, notes } eller { slut } när upprepningen är över. null om den inte upprepas.
+    due är tomt när uppgiften bara har deadline; next är dagen regeln ger. Nästa datum räknas från anchorOf; ligger det i det förflutna räknas det fram tills det är idag eller senare.
+    Används också av klockans serverdel (klocka/server.js). */
+export function nextInstance(t) {
   const rule = recurOf(t);
   if (!rule) return null;
   const r = parseRule(rule);
-  if (r.count !== null && r.count <= 0) { toast('Sista gången – upprepningen är slut'); return null; }
+  if (r.count !== null && r.count <= 0) return { slut: 'Sista gången – upprepningen är slut' };
   const from = anchorOf(t, r);
   let next = nextFrom(from, r);
-  if (!next || (r.until && next > r.until)) { toast('Upprepningen är slut'); return null; }
+  if (!next || (r.until && next > r.until)) return { slut: 'Upprepningen är slut' };
   let notes = t.notes || '';
   // "Varje månad" från den 31:a ska tillbaka till den 31:a efter februari, så dagen skrivs in i regeln.
   if (r.f === 'm' && !r.mday && !r.nth && (t.due || deadlineOf(t)) && parseYmd(from).getDate() > 28) { r.mday = parseYmd(from).getDate(); notes = withRule(notes, fmtRule(r)); next = nextFrom(from, r); }
@@ -165,7 +166,14 @@ export async function afterComplete(t) {
   const step = Math.round((parseYmd(next) - parseYmd(from)) / 864e5), mv = d => ymd(addDays(parseYmd(d), step));
   if (deadlineOf(t)) notes = setDeadlineLine(notes, mv(deadlineOf(t)));
   if (deferOf(t)) notes = setMetaLine(notes, 'Visa från', mv(deferOf(t)));
-  const due = t.due ? mv(t.due) : deadlineOf(t) ? '' : next;
+  return { due: t.due ? mv(t.due) : deadlineOf(t) ? '' : next, next, notes };
+}
+/** Anropas efter att en uppgift bockats av. Skapar nästa instans om uppgiften är återkommande. Returnerar nästa datum eller null. */
+export async function afterComplete(t) {
+  const n0 = nextInstance(t);
+  if (!n0) return null;
+  if (n0.slut) { toast(n0.slut); return null; }
+  const { due, next, notes } = n0;
   try {
     const n = await api('addTask', { title: t.title, notes, due, listId: t.listId }, true, t._src || 'jobb');
     if (n.id) store.set('recur_next', { ...Object.fromEntries(Object.entries(store.get('recur_next', {})).slice(-40)), [t.id]: { id: n.id, listId: t.listId, src: t._src || 'jobb' } });

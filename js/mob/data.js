@@ -58,6 +58,12 @@ export const dagFor = t => [t.due, deadlineOf(t)].filter(Boolean).sort()[0] || n
 export const kommande = () => mina().filter(t => dagFor(t) > todayStr()).sort((a, b) => dagFor(a).localeCompare(dagFor(b)) || poang(b) - poang(a));
 /** Saknar status, eller är Nästa utan någon dag. Återkommande uppgifter sköter sig själva. */
 export const sortera = () => oppna().filter(t => !recurOf(t) && (!st(t) || (st(t) === 'nasta' && !dagFor(t) && !inFocus(t)))).sort((a, b) => !!st(a) - !!st(b) || String(a.updated).localeCompare(String(b.updated)));
+/** Inkorgen: listan INBOX i Google Tasks (jobb och privat). nya = saknar både status och dag, ovr = har redan fått något av det. */
+export const arInkorg = l => /INBOX|inkorg/i.test(l || '');
+export function inkorg() {
+  const l = oppna().filter(t => arInkorg(t.list)).sort((a, b) => String(b.updated).localeCompare(String(a.updated))), ny = t => !st(t) && !dagFor(t);
+  return { alla: l, nya: l.filter(ny), ovr: l.filter(t => !ny(t)) };
+}
 export const pagaende = () => oppna().filter(t => st(t) === 'pagar');
 
 // ---------- ordningen och skälet ----------

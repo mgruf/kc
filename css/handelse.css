@@ -54,11 +54,20 @@
   :root.v3 .v-kalender .kad.holi.red { background: color-mix(in srgb, var(--kv-nu) 12%, var(--kv)); color: color-mix(in srgb, var(--kv-nu) 82%, var(--ink)); }
   :root.v3 .v-kalender .kad.bday { display: flex; align-items: center; gap: 5px; color: var(--ink-2); }
 
+  /* menyer ovanpå kalendern är täta, annars lyser färgerna igenom */
+  :root.v3 :is(#kcalPop, .kcolpop, .v-kalender .kmore-m, .v-kalender .kblockm-m) { background: var(--kv) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid var(--kv-bd); }
+
+  /* agenda */
+  :root.v3 .v-kalender .kagenda { padding: 4px 20px; background: var(--kv); border: 1px solid var(--kv-bd); border-radius: 14px; }
+  :root.v3 .v-kalender .kagenda .kag:first-child { border-top: 0; }
+  :root.v3 .v-kalender .kagev { box-shadow: inset 5px 0 0 var(--tc); padding-left: 16px; }
+
   /* månad */
   :root.v3 .v-kalender :is(.kmc, .kmh, .kmw) { border-color: var(--kv-l) !important; }
   :root.v3 .v-kalender .kmh { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
   :root.v3 .v-kalender .kmc.we { background: var(--kv-we); }
   :root.v3 .v-kalender .kmc.today { background: var(--kv-idag); }
+  :root.v3 .v-kalender .kmc:not(.today):hover { background: color-mix(in srgb, var(--ink) 4%, var(--kv)); }
   :root.v3 .v-kalender .kml:not(.more):not(.holi) { display: block; padding: 2px 6px; border-radius: 5px; font-size: 11.5px; font-weight: 550; color: var(--ink); background: transparent; box-shadow: none; }
   :root.v3 .v-kalender .kml:not(.more):not(.holi):not(.ad):not(.shoot)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--tc); }
   :root.v3 .v-kalender .kml span { color: var(--ink-3); }

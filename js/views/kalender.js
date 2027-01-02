@@ -296,7 +296,7 @@ function panelHtml() {
       <div class="kp-setbtns"><button class="kp-add" data-ksetnew>+ Nytt set</button><button class="kp-add" data-ksetedit>Redigera set …</button></div>
       <p class="kp-hint">${icon('sun', 11)} väljer vilket set som syns i Idag, Veckan och resten av KC.</p></div>
     ${['jobb', 'privat'].map(m => group(m).length ? `<div class="kp-sec" data-kgroup="${m}"><div class="kp-h">${m === 'jobb' ? 'Jobb' : 'Privat'}</div>${group(m).map(row).join('')}</div>` : '').join('')}
-    <p class="kp-hint">Klicka på färgen för att byta. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
+    <p class="kp-hint">Färgerna är samma som i Google och Apple. Klicka på en färg för att välja en egen i KC. Dra i handtaget för att ändra ordning. ${set.builtin && set.id === 'alla' ? 'Bocka ur kalendrar du inte vill se.' : `Setet "${esc(set.name)}" är aktivt – bockarna sparas i setet.`}</p>`;
 }
 function colorPop(btn) {
   $$('.kcolpop').forEach(x => x.remove());
