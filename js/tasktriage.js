@@ -1,12 +1,10 @@
 /* KC – svepkort för uppgifter i inkorgen (dec 2026). Samma kortlek som mejlen i js/triage.js:
-   höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Knappar flyttar till en lista. */
-import { afterPress, isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setStatusLine, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
+   höger = Idag, vänster = Släng, upp = Planera (öppnar uppgiften), ned = Hoppa över. Statusen flyttar den från inkorgen. */
+import { afterPress, isArchived, mailHref, S, api, emit, esc, toast, todayStr, cleanTitle, shortDate, ymd, addDays, parseYmd, projects, allContexts, ctxOf, setCtxLine, contactOf, contactLine, deadlineOf, people, avatarHtml, flagOf, setMetaLine, tagColor, isDateTag, cleanName, statuses, statusOf } from './core.js';
 import { icon } from './icons.js';
 import { openTask } from './ui.js';
+import { find, spara, satt, medDag } from './mob/data.js';
 
-const CONSUME = /^(titta|lyssna|läsa|lasa|läs|köpa|kopa|se|filmer|böcker|poddar|serier)\b/i;
-/** Listor att flytta till: inte inkorgen, inte Väntar på (det är en status) och inte konsumera-listorna; samma namn bara en gång. */
-const lists = (cur) => { const seen = new Set(); return (S.data?.taskLists || []).filter(l => { if (l.id === cur) return true; const n = cleanName(l.title).toLowerCase(); if (/INBOX/i.test(l.title) || l.waiting || CONSUME.test(cleanName(l.title)) || seen.has(n)) return false; seen.add(n); return true; }); };
 const hiddenProj = () => S.data?.layouts?._TASKS?.hideProj || [];
 /** Aktiva projekt (ej arkiverade eller dolda), flest öppna uppgifter först. */
 const pickProjects = cur => { const open = p => p.tasks.filter(t => !S.done[t.id]).length; return projects().filter(p => p.tag && (cur.includes(p.tag) || !hiddenProj().includes(p.tag) && !isArchived(p.tag) && open(p) > 0)).sort((a, b) => (cur.includes(b.tag) - cur.includes(a.tag)) || open(b) - open(a)).slice(0, 12); };
@@ -19,16 +17,7 @@ function frequentPeople() {
   return [...cnt.values()].sort((a, b) => b.n - a.n).map(x => x.c).slice(0, 10);
 }
 
-async function patch(t, p) {
-  const before = { due: t.due, listId: t.listId, list: t.list, title: t.title, notes: t.notes, tags: t.tags };
-  if (p.title !== undefined) { t.title = p.title; t.tags = (p.title.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()); }
-  if (p.notes !== undefined) t.notes = p.notes;
-  try {
-    await api('updateTask', { listId: t.listId, taskId: t.id, ...p }, true, t._src);
-    if (p.due !== undefined) t.due = p.due;
-    if (p.newListId) { const l = (S.data.taskLists || []).find(x => x.id === p.newListId); t.listId = p.newListId; if (l) t.list = l.title; }
-  } catch (e) { Object.assign(t, before); toast('Gick inte – ' + e.message); }
-}
+const patch = (t, p) => spara(t, p.due ? { ...medDag(t, p.due), ...p } : p);
 async function del(t) {
   const i = S.data.tasks.indexOf(t); if (i >= 0) S.data.tasks.splice(i, 1);
   try { await api('deleteTask', { listId: t.listId, taskId: t.id }, true, t._src); } catch (e) { if (i >= 0) S.data.tasks.splice(i, 0, t); toast('Kunde inte ta bort – ' + e.message); }
@@ -54,9 +43,8 @@ export function openTaskDeck(list) {
       <h2 class="mv-sub">${esc(cleanTitle(t.title))}</h2>
       ${noteTxt(t) ? `<p class="dkt-notes">${esc(noteTxt(t))}</p>` : ''}${mailHref(t) ? `<a class="dkt-mail" href="${esc(mailHref(t))}" target="_blank" rel="noopener">${icon('mail', 13)} Öppna mejlet</a>` : ''}
       <div class="dkt-grid">
+        ${chips(statusOf(t) ? 'Status' : 'Status, flyttar den från Inkorgen', statuses().map(s => `<button data-dkstatus="${esc(s.id)}" class="${statusOf(t)?.id === s.id ? 'on' : ''}" style="--tc:${s.col}"><i></i>${esc(s.name)}</button>`))}
         ${chips('Datum', [...dates.map(([l, d]) => `<button data-dkdue="${d}" class="${(t.due || '') === d ? 'on' : ''}">${l}</button>`), `<label class="dkt-date">${icon('calendar', 12)}<input type="date" data-dkdate value="${esc(t.due || '')}"></label>`])}
-        ${chips('Status', statuses().map(s => `<button data-dkstatus="${esc(s.id)}" class="${statusOf(t)?.id === s.id ? 'on' : ''}" style="--tc:${s.col}"><i></i>${esc(s.name)}</button>`))}
-        ${chips('Lista', lists(t.listId).map(l => `<button data-dkmove="${esc(l.id)}" class="${t.listId === l.id ? 'on' : ''}">${esc(cleanName(l.title))}</button>`))}
         ${chips('Projekt', [`<button data-dknoproj class="none ${tags.length ? '' : 'on'}">Inget</button>`, ...pickProjects(tags).map(p => `<button data-dktag="${esc(p.tag)}" class="${tags.includes(p.tag) ? 'on' : ''}" style="--tc:${tagColor(p.tag)}"><i></i>${esc(p.name || p.tag.slice(1))}</button>`)])}
         ${chips('Kontext', [...allContexts().map(c => `<button data-dkctx="${esc(c)}" class="${cx.some(x => x.toLowerCase() === c.toLowerCase()) ? 'on' : ''}">${esc(c)}</button>`), `<button data-dknewctx class="add">+ Ny</button>`])}
         ${chips('Person', [`<button data-dknowho class="none ${who ? '' : 'on'}">Ingen</button>`, ...ppl.map(p => `<button data-dkwho="${esc(p.email)}" class="${who?.email?.toLowerCase() === p.email?.toLowerCase() ? 'on' : ''}">${avatarHtml(p, 16, false)}${esc(p.name || p.email)}</button>`), `<input class="dkt-who" data-dkwhoin list="dktPeople" placeholder="Annan person …"><datalist id="dktPeople">${people().slice(0, 400).map(p => `<option value="${esc(p.email)}">${esc(p.name || '')}</option>`).join('')}</datalist>`])}
@@ -77,14 +65,13 @@ export function openTaskDeck(list) {
     d.querySelectorAll('[data-dkclose]').forEach(b => b.onclick = close);
     d.querySelector('[data-dkundo]').onclick = back;
     d.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => fling(b.dataset.dk));
-    const t0 = items[i], redraw = () => afterPress('kort', draw);
-    d.querySelectorAll('[data-dkmove]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { newListId: b.dataset.dkmove }); redraw(); });
+    const t0 = items[i] = find(items[i]?.id) || items[i], redraw = () => afterPress('kort', draw);
     d.querySelectorAll('[data-dkdue]').forEach(b => b.onclick = async e => { e.stopPropagation(); await patch(t0, { due: b.dataset.dkdue }); redraw(); });
     d.querySelector('[data-dkdate]')?.addEventListener('change', async e => { await patch(t0, { due: e.target.value }); redraw(); });
     d.querySelector('[data-dknoproj]')?.addEventListener('click', async e => { e.stopPropagation(); const tg = projTags(t0); if (!tg.length) return; await patch(t0, { title: t0.title.split(/\s+/).filter(w => !tg.includes(w.toUpperCase())).join(' ') }); redraw(); });
     d.querySelector('[data-dknowho]')?.addEventListener('click', async e => { e.stopPropagation(); if (!contactOf(t0)) return; await patch(t0, { notes: setContact(t0.notes, null) }); redraw(); });
     d.querySelectorAll('[data-dktag]').forEach(b => b.onclick = async e => { e.stopPropagation(); const g = b.dataset.dktag; const has = projTags(t0).includes(g); const title = has ? t0.title.split(/\s+/).filter(w => w.toUpperCase() !== g.toUpperCase()).join(' ') : `${t0.title.trim()} ${g}`; await patch(t0, { title }); redraw(); });
-    d.querySelectorAll('[data-dkstatus]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = statuses().find(x => x.id === b.dataset.dkstatus); await patch(t0, { notes: setStatusLine(t0.notes, statusOf(t0)?.id === s.id ? '' : s.name) }); redraw(); });
+    d.querySelectorAll('[data-dkstatus]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = statuses().find(x => x.id === b.dataset.dkstatus); await satt(t0, b.classList.contains('on') ? '' : s.id); redraw(); });
     d.querySelectorAll('[data-dkctx]').forEach(b => b.onclick = async e => { e.stopPropagation(); const c = b.dataset.dkctx, cur = ctxOf(t0); const next = cur.some(x => x.toLowerCase() === c.toLowerCase()) ? cur.filter(x => x.toLowerCase() !== c.toLowerCase()) : [...cur, c]; await patch(t0, { notes: setCtxLine(t0.notes, next) }); redraw(); });
     d.querySelector('[data-dknewctx]')?.addEventListener('click', async e => { e.stopPropagation(); const n = (prompt('Ny kontext (t.ex. Telefon, Dator):') || '').trim().replace(/^:/, ''); if (!n) return; await patch(t0, { notes: setCtxLine(t0.notes, [...ctxOf(t0), n[0].toUpperCase() + n.slice(1)]) }); redraw(); });
     const setWho = async email => { const c = people().find(p => p.email?.toLowerCase() === email.toLowerCase()) || frequentPeople().find(p => p.email?.toLowerCase() === email.toLowerCase()) || { name: '', email }; const cur = contactOf(t0); await patch(t0, { notes: setContact(t0.notes, cur?.email?.toLowerCase() === email.toLowerCase() ? null : c) }); redraw(); };
@@ -94,10 +81,9 @@ export function openTaskDeck(list) {
     const c = d.querySelector('.dk-card:not(.dk-next)'); if (c) drag(c);
   };
   const go = (op, arg) => {
-    const t = items[i]; hist.push({ i, t, op, before: { due: t.due, listId: t.listId } });
+    const t = items[i]; hist.push({ i, t, op, before: { due: t.due, notes: t.notes } });
     if (op === 'right') patch(t, { due: todayStr() });
     else if (op === 'left') del(t);
-    else if (op === 'move') patch(t, { newListId: arg });
     else if (op === 'up') { close(); openTask(t.id); return; }
     i++; draw();
   };
@@ -109,8 +95,7 @@ export function openTaskDeck(list) {
   };
   const back = () => {
     const h = hist.pop(); if (!h) return; i = h.i; const t = h.t;
-    if (h.op === 'right') patch(t, { due: h.before.due || '' });
-    if (h.op === 'move') patch(t, { newListId: h.before.listId });
+    if (h.op === 'right') spara(t, { due: h.before.due || '', notes: h.before.notes || '' });
     if (h.op === 'left') toast('En slängd uppgift går inte att ångra här');
     draw();
   };

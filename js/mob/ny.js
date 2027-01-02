@@ -1,6 +1,6 @@
 /* KC på telefonen: uppgiften. En ny uppgift skrivs som en rad som KC fyller i ("Ring Erik om båtarna på fredag 15 min"),
    en befintlig öppnas med alla fält. Samma utkast (D) ligger bakom båda, och bara det som ändrats skrivs tillbaka. */
-import { S, api, people, on, refresh, TAG_RE, statuses, ctxOf, setCtxLine, allContexts, ctxIcon, deadlineOf, deadlineTimeOf, setDeadlineLine, metaLine, setMetaLine, noteBody, withBody, inFocus, FOCUS_MAX, blocks, importance, urgency, quadOf, QUAD, timeOf, mailHref, firstName, addWorkdays, monday, isWorkday, MONTHS, events, isShootDup, inboxFor } from '../core.js';
+import { S, api, people, on, refresh, TAG_RE, statuses, ctxOf, setCtxLine, allContexts, ctxIcon, deadlineOf, deadlineTimeOf, setDeadlineLine, metaLine, setMetaLine, noteBody, withBody, inFocus, FOCUS_MAX, blocks, importance, urgency, quadOf, QUAD, timeOf, mailHref, firstName, addWorkdays, monday, isWorkday, MONTHS, events, isShootDup, inboxFor, egnaListor } from '../core.js';
 import { recurOf, withRule, RULES, labelRule } from '../recur.js';
 import { paminnOf, tolkaEn, tolkaRad, textEn, radAv, kortRad, bas, nar, narText } from '../paminn.js';
 import { taskHoursOf, capSettings } from '../plan.js';
@@ -8,7 +8,7 @@ import { timeBlock } from '../ui.js';
 import { recDlg } from '../views/uppgifter.js';
 import { tolka, markera, tidText } from './tolka.js';
 import { ic, fic, ring, sq, cic, quad, ava, svg, cap, dagord, kortdag, langdag, tim, blad, fraga, valj, kvitto, angra, akt, projNamn, esc, toast, ymd, parseYmd, addDays, todayStr } from './bas.js';
-import { find, delar, personOf, pkey, nara, uppfoljning, ledigt, valbaraProjekt, projektFor, listaFor, radMedStatus, spara, skapa, taBort, statusId, proj, cleanTitle, mina, oppna as oppnaUppg, pagaende } from './data.js';
+import { fickId, find, delar, personOf, pkey, nara, uppfoljning, ledigt, valbaraProjekt, projektFor, listaFor, radMedStatus, spara, skapa, taBort, statusId, proj, cleanTitle, mina, oppna as oppnaUppg, pagaende } from './data.js';
 import { KI } from './ikon.js';
 import { projektRuta } from '../nyttprojekt.js';
 
@@ -71,7 +71,7 @@ export function ny(p = {}) {
 function editor(t, D = franUppgift(t), man = {}, p = {}) {
   const D0 = t ? klon(D) : tomt(), ny = !t; let full = !!t, rad = p.title || '', T = null, v = ny ? varlden() : null;
   const src = t?._src || p.src || inboxFor()?._src || 'jobb';
-  const lista = () => (S.data?.taskLists || []).filter(l => l._src === src);
+  const lista = () => egnaListor(src, D.listId);
   const andrad = () => ny ? !!(rad.trim() || D.title.trim() || D.body.trim()) : JSON.stringify(D) !== JSON.stringify(D0);
   return blad('', { full: true, cls: 'n-dlg', bind: d => {
     // ---------- raden ----------
@@ -107,10 +107,10 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
         ${t ? rd('boka', `<i class="m-fi">${ic('vecka', 20)}</i>`, 'Boka tid i kalendern') + (mail ? rd('mejl', `<i class="m-fi">${svg(KI.kuvert, 20)}</i>`, 'Öppna mejlet') : '') + rd('claude', `<i class="m-fi">${ic('claude', 20)}</i>`, 'Fråga Claude om den') : ''}</div>
         ${t ? `<button type="button" class="m-btn n-bort" data-g="bort">Ta bort uppgiften</button>` : ''}`;
     };
-    const andrasText = () => { const c = D.check || ymd(addWorkdays(new Date(), 3)); return `<p class="m-txt">Den syns i Jag väntar på andra. ${cap(dagord(c) === 'i dag' ? 'i dag' : /^\d/.test(dagord(c)) ? 'den ' + dagord(c) : (dagord(c).startsWith('i ') ? '' : 'på ') + dagord(c))} kommer den upp i Idag.</p>`; };
+    const andrasText = () => { const c = D.check || ymd(addWorkdays(new Date(), 3)); return `<p class="m-txt">Den syns under ${esc(statuses().find(s => s.id === D.status)?.name || 'Väntar på')}. ${cap(dagord(c) === 'i dag' ? 'i dag' : /^\d/.test(dagord(c)) ? 'den ' + dagord(c) : (dagord(c).startsWith('i ') ? '' : 'på ') + dagord(c))} kommer den upp i Idag.</p>`; };
     const falt = () => {
       const a = ANDRAS.has(D.status);
-      return `<div class="m-lab">Status</div>${statusar()}
+      return `<div class="m-lab">Status</div>${statusar()}${D.status ? '' : '<p class="m-txt n-ink">Ligger i Inkorgen tills du väljer en status.</p>'}
         ${a ? `<div class="m-lab">${D.status === 'delegerad' ? 'Behövs när du delegerar' : 'Vem du väntar på'}</div><div class="m-kort n-k">${f.person()}${f.check()}</div><div class="m-lab">Om du vill</div><div class="m-kort n-k">${f.deadline()}${f.projekt()}${f.kontext()}${f.tid()}${f.due()}${f.paminn()}${f.upprepa()}${f.lank()}</div>`
           : `<div class="m-kort n-k">${f.due()}${f.deadline()}${f.paminn()}${f.tid()}${f.upprepa()}</div><div class="m-kort n-k">${f.projekt()}${f.person()}${f.kontext()}${f.lank()}</div>`}
         ${vaxlar()}${t ? deluppg() : ''}${a ? andrasText() : ''}${slut()}`;
@@ -142,7 +142,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       d.innerHTML = `<div class="n-in0"><header class="n-h"><button type="button" class="n-av" data-g="avbryt">${ny ? 'Avbryt' : 'Stäng'}</button><b>${ny ? 'Ny uppgift' : 'Uppgift'}</b><button type="button" class="m-btn mork liten" data-g="spara">Spara</button></header>
         ${full ? `<div class="m-kort n-t">${t ? `<button type="button" class="m-bock" data-g="klar" aria-label="Markera klar">${ring(D.status, 26)}</button>` : ''}<div><textarea class="n-ti" rows="1" placeholder="Vad ska göras?" aria-label="Rubrik" enterkeyhint="done">${esc(D.title)}</textarea><textarea class="n-bo" rows="1" placeholder="Anteckning" aria-label="Anteckning">${esc(D.body)}</textarea></div></div><div class="n-falt"></div>`
           : `<div class="m-kort n-r"><div class="n-mk" aria-hidden="true"></div><textarea class="n-in" rows="2" placeholder="Ring Erik om båtarna på fredag 15 min" aria-label="Ny uppgift" enterkeyhint="done" autocapitalize="sentences">${esc(rad)}</textarea></div><div class="n-chips"></div>
-            <button type="button" class="m-mer n-alla" data-g="alla"><span>Alla fält</span><em>Deadline, påminn, upprepa</em>${ic('chev', 18)}</button><p class="m-txt">Skriver du bara en rubrik hamnar den i Inkorg, så sorterar du den senare.</p>`}</div>${full ? '' : '<div class="n-bar"></div>'}`;
+            <button type="button" class="m-mer n-alla" data-g="alla"><span>Alla fält</span><em>Deadline, påminn, upprepa</em>${ic('chev', 18)}</button><p class="m-txt">Skriver du bara en rubrik hamnar den i Inkorg, tills du ger den en status.</p>`}</div>${full ? '' : '<div class="n-bar"></div>'}`;
       const a = d.querySelector('.n-in'), ti = d.querySelector('.n-ti'), bo = d.querySelector('.n-bo');
       if (a) { a.oninput = () => { rad = a.value.replace(/\n/g, ' '); if (rad !== a.value) a.value = rad; ritaRad(); hog(a); }; a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); klar(); } }; a.onclick = a.onkeyup = bar; a.focus(); a.setSelectionRange(a.value.length, a.value.length); hog(a); }
       if (ti) { ti.oninput = () => { D.title = ti.value.replace(/\n/g, ' '); hog(ti); knapp(); }; ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ti.blur(); } }; hog(ti); }
@@ -151,17 +151,18 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
     };
     // ---------- ändra ett fält ----------
     const satt = (k, x) => { D[k] = x; man[k] = true; rita(); };
+    const uppr = r => { if (r && !D.due && !D.deadline) D.due = todayStr(); if (r && !D.status) { D.status = 'nasta'; man.status = true; } satt('recur', r); };
     const andra = {
       status: async () => { const s = await valj('Status', statuses().map(s => [s.id, ring(s.id, 22), s.name, '']), D.status, { tom: 'Ingen, lägg i Inkorg' }); if (s !== undefined) satt('status', s); },
       person: async () => { const x = await valjPerson(D.person); if (x !== undefined) { if (x && !man.tags && !D.tags.length) { const g = projektFor(x); if (g.length === 1) D.tags = g; } satt('person', x); } },
       projekt: async () => { const x = await valjProjekt(D.tags[0]); if (x !== undefined) satt('tags', x ? [x] : []); },
       kontext: async () => { const x = await valjKontext(D.ctx); if (x) satt('ctx', x); },
       tid: async () => { const x = await valjTid(D.tid); if (x !== undefined) satt('tid', x); },
-      due: async () => { const x = await valjDag('Planerat', D.due, { tim: D.tid || .5 }); if (x !== undefined) { if (!x) D.clock = ''; satt('due', x); } },
+      due: async () => { const x = await valjDag('Planerat', D.due, { tim: D.tid || .5 }); if (x !== undefined) { if (!x) D.clock = ''; else if (!D.status) { D.status = 'nasta'; man.status = true; } satt('due', x); } },
       deadline: async () => { const x = await valjDag('Deadline', D.deadline, { lugn: true, kl: D.dltid, sattKl: k => { D.dltid = k; if (D.deadline) satt('dltid', k); } }); if (x !== undefined) { if (!x) D.dltid = ''; satt('deadline', x); } },
       paminn: async () => { const x = await valjPaminn(D); if (x) { Object.assign(D, x); satt('paminn', x.paminn); } },
       check: async () => { const x = await valjDag('Uppföljning', D.check || ymd(addWorkdays(new Date(), 3)), { lugn: true, utan: false }); if (x) satt('check', x); },
-      upprepa: async () => { const x = await valj('Upprepa', [...RULES.map(([r, l]) => [r, '', l]), ['egen', '', 'Egen regel …']], D.recur, { tom: 'Aldrig' }); if (x === 'egen') recDlg(D.recur || 'varje vecka', r => { if (r && !D.due && !D.deadline) D.due = todayStr(); satt('recur', r); }); else if (x !== undefined) { if (x && !D.due && !D.deadline) D.due = todayStr(); satt('recur', x); } },
+      upprepa: async () => { const x = await valj('Upprepa', [...RULES.map(([r, l]) => [r, '', l]), ['egen', '', 'Egen regel …']], D.recur, { tom: 'Aldrig' }); if (x === 'egen') recDlg(D.recur || 'varje vecka', uppr); else if (x !== undefined) uppr(x);  },
       lank: async () => { const x = await valjLank(D.lank); if (x !== undefined) satt('lank', x); },
       fokus: () => satt('fokus', false),
       prio: async () => { const q = await valjRuta(som(D, null)); if (q !== undefined) { D.viktig = q < 2; D.brad = q % 2 === 0; satt('viktig', D.viktig); } },
@@ -175,7 +176,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       d.klar('sparad');
       if (ny) {
         sparaNy(D, src);
-        kvitto(!D.status ? 'Sparad i Inkorg' : ANDRAS.has(D.status) ? 'Sparad i Jag väntar på andra' : D.due ? `Sparad till ${dagord(D.due)}` : 'Sparad');
+        kvitto(!D.status ? 'Sparad i Inkorg' : ANDRAS.has(D.status) ? `Sparad i ${statuses().find(s => s.id === D.status)?.name || 'Väntar på'}` : D.due ? `Sparad till ${dagord(D.due)}` : 'Sparad');
       } else if (andrad()) {
         const nu = find(t.id) || t, notes = rader(nu.notes, D, D0, nu), title = rubrik(D), P = {};
         if (title !== rubrik(D0)) P.title = title; if (notes !== nu.notes) P.notes = notes; if (D.due !== D0.due) P.due = D.due;
@@ -220,7 +221,7 @@ function editor(t, D = franUppgift(t), man = {}, p = {}) {
       e.preventDefault(); const i = e.target.querySelector('input'), s = i.value.trim(); if (!s) return; i.value = '';
       const tmp = { id: 'tmp' + Date.now(), title: s, notes: '', due: null, parent: t.id, listId: t.listId, list: t.list, _src: t._src, mode: t.mode, tags: [], pending: true, updated: new Date().toISOString(), position: '~' };
       S.data.tasks.push(tmp); ritaFalt(); d.querySelector('.n-nd input')?.focus();
-      try { const r = await api('addTask', { title: s, listId: t.listId, parent: t.id }, true, t._src); tmp.id = r.id || tmp.id; tmp.pending = false; refresh(); } catch (err) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); toast('Kunde inte lägga till steget. ' + err.message); ritaFalt(); }
+      try { const r = await api('addTask', { title: s, listId: t.listId, parent: t.id }, true, t._src); fickId(tmp, r.id); refresh(); } catch (err) { S.data.tasks = S.data.tasks.filter(x => x !== tmp); toast('Kunde inte lägga till steget. ' + err.message); ritaFalt(); }
     });
     // Tangentbordet: raden med genvägar ligger precis ovanför det.
     const vv = window.visualViewport, kb = () => { if (!d.isConnected) return; d.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'); };

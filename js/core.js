@@ -192,7 +192,7 @@ export async function refresh() {
     // Händelser utanför grundfönstret ligger kvar tills intervallet hämtats igen, annars blinkar kalendern tom.
     { const a = ymd(addDays(new Date(), -1)), b = ymd(addDays(new Date(), 14)), have = new Set(S.data.events.map(evId));
       S.extraEvents = S.extraEvents.filter(e => { const d = evDay(e); return (d < a || d > b) && !have.has(evId(e)); }); }
-    emit('render');
+    emit('render'); emit('hamtat');
     setSync(hhmm(S.data.generated) + (failed.length ? ' · en källa saknas' : ''));
   })().finally(() => { refreshing = null; });
   return refreshing;
@@ -639,6 +639,15 @@ export const QUAD = ['Gör nu', 'Avsätt tid', 'Gör snabbt', 'Ompröva'];
 export const quadOf = t => (isImportant(t) ? 0 : 2) + (isUrgent(t) ? 0 : 1);
 /** Inkorgen för nya uppgifter: i det läge man är i (jobb eller privat), annars den första. */
 export const inboxFor = () => { const l = (S.data?.taskLists || []).filter(x => /INBOX|inkorg/i.test(x.title)); return l.find(x => x.mode === S.mode && x._src !== 'apple') || l.find(x => x._src === 'jobb') || l[0] || null; };
+/** Listorna man kan välja mellan i KC. Status styr var en uppgift ligger, så det som bara är en status (FOKUS, PLANERA, VÄNTAR),
+    extra inkorgar och tomma listor visas inte. cur = listan uppgiften ligger i, den är alltid med. Inget ändras i Google Tasks. */
+export function egnaListor(src = '', cur = '') {
+  const inb = new Set([...new Set((S.data?.taskLists || []).map(l => l._src))].map(s => (S.data?.taskLists || []).find(l => l._src === s && /INBOX|inkorg/i.test(l.title))?.id)), fyllda = new Set((S.data?.tasks || []).map(t => t.listId));
+  return (S.data?.taskLists || []).filter(l => (!src || l._src === src) && (l.id === cur || inb.has(l.id) || !/INBOX|inkorg/i.test(l.title) && !l.waiting && !statusOfList(l.title) && !arAterk(l.title) && (fyllda.has(l.id) || MEDIA.test(cleanName(l.title)))));
+}
+/** Listan Återkommande är en egen vy i KC och visas inte en gång till bland listorna. */
+export const arAterk = l => /^återkommande\b/i.test(cleanName(l || '').trim());
+const MEDIA = /^(titta|lyssna|läsa|läs|köpa)\b/i;
 /** "!fok" → den status som heter så eller börjar så (snabbtillägg). */
 export const statusByPrefix = q => { q = String(q || '').toLowerCase().replace(/_/g, ' '); if (!q) return null; const ss = statuses(); return ss.find(s => s.name.toLowerCase() === q || s.id === q) || ss.find(s => s.name.toLowerCase().startsWith(q) || s.id.startsWith(q)) || ss.find(s => s.name.toLowerCase().replace(/\s/g, '').startsWith(q)) || findStatus(q); };
 export const metaLine = (t, key) => { const m = new RegExp('^\\s*' + key + ':\\s*(.+)$', 'mi').exec(t?.notes || ''); return m ? m[1].trim() : ''; };
