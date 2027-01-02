@@ -2,9 +2,10 @@
    Instagram, iMessage/SMS, Google Chat …), uppgifter och påminnelser i inkorgslistorna,
    anteckningar i inkorgsmappen, mejl i inkorgen (öppnas i MailPro) och det du sparat för att läsa, titta,
    lyssna på eller köpa. Rutorna överst är filter; listan under visar det valda. Målet är inkorg noll. */
-import { statusOf, S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
+import { statusOf, statuses, S, api, emit, refresh, esc, toast, ymd, addDays, todayStr, tasks, notes, cleanName, cleanTitle, relTime, modeCls, dayLabel, initials, contactByEmail, store } from '../core.js';
 import { taskRow, head } from '../ui.js';
 import { icon } from '../icons.js';
+import { inkorg, satt, spara, medDag, find } from '../mob/data.js';
 import { setNotifySource, notifType } from '../notify.js';
 import { beeperChats, beeperState, beeperPossible, beeperRead, beeperOpen, beeperTask, reloadBeeper, setBeeperToken, addInboxTask } from '../beeper.js';
 import { openMail, openDeck, mailAct, isHandled, cleanMailText, MP_ACTS, OPS, moreSheet, mpAv, mailTime, mailDay } from '../triage.js';
@@ -13,7 +14,7 @@ import { mailInbox, readingMail, loading, errorOf, FACK, fackOf, fackItems, urlO
 const isInboxList = l => /INBOX|inkorg/i.test(l || '');
 const inboxAll = () => tasks().filter(t => isInboxList(t.list) && !S.done[t.id] && !t.due && !t.waiting && !statusOf(t));
 /** Uppgifter i inkorgen, utom delade länkar – de visas under Sparat och flyttas till rätt fack. */
-export const inboxTasks = () => inboxAll().filter(t => !strayLink(t));
+export const inboxTasks = () => S.data ? inkorg().alla : [];
 export const strayLinks = () => inboxAll().filter(t => strayLink(t));
 export const inboxNotes = () => notes().filter(n => /^\W*(inbox|inkorg)\b/i.test(cleanName(n.folder || '')));
 export const inboxCount = () => S.data ? invites().length + inboxTasks().length + inboxNotes().length + strayLinks().length + (beeperPossible() ? beeperChats().length : 0) : 0;
@@ -29,7 +30,7 @@ export function loadInvites(force) {
 export const invites = () => INV.list || [];
 // Notiser om nytt (notify.js): inbjudningar, det som landar i inkorgen och olästa chattar.
 setNotifySource('inbjudningar', () => { if (notifType('inbjudningar')) loadInvites(); const l = invites(); return l.length ? l.map(x => ({ id: x.eventId, title: 'Inbjudan: ' + x.title, body: [invWhen(x), x.organizer ? 'från ' + x.organizer : ''].filter(Boolean).join(' · '), link: 'kc://inkorg' })) : null; });
-setNotifySource('inkorg', () => [...inboxTasks(), ...strayLinks()].map(t => ({ id: t.id, title: 'Nytt i inkorgen', body: cleanTitle(t.title), link: 'kc://inkorg' }))
+setNotifySource('inkorg', () => inboxAll().map(t => ({ id: t.id, title: 'Nytt i inkorgen', body: cleanTitle(t.title), link: 'kc://inkorg' }))
   .concat(inboxNotes().map(n => ({ id: 'n' + (n.id || n.title), title: 'Ny anteckning i inkorgen', body: cleanTitle(n.title || ''), link: 'kc://inkorg' }))));
 setNotifySource('meddelanden', () => { if (!beeperPossible()) return null; const l = beeperChats(); return l.length ? l.map(c => ({ id: c.id + ':' + (c.msgId || c.date), title: c.title, body: (c.from ? c.from + ': ' : '') + (c.text || 'Nytt meddelande'), link: 'kc://inkorg' })) : null; });
 const invWhen = x => x.allDay ? dayLabel(String(x.start).slice(0, 10)) : `${dayLabel(ymd(new Date(x.start)))} ${new Date(x.start).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}–${new Date(x.end).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`;
@@ -46,9 +47,7 @@ export async function answerInvite(id, status) {
 function monday() { const d = new Date(); return ymd(addDays(d, ((8 - d.getDay()) % 7) || 7)); }
 export async function setDue(id, due) {
   const t = (S.data?.tasks || []).find(x => x.id === id); if (!t) return;
-  t.due = due; t.pending = true; emit('render');
-  try { await api('updateTask', { listId: t.listId, taskId: t.id, due }, true, t._src); t.pending = false; toast(due ? 'Planerad' : 'Sparad'); refresh(); }
-  catch (e) { toast('Gick inte – ' + e.message); refresh(); }
+  if (await spara(t, medDag(t, due))) toast(due ? 'Planerad' : 'Sparad');
 }
 
 const FILTERS = [
@@ -139,7 +138,7 @@ function taskBlock(t, lists) {
     <button class="ik2-sort" data-sort="${esc(t.id)}" aria-expanded="${open}" title="Ge en plats">${icon(open ? 'x' : 'right', 14)}<span>${open ? 'Stäng' : 'Ge en plats'}</span></button>
     ${open ? `<div class="ik2-act">
       <button data-due="${todayStr()}" data-id="${esc(t.id)}">Idag</button><button data-due="${ymd(addDays(new Date(), 1))}" data-id="${esc(t.id)}">Imorgon</button><button data-due="${monday()}" data-id="${esc(t.id)}">Nästa vecka</button>
-      <select data-move="${esc(t.id)}" aria-label="Flytta till lista"><option value="">Till lista …</option>${lists.filter(l => l._src === t._src).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('')}</select></div>` : ''}</div>`;
+      <select data-move="${esc(t.id)}" aria-label="Status"><option value="">Status …</option>${statuses().map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>` : ''}</div>`;
 }
 
 export function render(el, args = []) {
@@ -199,9 +198,8 @@ export function render(el, args = []) {
   el.querySelectorAll('[data-sort]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); OPEN = OPEN === b.dataset.sort ? '' : b.dataset.sort; emit('render'); });
   el.querySelectorAll('[data-due]').forEach(b => b.onclick = e => { e.stopPropagation(); OPEN = ''; setDue(b.dataset.id, b.dataset.due); });
   el.querySelectorAll('[data-move]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = async () => {
-    const t = (S.data.tasks || []).find(x => x.id === s.dataset.move); if (!t || !s.value) return;
-    const l = (S.data.taskLists || []).find(x => x.id === s.value); OPEN = '';
-    try { await api('updateTask', { listId: t.listId, taskId: t.id, newListId: s.value }, true, t._src); toast('Flyttad till ' + cleanName(l?.title || 'listan')); refresh(); } catch (e) { toast('Gick inte – ' + e.message); }
+    const t = find(s.dataset.move); if (!t || !s.value) return; OPEN = '';
+    if (await satt(t, s.value)) toast('Status: ' + statuses().find(x => x.id === s.value)?.name);
   }; });
   el.querySelectorAll('[data-inew]').forEach(b => b.onclick = () => import('../ui.js').then(m => m.openAdd('task')));
   import('./las.js').then(m => m.bindArchive(el));

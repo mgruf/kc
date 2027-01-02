@@ -53,12 +53,13 @@ export function statusIn(raw) {
 /** En rad text → allt som behövs för addTask. Samma tolkning överallt där man skriver en ny uppgift:
     datum, klockslag, #projekt, @person, :kontext, !status, senast fre, varje vecka. */
 export function taskFrom(raw) {
-  const { src, status, focus, svar } = statusIn(raw);
+  let { src, status, focus, svar } = statusIn(raw);
   const pc = preCapture(src);
   let r = {}; try { r = parseQuick(pc.text, { kind: 'task', now: new Date() }) || {}; } catch {}
   const tags = [...new Set((r.tags?.length ? r.tags : pc.text.match(/#[0-9A-Za-zÅÄÖåäö_-]+/g) || []).map(x => x.toUpperCase()))];
   const base = String(r.title || pc.text).replace(/#[0-9A-Za-zÅÄÖåäö_-]+/g, '').replace(/\s{2,}/g, ' ').trim();
   const clock = pc.clock || r.time || '', recur = r.recur ? normRule(r.recur) : null;
+  if (!status && (r.date || clock || recur || pc.deadline)) status = statusByPrefix('nästa');   // har den en dag är den bestämd, bara en rubrik hamnar i inkorgen
   const notes = joinNotes(pc.notes, clock && !pc.clock ? `Klockan: ${clock}` : '', recur ? `Upprepa: ${recur}` : '', status ? `Status: ${status.name}` : '', svar && !pc.contexts.length ? 'Kontext: Svara' : '', focus ? `Fokus: ${todayStr()}` : '');
   return { title: [base, ...tags].filter(Boolean).join(' '), base, tags, notes, due: r.date || (clock || recur ? todayStr() : ''), clock, recur, status, pc, r };
 }

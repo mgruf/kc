@@ -4,10 +4,10 @@ import {
   tagHtml, cleanTitle, TAG_RE, isDateTag, modeCls, isFire, isWaitingLong, waitedDays, contactOf, contactLine, personIn,
   mailHref, firstName, cleanName, deadlineOf, setDeadlineLine, setMetaLine, isLate, ctxOf, setCtxLine, allContexts, tagColor, initials, people, knownTags, gcalLink, claudeUrl, notesUrl, go, merge, store, sources, setSources, hasApple, native,
   avatarHtml, prioOf, flagOf, timeOf, statuses, statusOf, completeTask,
-  personByKey, videoOf, inboxFor, statusOfList,
+  personByKey, videoOf, inboxFor, statusOfList, egnaListor,
 } from './core.js';
 import { ensureMeet, copyText, shortUrl } from './meet.js';
-import { afterComplete, undoNext } from './recur.js';
+import { afterComplete, undoNext, minnsNasta, glomNasta } from './recur.js';
 import { parseQuick } from './quickparse.js';
 import { icon } from './icons.js';
 import { relatedHtml, eventKey } from './kopplat.js';
@@ -164,7 +164,7 @@ export const reopenDlg = d => { if (!document.querySelector('dialog[open]')) d.s
 const closeAll = () => $$('dialog[open]').forEach(d => d.close());
 
 // ---------- uppgiftsredigeraren ----------
-const listOptions = src => (S.data?.taskLists || []).filter(l => !src || l._src === src).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('');
+const listOptions = (src, cur) => egnaListor(src, cur).map(l => `<option value="${esc(l.id)}">${esc(cleanName(l.title))}</option>`).join('');
 const calOptions = src => (S.data?.writableCalendars || []).filter(c => !src || c._src === src).map(c => `<option value="${esc(c.id)}" data-src="${esc(c._src)}">${esc(c.name)}</option>`).join('');
 const findTask = id => (S.data?.tasks || []).find(t => t.id === id);
 let TASK = null, TTAGS = [];
@@ -183,7 +183,7 @@ export function openTask(id, preset = {}) {
   if (preset.tag && !TTAGS.includes(preset.tag)) TTAGS.push(preset.tag);
   $('#tTitle').value = TASK.title ? cleanTitle(TASK.title) : '';
   $('#tDue').value = TASK.due || '';
-  $('#tList').innerHTML = listOptions(TASK._src);
+  $('#tList').innerHTML = listOptions(TASK._src, TASK.listId);
   const inbox = (S.data?.taskLists || []).find(l => l._src === TASK._src && /INBOX/i.test(l.title));
   $('#tList').value = TASK.listId || inbox?.id || $('#tList').value;
   const c = t ? contactOf(t) : preset.contact || null;
@@ -849,7 +849,7 @@ export function openAdd(k, preset = {}) {
   $('#addCal').innerHTML = calOptions();
   const pref = (S.data?.writableCalendars || []).find(c => c.mode === S.mode); if (pref) $('#addCal').value = pref.id;
   const inbox = inboxFor();
-  $('#addList').innerHTML = listOptions(inbox?._src || 'jobb'); if (inbox) $('#addList').value = inbox.id;
+  $('#addList').innerHTML = listOptions(inbox?._src || 'jobb', inbox?.id); if (inbox) $('#addList').value = inbox.id;
   if (preset.title) $('#addTitle').value = preset.title;
   if (preset.date) $('#addDate').value = preset.date;
   $('#addDlg').showModal(); setTimeout(() => $('#addTitle').focus(), 50);
@@ -926,8 +926,9 @@ export async function toggleDone(id) {
   const done = !S.done[id];
   if (done) S.done[id] = true; else delete S.done[id];
   emit('render');
+  if (done) minnsNasta(t); else glomNasta(id);
   try { await completeTask(t, done); if (!done) await undoNext(t); else if (S.done[id]) await afterComplete(t); }
-  catch (e) { if (done) delete S.done[id]; else S.done[id] = true; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
+  catch (e) { if (done) { delete S.done[id]; glomNasta(id); } else S.done[id] = true; emit('render'); toast('Kunde inte bocka av – ' + e.message); if (/finns inte/.test(e.message)) refresh(); }
 }
 
 /** Ångra en klarmarkering, även om uppgiften hunnit försvinna ur listan vid en hämtning. */

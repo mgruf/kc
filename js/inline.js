@@ -1,4 +1,5 @@
 /* KC – redigera på plats: klicka på en uppgifts titel för att skriva om den, på datumet för att byta dag. */
+import { spara, medDag } from './mob/data.js';
 import { S, api, emit, refresh, toast, esc, ymd, addDays, todayStr, cleanTitle, dayLabel } from './core.js';
 
 const fine = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -43,7 +44,7 @@ function datePop(anchor, t) {
   const r = anchor.getBoundingClientRect();
   pop.style.top = Math.min(window.scrollY + r.bottom + 6, window.scrollY + window.innerHeight - pop.offsetHeight - 12) + 'px';
   pop.style.left = Math.max(12, Math.min(r.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 12)) + 'px';
-  const set = v => { closePop(); if ((t.due || '') !== v) save(t, { due: v }); };
+  const set = v => { closePop(); if ((t.due || '') !== v) spara(t, medDag(t, v)); };
   pop.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) set(b.dataset.v); });
   pop.querySelector('input').addEventListener('change', e => { if (e.target.value) set(e.target.value); });
 }

@@ -5,7 +5,7 @@
    Kapacitet räknas fram ur kalendern, uppgifterna och inspelningsdagarna. Inställningar i layout '_CAP'. */
 import {
   S, api, emit, refresh, $, esc, toast, ymd, parseYmd, addDays, todayStr, monday, shortDate, dayLabel, DAYS,
-  tasks, events, cfgProjects, visible, cleanTitle, isShootDup, personIn, people, firstName, initials, contactLine, completeTask,
+  tasks, events, cfgProjects, visible, cleanTitle, isShootDup, personIn, people, firstName, initials, contactLine, 
 } from './core.js';
 
 // ---------- delegering ----------
@@ -91,7 +91,7 @@ async function dlgAction(act, id) {
   if (act === 'plus3' || act === 'plus7') return setCheck(t, ymd(addDays(new Date(), act === 'plus3' ? 3 : 7)));
   if (act === 'klar') {
     S.done[id] = true; emit('render');
-    try { await completeTask(t, true); toast('Klar'); }
+    try { delete S.done[id]; await (await import('./ui.js')).toggleDone(id); if (S.done[id]) toast('Klar'); }
     catch (e) { delete S.done[id]; emit('render'); toast('Kunde inte bocka av – ' + e.message); }
     return;
   }
