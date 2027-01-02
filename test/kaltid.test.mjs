@@ -5,6 +5,7 @@ globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} });
 globalThis.addEventListener ||= () => {}; globalThis.document ||= { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: { classList: { contains: () => false, toggle() {} }, style: {} } };
 globalThis.location ||= { hash: '', search: '', href: '' }; globalThis.window ||= globalThis;
 const { rakna, tim, period } = await import('../js/kaltid.js');
+const { S } = await import('../js/core.js');
 const ev = (dag, a, b, x = {}) => ({ id: a + b, calId: 'k', cal: 'Jobb', title: 'Möte', writable: true, tags: [], start: new Date(`${dag}T${a}`).toISOString(), end: new Date(`${dag}T${b}`).toISOString(), ...x });
 test('överlappande möten räknas en gång och ger en krock', () => {
   const d = '2099-01-05', r = rakna([d], () => [ev(d, '10:00', '12:00'), ev(d, '11:00', '13:00')]);
@@ -24,3 +25,12 @@ test('perioden är veckan, eller månaden i månadsvyn, med tre före', () => {
   assert.equal(m.dagar.length, 31); assert.equal(m.fore[0][0], '2026-12-01');
 });
 test('timmar skrivs kort', () => { assert.equal(tim(90), '1½ tim'); assert.equal(tim(40), '40 min'); assert.equal(tim(119), '2 tim'); });
+test('kollegors kalendrar räknas inte, men möten som också är mina, familjens och gruppkalendrar gör det', () => {
+  const d = '2099-01-05', k = (id, extra = true) => ({ id, extra });
+  S.data = { calendars: [k('jag@bolag.example', false), k('kollega@bolag.example'), k('anhorig@gmail.com'), k('abc@group.calendar.google.com')] };
+  const tot = (calId, x = {}) => rakna([d], () => [ev(d, '10:00', '11:00', { calId, ...x })]).tot;
+  assert.equal(tot('kollega@bolag.example'), 0);
+  assert.equal(tot('kollega@bolag.example', { _copies: [{ calId: 'jag@bolag.example' }] }), 60);
+  for (const id of ['jag@bolag.example', 'anhorig@gmail.com', 'abc@group.calendar.google.com', 'okand']) assert.equal(tot(id), 60);
+  S.data = null;
+});

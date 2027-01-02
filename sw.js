@@ -1,6 +1,6 @@
 // KC: sidan hämtas alltid färsk när nätet finns (så att alla moduler är samma version),
 // och sparas så att KC öppnas även utan nät. Data hämtas alltid av appen själv.
-const V = 'kc-v175';
+const V = 'kc-v176';
 // js/vendor/pdfjs-* och pdf-lib-* (2 MB) står inte i listan: de hämtas och sparas första gången en PDF öppnas.
 const SHELL = ['./', 'index.html', 'quotes.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-512.png', 'icons/icon-180.png',
   'css/base.css', 'css/views.css', 'css/kalender.css', 'css/produktion.css', 'css/samling.css', 'css/dashboard.css', 'css/uppgifter.css', 'css/manus.css', 'css/mote.css', 'css/vecka.css', 'css/mall.css', 'css/callsheet.css', 'css/plan.css', 'css/plan-app.css', 'css/plan-skin.css', 'css/skin.css', 'css/rum.css', 'css/enhet.css', 'css/inbox.css', 'css/bento.css', 'css/v3.css', 'css/mac.css', 'css/handelse.css', 'css/kalender-mac.css', 'css/anteckningar-mobil.css', 'css/mobil.css', 'css/vader.css', 'plan.html', 'plan2.html', 'css/plan2.css', 'js/plan2/app.js', 'js/plan2/io.js', 'js/plan2/uppgift.js', 'js/plan-engine.js', 'js/plan-new.js', 'js/plan/app.js', 'js/plan/tidy.js', 'js/dpr-pdf.js', 'js/import.js', 'js/plan/jspdf.umd.min.js',

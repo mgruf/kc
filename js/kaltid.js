@@ -33,9 +33,15 @@ const ARB = [8, 18];
 const min = iso => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
 const tag = e => (e.tags || []).find(t => !isDateTag(t) && t !== '#PRIVAT') || '';
 const union = l => { let s = 0, slut = -1; l.slice().sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { const x = Math.max(a, slut); if (b > x) { s += b - x; slut = b; } }); return s; };
-/** En dags händelser som räknas: mina kalendrar, inte avböjda, inte "ledig" och kortare än åtta timmar (samma gräns som Google). */
+/** Är kalendern en kollegas? Id:t är då en annan persons adress på samma domän som jobbkalendern (gruppkalendrar, familjens och egna har andra id:n). */
+const doman = id => String(id || '').toLowerCase().split('@')[1] || '';
+export function kollegas(id) {
+  const c = (S.data?.calendars || []).find(x => x.id === id); if (!c?.extra) return false;
+  const d = doman(id); return !!d && !/^(gmail|googlemail)\.com$|calendar\.google\.com$/.test(d) && S.data.calendars.some(x => !x.extra && x.id !== id && doman(x.id) === d);
+}
+/** En dags händelser som räknas: mina kalendrar (inte kollegors, om mötet inte också ligger i en av mina), inte avböjda, inte "ledig" och kortare än åtta timmar (samma gräns som Google). */
 export function raknas(list, s) {
-  return list.filter(e => e.writable && !e.allDay && new Date(e.end) - new Date(e.start) < 8 * 36e5).map(e => ({ e, i: infoOf(e) })).filter(({ i }) => !(i && (i.f || i.r === 'declined')))
+  return list.filter(e => e.writable && [e, ...(e._copies || [])].some(x => !kollegas(x.calId)) && !e.allDay && new Date(e.end) - new Date(e.start) < 8 * 36e5).map(e => ({ e, i: infoOf(e) })).filter(({ i }) => !(i && (i.f || i.r === 'declined')))
     .map(({ e, i }) => ({ e, i, a: ymd(new Date(e.start)) < s ? 0 : min(e.start), b: ymd(new Date(e.end)) > s ? 1440 : min(e.end) })).filter(x => x.b > x.a);
 }
 const fokus = x => x.i?.t === 'focusTime' || /\bfokus(tid)?\b/i.test(x.e.title);
