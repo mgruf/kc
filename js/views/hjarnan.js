@@ -43,6 +43,6 @@ export function render(el) {
       ${col('r', 'Resurser', 'bra att ha: ämnen och referenser', 'table', full.length + rf.length, grp('', rf.map(fRow)) + grp('Samlingar', full.map(cRow)), emptyC.length ? `<div class="hj-emptyc"><span>Tomma samlingar</span>${emptyC.map(c => `<a href="#/samling/${encodeURIComponent(c.name)}">${esc(cleanName(c.name))}</a>`).join('')}</div>` : '')}
       ${col('x', 'Arkiv', 'vilande och avslutat', 'template', arch.length + xf.length, grp('', arch.map(pRow)) + grp('Notes-mappar', xf.map(fRow)))}
     </div>`;
-  el.querySelectorAll('[data-hjf]').forEach(b => b.onclick = e => { e.preventDefault(); setPref('n_folder', b.dataset.hjf); setPref('n_q', ''); location.hash = '#/anteckningar'; });
+  el.querySelectorAll('[data-hjf]').forEach(b => b.onclick = e => { e.preventDefault(); setPref('kn_folder', 'apple:' + b.dataset.hjf); setPref('kn_mview', 'list'); setPref('kn_q', ''); location.hash = '#/anteckningar'; });
 }
 export function context() { return 'Min andra hjärna ordnad enligt PARA: projekt, områden, resurser och arkiv.'; }

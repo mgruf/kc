@@ -692,3 +692,25 @@ button.nm-ic:hover { background: var(--surface); box-shadow: var(--emb); }
 .nm-pop button { text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; color: var(--ink); }
 .nm-pop button:hover, .nm-pop button:focus-visible { background: var(--sel); outline: none; }
 @media (max-width: 600px) { .nm-row { grid-template-columns: 30px 1fr auto; } .nm-grip { display: none; } .nm-style { grid-column: 1 / -1; } }
+/* ---------- mapparna enligt PARA: formen säger vad, färgen säger vilken ---------- */
+.kn-mi, .kn-sq { --cc: var(--c, var(--ink-2)); flex: none; } .dark :is(.kn-mi, .kn-sq) { --cc: color-mix(in srgb, var(--c, var(--ink-2)) 62%, #fff); }
+.kn-f .kn-mi, .kn-ml .kn-mi { flex: none; } .kn-mi { display: inline-grid; place-items: center; color: var(--cc) !important; } .kn-mi svg { color: inherit !important; }
+.kn-sq { display: inline-block; width: 11px; height: 11px; margin: 0 3px; border-radius: 3.5px; background: var(--cc); }
+.kn-pg { margin-top: 10px; }
+.kn-gr { position: relative; }
+.kn-gr .kn-gh { padding-right: 34px; } .kn-gh span:not(.kn-mi) { font-weight: 650; }
+.kn-tw { position: absolute; right: 3px; top: 50%; width: 28px; height: 28px; margin-top: -14px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; }
+.kn-tw:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+:is(.kn-tw, .kn-utan) svg { transition: transform .15s; color: var(--ink-3) !important; } :is(.kn-tw, .kn-utan)[aria-expanded=true] svg { transform: rotate(90deg); }
+.kn-f.kn-sub { padding-left: 24px; padding-right: 34px; } .kn-utan { color: var(--ink-3); font-size: 13px; padding-right: 10px !important; } .kn-utan svg { order: 9; }
+.kn-fo em { font-style: normal; opacity: .6; } .kn-fo .kn-sq { width: 9px; height: 9px; margin: 0 1px 0 0; border-radius: 3px; }
+.kn-fler { display: block; margin: 14px auto 20px; }
+.kn-ml button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kn-ml .kn-sub { padding-left: 28px; } .kn-ml button > svg:last-child { margin-left: auto; color: var(--ink) !important; }
+.kn-ml .kn-gh:not(:first-child) { margin-top: 6px; }
+.kn-mseg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .kn-mik, .kn-mfg { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; } .kn-mfg { grid-template-columns: repeat(12, 1fr); }
+.kn-mseg button, .kn-mik button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 36px; padding: 0 4px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }
+.kn-mseg .on { box-shadow: inset 0 0 0 2px var(--ink); } .kn-mik button .kn-mi { --cc: var(--c); } .dark .kn-mik button .kn-mi { --cc: color-mix(in srgb, var(--c) 62%, #fff); } .kn-mik button.on { background: var(--c); } .kn-mik button.on .kn-mi { --cc: #fff; }
+.dark .kn-mik button.on { background: color-mix(in srgb, var(--c) 62%, #fff); } .dark .kn-mik button.on .kn-mi { --cc: #17171A; }
+.kn-mfg button { aspect-ratio: 1; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; } .kn-mfg button::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--c); } .dark .kn-mfg button::before { background: color-mix(in srgb, var(--c) 62%, #fff); }
+.kn-mfg .on::before { box-shadow: 0 0 0 2px var(--tile), 0 0 0 4px var(--c); } .kn-mfg button:first-child::before { background: none; box-shadow: inset 0 0 0 2px var(--ink-3); } .kn-mfg button:first-child.on::before { box-shadow: inset 0 0 0 7px var(--ink); }
+.kn-mappdlg .kn-mh { margin: 0; line-height: 1.45; }

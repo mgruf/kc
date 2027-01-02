@@ -122,8 +122,14 @@ function page(el, p, tab, rest) {
       return;
     }
     case 'anteckningar': {
-      const ns = p.notes.slice().sort((a, b) => String(b.modified).localeCompare(String(a.modified)));
-      box.innerHTML = ns.length ? ns.map(noteRow).join('') : empty(`Inga anteckningar med ${esc(p.tag)}. Lägg en anteckning i Notes-mappen ${esc(p.tag)} eller skriv taggen i texten.`);
+      // KC:s egna anteckningar och de i Apple Notes, samma som i projektets mapp i Anteckningar.
+      box.innerHTML = '<p class="empty">Hämtar …</p>';
+      import('../notes/app.js').then(m => {
+        const ns = m.projektNoter(p.tag).sort((a, b) => String(b[1].modified).localeCompare(String(a[1].modified)));
+        const fl = document.querySelector('.ptabs a[href$="/anteckningar"]'); if (fl) { fl.querySelector('span')?.remove(); if (ns.length) fl.insertAdjacentHTML('beforeend', `<span>${ns.length}</span>`); }
+        box.innerHTML = `<div class="vact" style="margin:14px 0"><button class="btn" data-pnm>Öppna mappen i Anteckningar</button></div>` + (ns.map(([h, n]) => noteRow(n).replace(/href="[^"]*"/, () => `href="${h}"`)).join('') || empty('Inga anteckningar än. De du skriver i projektets mapp, eller med taggen ' + esc(p.tag) + ', hamnar här.'));
+        box.querySelector('[data-pnm]').onclick = () => { setPref('kn_folder', 'proj:' + p.tag); setPref('kn_mview', 'list'); setPref('kn_q', ''); location.hash = '#/anteckningar'; };
+      });
       return;
     }
     case 'personer': return personsTab(box, p);

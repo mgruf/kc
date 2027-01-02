@@ -83,6 +83,14 @@
   :root.v3 .kn-f small { font-size: 16px; }
   :root.v3 .kn-f::after { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--ink-4); border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); opacity: .7; flex: none; }
   :root.v3 .kn-f + .kn-f::before { content: ""; position: absolute; left: 51px; right: 0; top: 0; border-top: 1px solid var(--hair); }
+  :root.v3 .kn-pg { margin-top: 12px; }
+  :root.v3 .kn-sq { width: 13px; height: 13px; margin: 0 4px; border-radius: 4px; }
+  :root.v3 .kn-f.kn-sub { padding-left: 32px; padding-right: 14px; } :root.v3 .kn-f.kn-sub::before { left: 67px; }
+  :root.v3 .kn-gr + .kn-f::before { content: ""; position: absolute; left: 67px; right: 0; top: 0; border-top: 1px solid var(--hair); }
+  :root.v3 .kn-gr:has(.kn-tw) .kn-gh { padding-right: 56px; } :root.v3 .kn-gr:has(.kn-tw) .kn-gh::after, :root.v3 .kn-utan::after { content: none; }
+  :root.v3 .kn-tw { right: 0; width: 52px; height: 48px; margin-top: -24px; } :root.v3 .kn-tw svg { width: 18px; height: 18px; } :root.v3 .kn-utan { font-size: 15px; } :root.v3 .kn-utan svg { width: 16px; height: 16px; }
+  :root.v3 .kn-mseg { grid-template-columns: 1fr 1fr; } :root.v3 :is(.kn-mseg, .kn-mik) button { height: 46px; font-size: 16px; } :root.v3 .kn-mik { grid-template-columns: repeat(7, 1fr); gap: 7px; }
+  :root.v3 .kn-mfg { grid-template-columns: repeat(6, 1fr); gap: 0; } :root.v3 .kn-mfg button { aspect-ratio: auto; height: 46px; } :root.v3 .kn-mfg button::before { width: 30px; height: 30px; }
   :root.v3 .kn-hint { margin: 0 4px; font-size: 15px; line-height: 1.4; }
   :root.v3 .kn-tags { gap: 8px; padding: 2px 0; }
   :root.v3 .kn-tagc { height: 36px; padding: 0 13px; border-radius: 18px; font-size: 15px; background: var(--cell-h); box-shadow: inset 0 0 0 1px var(--cell-bd); }
