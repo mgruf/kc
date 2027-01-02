@@ -60,7 +60,7 @@ export const oppna = id => { const t = find(id); if (t) return editor(t); };
 export function ny(p = {}) {
   const D = tomt(), man = {};
   const in_ = (k, v) => { if (v && (!Array.isArray(v) || v.length)) { D[k] = v; man[k] = true; } };
-  in_('due', p.due || p.date); in_('tags', p.tag ? [p.tag] : p.tags); in_('person', p.person || p.contact); in_('status', p.status); in_('ctx', p.ctx); in_('deadline', p.deadline); in_('listId', p.listId); in_('fokus', p.fokus);
+  in_('due', p.due || p.date); in_('tags', p.tag ? [p.tag] : p.tags); in_('person', p.person || p.contact); in_('status', p.status); in_('ctx', p.ctx); in_('deadline', p.deadline); in_('listId', p.listId); in_('fokus', p.fokus); in_('body', p.notes);
   return editor(null, D, man, p);
 }
 
