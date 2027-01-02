@@ -3,20 +3,20 @@
 import { S, api, merge, emit, refresh, sources, esc, toast, tagColor, setTagColor, PICK_COLORS, cfgProject, isArchived, setArchived, projTagg } from './core.js';
 import { blad, ic } from './mob/bas.js';
 
-const TYPER = [['projekt', 'Projekt', 'Har ett slut: en resa, ett köp, något hemma.'], ['område', 'Område', 'Ett ansvar som pågår: hälsa, ekonomi, personal.']];
+const TYPER = [['projekt', 'Projekt', 'Har ett slut: en resa, ett köp, något hemma.'], ['område', 'Area', 'Ett ansvar som pågår: hälsa, ekonomi, personal.']];
 const kol = s => S.raw[s]?.collections?.find(c => c.name === 'Projekt');
 
 /** Kolumnen Typ läggs till i registret första gången den behövs. */
 async function sakraTyp(src) {
   const c = kol(src); if (!c || c.fields.some(f => f.name === 'Typ')) return;
-  const field = { name: 'Typ', type: 'val', options: 'Produktion, Projekt, Område' };
+  const field = { name: 'Typ', type: 'val', options: 'Produktion, Projekt, Area' };
   try { await api('addField', { collection: 'Projekt', field }, true, src); } catch (e) { if (!/finns redan/.test(e.message)) throw e; }
   c.fields.push({ ...field, options: field.options.split(', ') });
 }
 async function spara(p, v) {
   const src = p?._src || (v.mode === 'privat' && sources().some(s => s.id === 'privat') ? 'privat' : 'jobb');
   await sakraTyp(src);
-  const tag = p?.tag || projTagg(v.name), values = { 'Namn': v.name, 'Läge': v.mode, 'Typ': v.typ === 'område' ? 'Område' : 'Projekt', ...(p?.rowId ? {} : { 'Tagg': tag }) };
+  const tag = p?.tag || projTagg(v.name), values = { 'Namn': v.name, 'Läge': v.mode, 'Typ': v.typ === 'område' ? 'Area' : 'Projekt', ...(p?.rowId ? {} : { 'Tagg': tag }) };
   const r = await api('saveRow', { collection: 'Projekt', ...(p?.rowId ? { id: p.rowId } : {}), values }, true, src);
   // Syns direkt: samma rad läggs i det hämtade svaret, och byts mot den riktiga vid nästa hämtning.
   const d = S.raw[src], c = kol(src), id = r.id || p?.rowId, rad = c?.rows.find(x => x._id === id), cfg = (d.projects ||= []).find(x => x.tag === tag);
@@ -38,7 +38,7 @@ async function spara(p, v) {
 export function projektRuta({ p = null, typ = '', mode = '', namn = '' } = {}) {
   const v = { typ: p?.typ === 'område' || (!p && typ === 'område') ? 'område' : 'projekt', mode: p?.mode || mode || (S.mode === 'privat' ? 'privat' : 'jobb'), col: p ? tagColor(p.tag) : '' };
   const seg = (k, alt) => `<div class="np-seg" role="group">${alt.map(([x, l]) => `<button type="button" data-np${k}="${x}" aria-pressed="${v[k] === x}">${l}</button>`).join('')}</div>`;
-  return blad(`<h2>${p ? 'Ändra' : 'Nytt projekt eller område'}</h2><form class="np-f">
+  return blad(`<h2>${p ? 'Ändra' : 'Nytt projekt eller area'}</h2><form class="np-f">
     <input class="np-n" value="${esc(p?.name || namn)}" placeholder="Namn, till exempel Sommarresan" aria-label="Namn" autocomplete="off" enterkeyhint="done">
     ${seg('typ', TYPER)}<p class="np-h"></p>${p ? '' : seg('mode', [['jobb', 'Jobb'], ['privat', 'Privat']])}
     <div class="np-c" role="group" aria-label="Färg">${PICK_COLORS.map(c => `<button type="button" data-npcol="${c}" style="--c:${c}" aria-label="Färg ${c}"></button>`).join('')}</div>

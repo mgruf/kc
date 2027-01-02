@@ -7,7 +7,7 @@ const { S, merge, projects, projTagg } = C;
 
 S.raw = { jobb: {
   projects: [{ tag: '#JF5', name: 'Johan Falk S5', mode: 'jobb' }, { tag: '#KRETA', name: 'Kreta', mode: 'privat' }, { tag: '#HUSET', name: 'Huset', mode: 'privat' }],
-  collections: [{ name: 'Projekt', fields: [], rows: [{ Tagg: '#JF5' }, { Tagg: 'kreta', Typ: 'Projekt' }] }],
+  collections: [{ name: 'Projekt', fields: [], rows: [{ Tagg: '#JF5' }, { Tagg: 'kreta', Typ: 'Projekt' }, { Tagg: '#HUSET', Typ: 'Area' }] }],
   tasks: [{ id: 't', title: 'Måla #BALKONG', tags: ['#BALKONG'] }], notes: [],
   events: [
     { id: 'a', title: 'Arsenal vs Bournemouth (H)', description: 'Join In #ARSBOU', tags: ['#ARSBOU'], allDay: true, start: '2026-12-13' },

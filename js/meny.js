@@ -28,7 +28,7 @@ const ITEMS = {
 };
 // Block fylls i automatiskt (projekten och samlingarna). De kan flyttas, döpas om och döljas som helhet.
 const BLOCKS = {
-  'b:projekt': { label: 'Projekt', note: 'Dina aktiva projekt och områden, fylls i automatiskt' },
+  'b:projekt': { label: 'Projekt', note: 'Dina aktiva projekt och areas, fylls i automatiskt' },
   'b:samlingar': { label: 'Samlingar', note: 'Dina samlingar (databaser), fylls i automatiskt' },
 };
 const HEADS = { 'h:arbeta': 'Arbeta', 'h:overblick': 'Överblick' };
@@ -104,8 +104,8 @@ function blockHtml(e, r) {
     const ps = S.data ? activeProjects().filter(visible).filter(p => p.cfg) : [];
     const pl = p => link('p:' + p.tag, 'projekt/' + encodeURIComponent(p.tag), p.name, `<i class="sw pab" style="--tc:${tagColor(p.tag)}" aria-hidden="true">${esc(projAbbr(p))}</i>`, v === 'projekt' && r.args[0] === p.tag, p.fire.length ? '<span class="dot"></span>' : '');
     const areas = ps.filter(p => p.cfg.typ === 'område'), work = ps.filter(p => p.cfg.typ !== 'område');
-    const gA = `<div class="grp" data-nid="b:projekt"><span>Områden</span><button data-newarea title="Nytt område" aria-label="Nytt område">+</button></div>`;
-    const gP = `<div class="grp" data-nid="b:projekt"><span>${esc(e.label || 'Projekt')}</span><button data-newproject title="Nytt projekt" aria-label="Nytt projekt">+</button></div>`;
+    const gA = `<div class="grp" data-nid="b:projekt"><span>Areas</span><button data-newarea title="Ny area" aria-label="Ny area">+</button></div>`;
+    const gP = `<div class="grp" data-nid="b:projekt"><span>${esc(e.label || 'Projects')}</span><button data-newproject title="Nytt projekt" aria-label="Nytt projekt">+</button></div>`;
     const A = (S.mode === 'privat' || areas.length) ? [gA, ...areas.map(pl)] : [], P = [gP, ...work.map(pl)];
     return (S.mode === 'privat' ? [...A, ...P] : [...P, ...A]).join('');
   }

@@ -266,7 +266,7 @@ export function valjPerson(cur, titel = 'Person') {
   } });
 }
 export async function valjProjekt(cur, mode = '') {
-  const v = await valj('Projekt', [['+', ic('plus', 18), 'Nytt projekt eller område'], ...valbaraProjekt().map(p => [p.tag, sq(p.tag, 14), p.name || p.tag.slice(1), p.cfg?.typ === 'område' ? 'Område' : ''])], cur || '', { tom: 'Inget projekt' });
+  const v = await valj('Projekt', [['+', ic('plus', 18), 'Nytt projekt eller area'], ...valbaraProjekt().map(p => [p.tag, sq(p.tag, 14), p.name || p.tag.slice(1), p.cfg?.typ === 'område' ? 'Area' : ''])], cur || '', { tom: 'Inget projekt' });
   return v === '+' ? projektRuta({ mode }) : v;
 }
 /** Kontexter: flera går att välja, en ny skapas direkt och hamnar i listan. Ger listan, eller undefined. */

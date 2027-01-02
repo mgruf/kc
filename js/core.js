@@ -140,8 +140,8 @@ export function merge() {
   });
   // Uppgifter som kommer från obesvarade mejl ("Tråd: …") räknas som Väntar på, oavsett lista. Ett mejl man gjort en uppgift av ("Från Erik …") ska man göra själv.
   out.tasks.forEach(t => { if (!t.waiting && /^\s*Tråd:\s/m.test(t.notes || '') && !/^\s*Från\s/m.test(t.notes || '')) t.waiting = true; });
-  // Typ i Projektregistret: produktion, projekt eller område. Tomt = produktion på jobbet, område privat (de gamla livsområdena).
-  const typer = new Map((out.collections.find(c => c.name === 'Projekt')?.rows || []).map(r => [normTagg(r['Tagg']), String(r['Typ'] || '').trim().toLowerCase()]));
+  // Typ i Projektregistret: Produktion, Projekt eller Area (cfg.typ 'område'). Tomt = produktion på jobbet, område privat (de gamla livsområdena).
+  const typer = new Map((out.collections.find(c => c.name === 'Projekt')?.rows || []).map(r => [normTagg(r['Tagg']), String(r['Typ'] || '').trim().toLowerCase().replace('area', 'område')]));
   out.projects.forEach(p => { const t = typer.get(p.tag); p.typ = ['produktion', 'projekt', 'område'].includes(t) ? t : p.mode === 'privat' ? 'område' : 'produktion'; });
   S.data = Object.keys(S.raw).length ? out : null;
   kalenderTaggar(out.events);
